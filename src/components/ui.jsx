@@ -1,5 +1,5 @@
 import React from "react";
-import { User, Plus, Home, CalendarDays, Settings, X, Search, ChevronDown, Wallet, ListChecks, Bell } from "lucide-react";
+import { Plus, Home, CalendarDays, Settings, X, Search, ChevronDown, Wallet, ListChecks, Bell } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { C } from "../theme";
 
@@ -62,7 +62,7 @@ export function BilancioRow({ persona, entrate, spese, color, maxVal }) {
         <div style={{ height: 7, width: `${spesePct}%`, backgroundColor: C.red, borderRadius: 4, minWidth: 3 }} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-        <div style={{ width: 20, height: 20, borderRadius: 9999, backgroundColor: color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: "#0a0b0f", marginBottom: 3 }}>
+        <div style={{ width: 20, height: 20, borderRadius: 9999, backgroundColor: color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: "#0a0b0f", marginBottom: 3 }}>
           {persona?.[0]?.toUpperCase()}
         </div>
         <span className="text-xs font-medium" style={{ color: C.text }}>{persona}</span>
@@ -77,36 +77,31 @@ export function BilancioRow({ persona, entrate, spese, color, maxVal }) {
   );
 }
 
-export function Header({ onAdd, onSearch, onWorkspaceClick, onNotifications, unreadCount, workspaceName, hideAdd }) {
-  const navigate = useNavigate();
+// Intestazione: workspace, notifiche, ricerca. Il "+" sta solo nel pulsante rotondo in basso
+// (raggiungibile col pollice) e le impostazioni solo nella barra di navigazione.
+export function Header({ onSearch, onWorkspaceClick, onNotifications, unreadCount, workspaceName }) {
   return (
     <div className="flex items-center justify-between mb-5">
-      <button onClick={onWorkspaceClick} className="flex items-center gap-1.5" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 9999, paddingLeft: 4, paddingRight: 10, paddingTop: 4, paddingBottom: 4 }}>
-        <div style={{ width: 24, height: 24, borderRadius: 9999, background: "linear-gradient(135deg, #a78bfa, #7c3aed)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>🏠</div>
-        <span className="text-xs" style={{ color: C.muted, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{workspaceName || "Workspace"}</span>
-        <ChevronDown size={12} style={{ color: C.muted }} />
+      <button onClick={onWorkspaceClick} className="flex items-center gap-1.5" style={{ minHeight: 40, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 9999, paddingLeft: 5, paddingRight: 12 }}>
+        <div style={{ width: 28, height: 28, borderRadius: 9999, background: "linear-gradient(135deg, #a78bfa, #7c3aed)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>🏠</div>
+        <span style={{ fontSize: 13, color: C.text, maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{workspaceName || "Workspace"}</span>
+        <ChevronDown size={14} style={{ color: C.muted }} />
       </button>
       <div className="flex items-center gap-2">
+        <button onClick={onSearch} aria-label="Cerca transazioni" title="Cerca" style={iconBtnStyle}><Search size={17} style={{ color: C.muted }} /></button>
         <button onClick={onNotifications} aria-label="Notifiche" title="Notifiche" style={{ ...iconBtnStyle, position: "relative" }}>
-          <Bell size={14} style={{ color: C.muted }} />
+          <Bell size={17} style={{ color: C.muted }} />
           {unreadCount > 0 && (
-            <div style={{ position: "absolute", top: -2, right: -2, minWidth: 14, height: 14, borderRadius: 9999, backgroundColor: C.red, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 8, fontWeight: 700, color: "#0a0b0f", padding: "0 3px" }}>
+            <div style={{ position: "absolute", top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9999, backgroundColor: C.red, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: "#0a0b0f", padding: "0 4px" }}>
               {unreadCount > 9 ? "9+" : unreadCount}
             </div>
           )}
         </button>
-        <button onClick={onSearch} aria-label="Cerca transazioni" title="Cerca" style={iconBtnStyle}><Search size={14} style={{ color: C.muted }} /></button>
-        <button onClick={() => navigate("/app/impostazioni")} aria-label="Profilo e impostazioni" title="Profilo e impostazioni" style={iconBtnStyle}><User size={14} style={{ color: C.muted }} /></button>
-        {!hideAdd && (
-          <button onClick={onAdd} aria-label="Nuova transazione" title="Nuova transazione" style={{ ...iconBtnStyle, backgroundColor: C.purple, border: "none" }}>
-            <Plus size={16} color="#0a0b0f" />
-          </button>
-        )}
       </div>
     </div>
   );
 }
-const iconBtnStyle = { width: 32, height: 32, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center" };
+const iconBtnStyle = { width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center" };
 
 const NAV_ITEMS = [
   { path: "/app/calendario", icon: CalendarDays, label: "Calendario", moduleKey: "calendario" },
@@ -142,14 +137,14 @@ export function BottomNav({ moduli }) {
                 }}>
                   <item.icon size={19} color={active ? "#0a0b0f" : C.muted} />
                 </div>
-                <span className="font-medium" style={{ fontSize: 9.5, color: active ? C.purple : C.muted }}>{item.label}</span>
+                <span className="font-medium" style={{ fontSize: 11, color: active ? C.purple : C.muted }}>{item.label}</span>
               </button>
             );
           }
           return (
-            <button key={item.path} onClick={() => navigate(item.path)} className="flex flex-col items-center gap-1" style={{ padding: "4px 12px" }} aria-current={active}>
-              <item.icon size={18} color={active ? C.purple : C.muted} />
-              <span className="font-medium" style={{ fontSize: 10, color: active ? C.purple : C.muted }}>{item.label}</span>
+            <button key={item.path} onClick={() => navigate(item.path)} className="flex flex-col items-center justify-center gap-1" style={{ padding: "4px 8px", minWidth: 56, minHeight: 48 }} aria-current={active}>
+              <item.icon size={20} color={active ? C.purple : C.muted} />
+              <span className="font-medium" style={{ fontSize: 11, color: active ? C.purple : C.muted }}>{item.label}</span>
             </button>
           );
         })}
@@ -158,11 +153,35 @@ export function BottomNav({ moduli }) {
   );
 }
 
-export function FAB({ onClick }) {
+/**
+ * Pulsante "+" fisso. Tocco: apre il menu "Cosa vuoi aggiungere?".
+ * Pressione lunga (~0,45 s): apre direttamente la nuova spesa, se `onLongPress` è passato.
+ */
+export function FAB({ onClick, onLongPress }) {
+  const timer = React.useRef(null);
+  const lungo = React.useRef(false);
+
+  const inizio = () => {
+    if (!onLongPress) return;
+    lungo.current = false;
+    timer.current = setTimeout(() => {
+      lungo.current = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      onLongPress();
+    }, 450);
+  };
+  const fine = () => clearTimeout(timer.current);
+
   return (
     <button
-      onClick={onClick}
+      onClick={() => { if (lungo.current) { lungo.current = false; return; } onClick(); }}
+      onPointerDown={inizio}
+      onPointerUp={fine}
+      onPointerLeave={fine}
+      onPointerCancel={fine}
+      onContextMenu={(e) => e.preventDefault()}
       style={{
+        WebkitTouchCallout: "none", userSelect: "none", touchAction: "manipulation",
         position: "fixed", right: "calc(50% - 192px + 16px)", bottom: 78,
         width: 56, height: 56, borderRadius: 9999, backgroundColor: C.purple,
         display: "flex", alignItems: "center", justifyContent: "center",
@@ -193,8 +212,8 @@ export function Sheet({ onClose, children, title, right, zIndex }) {
           <span className="font-semibold" style={{ fontSize: 16, color: C.text }}>{title}</span>
           <div className="flex items-center gap-2">
             {right}
-            <button onClick={onClose} aria-label="Chiudi" title="Chiudi" style={{ width: 28, height: 28, borderRadius: 9999, backgroundColor: C.panel, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <X size={14} style={{ color: C.muted }} />
+            <button onClick={onClose} aria-label="Chiudi" title="Chiudi" style={{ width: 36, height: 36, borderRadius: 9999, backgroundColor: C.panel, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <X size={17} style={{ color: C.muted }} />
             </button>
           </div>
         </div>

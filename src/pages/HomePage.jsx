@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, AlertTriangle, Receipt } from "lucide-react";
-import { C, euro, euroPlain } from "../theme";
+import { C, euro, euroPlain, todayLocal } from "../theme";
 import { Card, SectionLabel } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -14,7 +14,7 @@ const prevMonthStr = () => addMonthsToMonth(currentMonthLocal(), -1);
 function MetricaPill({ label, value, color }) {
   return (
     <div style={{ flex: 1, backgroundColor: `${color}14`, border: `1px solid ${color}33`, borderRadius: 10, padding: "8px 10px" }}>
-      <div style={{ fontSize: 10, color: C.muted, marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>{label}</div>
       <div style={{ fontSize: 14, fontWeight: 700, color, fontFamily: "monospace" }}>{value}</div>
     </div>
   );
@@ -42,6 +42,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [scadenzeDaPagare, setScadenzeDaPagare] = useState(0);
+  const [dettagliCapacita, setDettagliCapacita] = useState(false);
 
   useEffect(() => {
     if (!workspace) return;
@@ -181,6 +182,15 @@ export default function HomePage() {
   const rapportoComplessivo = capacitaComplessiva - spesaMediaComplessiva;
   const rapportoStandardComplessivo = capacitaStandardComplessiva - spesaMediaComplessiva;
 
+  // Numero principale: quanto si può spendere al giorno da oggi a fine mese.
+  // Base = media giornaliera storica delle entrate fisse (stipendi ecc.) × giorni del mese,
+  // così non dipende da quando arriva lo stipendio. Se non ci sono entrate "standard", usa tutte le entrate.
+  const baseGiornaliera = capacitaStandardComplessiva > 0 ? capacitaStandardComplessiva : capacitaComplessiva;
+  const budgetMese = baseGiornaliera * giorniNelMese;
+  const giorniRimanenti = giorniNelMese - Number(todayLocal().slice(8, 10)) + 1;
+  const residuoMese = budgetMese - speseMese;
+  const perGiornoDaQui = giorniRimanenti > 0 ? residuoMese / giorniRimanenti : 0;
+
   const handleEditDone = () => {
     setEditing(null);
     bumpRefresh?.();
@@ -298,7 +308,7 @@ export default function HomePage() {
               <Card eyebrow="Top 3 categorie" style={{ marginBottom: 16 }}>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                   <div>
-                    <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Mese corrente</div>
+                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Mese corrente</div>
                     {top3Mese.map(([name, amount]) => {
                       const budget = budgets[name];
                       const budgetPct = budget ? (amount / budget.limit) * 100 : null;
@@ -322,7 +332,7 @@ export default function HomePage() {
                     {top3Mese.length === 0 && <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna spesa questo mese.</div>}
                   </div>
                   <div>
-                    <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Complessive</div>
+                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Complessive</div>
                     {top3Complessivo.map(([name, amount]) => (
                       <div key={name} className="mb-2.5">
                         <div className="text-xs truncate mb-1" style={{ color: C.text }}>{name}</div>
@@ -343,7 +353,7 @@ export default function HomePage() {
                 <Card eyebrow="Modalità di pagamento" style={{ marginBottom: 16 }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                     <div>
-                      <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Mese corrente</div>
+                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Mese corrente</div>
                       {modalitaMese.map(([name, amount]) => (
                         <div key={name} className="mb-2.5">
                           <div className="text-xs truncate mb-1" style={{ color: C.text }}>{name}</div>
@@ -358,7 +368,7 @@ export default function HomePage() {
                       {modalitaMese.length === 0 && <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna transazione questo mese.</div>}
                     </div>
                     <div>
-                      <div style={{ fontSize: 10, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Complessive</div>
+                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Complessive</div>
                       {modalitaComplessivo.map(([name, amount]) => (
                         <div key={name} className="mb-2.5">
                           <div className="text-xs truncate mb-1" style={{ color: C.text }}>{name}</div>
@@ -383,17 +393,39 @@ export default function HomePage() {
             <>
               <SectionLabel color={C.sky}>Spesa e capacità giornaliera</SectionLabel>
               <Card style={{ marginBottom: 4 }}>
+                <div style={{ fontSize: 13, color: C.muted }}>
+                  {perGiornoDaQui >= 0 ? "Da oggi a fine mese puoi spendere" : "Questo mese sei oltre la media delle entrate di"}
+                </div>
+                <div style={{ fontSize: 30, fontWeight: 700, fontFamily: "monospace", color: perGiornoDaQui >= 0 ? C.green : C.red, margin: "2px 0 4px" }}>
+                  {perGiornoDaQui >= 0 ? `${euroPlain(perGiornoDaQui)} al giorno` : euroPlain(residuoMese)}
+                </div>
+                <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
+                  Speso finora {euroPlain(speseMese)} su circa {euroPlain(budgetMese)} · {giorniRimanenti} {giorniRimanenti === 1 ? "giorno rimasto" : "giorni rimasti"}
+                </div>
+                <div className="flex gap-2">
+                  <MetricaPill label="Spesa media al giorno" value={euroPlain(spesaMediaMese)} color={C.red} />
+                  <MetricaPill label="Entrate medie al giorno" value={euroPlain(baseGiornaliera)} color={C.green} />
+                </div>
+
+                <button onClick={() => setDettagliCapacita((v) => !v)} aria-expanded={dettagliCapacita}
+                  className="w-full flex items-center justify-center gap-1 font-medium"
+                  style={{ marginTop: 12, minHeight: 40, fontSize: 13, color: C.purple, background: "none", border: "none" }}>
+                  {dettagliCapacita ? "Nascondi dettagli" : "Mostra dettagli"}
+                  <ChevronRight size={14} style={{ transform: dettagliCapacita ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform 0.15s" }} />
+                </button>
+
+                {dettagliCapacita && (<div style={{ marginTop: 8 }}>
                 <div className="text-xs mb-3" style={{ color: C.muted }}>
                   "Standard" = solo entrate ricorrenti (stipendi, assegno unico, tredicesima/quattordicesima) — escluse vendite, rimborsi e altre entrate occasionali.
                 </div>
 
-                <div style={{ fontSize: 10.5, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Spesa media giornaliera</div>
+                <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Spesa media giornaliera</div>
                 <div className="flex gap-2 mb-4">
                   <MetricaPill label="Questo mese" value={euro(spesaMediaMese)} color={C.red} />
                   <MetricaPill label="Da sempre" value={euro(spesaMediaComplessiva)} color={C.red} />
                 </div>
 
-                <div style={{ fontSize: 10.5, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Capacità di spesa giornaliera</div>
+                <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Capacità di spesa giornaliera</div>
                 <div className="flex gap-2 mb-2">
                   <MetricaPill label="Questo mese" value={euro(capacitaMese)} color={C.green} />
                   <MetricaPill label="Da sempre" value={euro(capacitaComplessiva)} color={C.green} />
@@ -403,12 +435,13 @@ export default function HomePage() {
                   <MetricaPill label="Standard · da sempre" value={euro(capacitaStandardComplessiva)} color={C.sky} />
                 </div>
 
-                <div style={{ fontSize: 10.5, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Margine (capacità − spesa media)</div>
+                <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Margine (capacità − spesa media)</div>
                 <div className="space-y-2">
                   <RigaRapporto label="Questo mese" value={rapportoMese} />
                   <RigaRapporto label="Da sempre" value={rapportoComplessivo} />
                   <RigaRapporto label="Da sempre (su entrate standard)" value={rapportoStandardComplessivo} />
                 </div>
+                </div>)}
               </Card>
             </>
           )}

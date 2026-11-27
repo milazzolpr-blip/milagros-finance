@@ -153,7 +153,7 @@ function ProfiloTab({ member, user, signOut, workspace, isAdmin, apriSwitcherWor
         <div className="flex items-center gap-3">
           <button onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar} style={{ width: 52, height: 52, borderRadius: 9999, backgroundColor: coloreMembro, display: "flex", alignItems: "center", justifyContent: "center", color: "#0a0b0f", fontWeight: 700, fontSize: 18, flexShrink: 0, border: "none", overflow: "hidden", position: "relative" }}>
             {avatarUrl ? <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (member?.display_name || user?.email || "?")[0].toUpperCase()}
-            {uploadingAvatar && <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}><span style={{ fontSize: 9, color: "white" }}>...</span></div>}
+            {uploadingAvatar && <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}><span style={{ fontSize: 11, color: "white" }}>...</span></div>}
           </button>
           <input ref={fileInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleUploadAvatar} />
           <div className="flex-1">

@@ -235,7 +235,7 @@ export default function CalendarioPage() {
                 backgroundColor: active ? C.purple : "transparent",
                 border: !active && isOggi ? `1px solid ${C.purple}` : "1px solid transparent",
               }}>
-                <span style={{ fontSize: 9, color: active ? "#0a0b0f" : C.muted, fontWeight: 600 }}>{GIORNI_SETTIMANA[d.getDay()]}</span>
+                <span style={{ fontSize: 11, color: active ? "#0a0b0f" : C.muted, fontWeight: 600 }}>{GIORNI_SETTIMANA[d.getDay()]}</span>
                 <span style={{ fontSize: 14, color: active ? "#0a0b0f" : C.text, fontWeight: 700 }}>{d.getDate()}</span>
                 <div className="flex gap-0.5" style={{ minHeight: 4 }}>
                   {tipiDelGiorno.slice(0, 4).map((t) => <div key={t} style={{ width: 4, height: 4, borderRadius: 9999, backgroundColor: active ? "#0a0b0f" : COLORE_PER_TIPO[t] }} />)}
@@ -260,7 +260,7 @@ export default function CalendarioPage() {
           </div>
           <div className="grid grid-cols-7 gap-1 mb-1">
             {Array.from({ length: 7 }, (_, i) => GIORNI_SETTIMANA[(Number(settimanaInizio) + i) % 7]).map((g, i) => (
-              <div key={i} className="text-center" style={{ fontSize: 9, color: C.muted, fontWeight: 600 }}>{g[0]}</div>
+              <div key={i} className="text-center" style={{ fontSize: 11, color: C.muted, fontWeight: 600 }}>{g[0]}</div>
             ))}
           </div>
           <div className="grid grid-cols-7 gap-1">

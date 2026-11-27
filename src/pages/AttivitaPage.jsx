@@ -98,11 +98,11 @@ function FigliTab({ workspace, isReader }) {
           <Card style={{ marginBottom: 10 }}>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 700 }} className="uppercase">In programma</div>
+                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }} className="uppercase">In programma</div>
                 <div className="font-bold" style={{ fontSize: 22, color: C.text }}>{attivita.length}</div>
               </div>
               <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 700 }} className="uppercase">Prossima</div>
+                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }} className="uppercase">Prossima</div>
                 <div className="text-sm" style={{ color: C.text }}>{attivita[0] ? `${attivita[0].titolo} · ${attivita[0].data.slice(8, 10)}/${attivita[0].data.slice(5, 7)}` : "—"}</div>
               </div>
             </div>

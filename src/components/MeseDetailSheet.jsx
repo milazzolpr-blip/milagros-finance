@@ -203,7 +203,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
                         {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
                       </div>
                       {t.modalita && (
-                        <div style={{ fontSize: 9.5, color: C.muted, backgroundColor: C.panel2, borderRadius: 9999, padding: "1px 7px", marginTop: 3, whiteSpace: "nowrap" }}>{t.modalita}</div>
+                        <div style={{ fontSize: 11, color: C.muted, backgroundColor: C.panel2, borderRadius: 9999, padding: "1px 7px", marginTop: 3, whiteSpace: "nowrap" }}>{t.modalita}</div>
                       )}
                     </div>
                   </button>

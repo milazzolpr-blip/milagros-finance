@@ -102,19 +102,22 @@ export default function Layout() {
     <div style={{ backgroundColor: C.bg, minHeight: "100vh", width: "100%", fontFamily: "system-ui, -apple-system, sans-serif" }}>
       <div style={{ maxWidth: 384, margin: "0 auto", padding: "24px 16px 96px", color: C.text }}>
         <Header
-          onAdd={isReader ? null : () => setShowAddMenu(true)}
           onSearch={() => setShowSearch(true)}
           onWorkspaceClick={() => setShowSwitcher(true)}
           onNotifications={() => setShowNotifications(true)}
           unreadCount={unreadCount}
           workspaceName={workspace?.nome}
-          hideAdd={isReader}
         />
 
         <Outlet context={{ workspace, member, refreshKey, bumpRefresh, isReader, restartTour, showToast, apriSwitcherWorkspace: () => setShowSwitcher(true) }} />
       </div>
 
-      {!isReader && <FAB onClick={() => setShowAddMenu(true)} />}
+      {!isReader && (
+        <FAB
+          onClick={() => setShowAddMenu(true)}
+          onLongPress={moduli?.finanza !== false ? () => { setShowAddMenu(false); setActiveSheet("transazione"); } : undefined}
+        />
+      )}
 
       <BottomNav moduli={moduli} />
 

@@ -236,17 +236,17 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
           ) : (
             <div className="mb-4">
               <div className="flex items-center justify-between mb-3">
-                <button onClick={() => cambiaMese(-1)} aria-label="Mese precedente" style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <button onClick={() => cambiaMese(-1)} aria-label="Mese precedente" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <ChevronLeft size={16} style={{ color: C.text }} />
                 </button>
                 <span className="text-sm font-semibold flex items-center gap-1.5 capitalize" style={{ color: C.text }}><CalendarDays size={14} style={{ color: C.muted }} /> {new Date(meseVisibile + "T00:00:00").toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span>
-                <button onClick={() => cambiaMese(1)} aria-label="Mese successivo" style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <button onClick={() => cambiaMese(1)} aria-label="Mese successivo" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <ChevronRight size={16} style={{ color: C.text }} />
                 </button>
               </div>
               <div className="grid grid-cols-7 gap-1 mb-1">
                 {GIORNI_SETT.map((g, i) => (
-                  <div key={i} className="text-center" style={{ fontSize: 10, color: C.muted, fontWeight: 600 }}>{g}</div>
+                  <div key={i} className="text-center" style={{ fontSize: 11, color: C.muted, fontWeight: 600 }}>{g}</div>
                 ))}
               </div>
               <div className="grid grid-cols-7 gap-1">

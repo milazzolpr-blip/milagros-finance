@@ -28,6 +28,11 @@ export default function AddMenuSheet({ moduli, onClose, onSelect }) {
           </button>
         ))}
       </div>
+      {moduli?.finanza !== false && (
+        <div style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 12 }}>
+          Suggerimento: tieni premuto il pulsante + per aprire subito una nuova spesa.
+        </div>
+      )}
     </Sheet>
   );
 }

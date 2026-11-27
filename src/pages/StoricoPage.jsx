@@ -218,7 +218,7 @@ export default function StoricoPage() {
                   <div style={{ width: "100%", height: 180 }}>
                     <ResponsiveContainer>
                       <BarChart data={datiSaldo} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
-                        <XAxis dataKey="mese" tick={{ fontSize: 9, fill: C.muted }} axisLine={{ stroke: C.border }} tickLine={false} />
+                        <XAxis dataKey="mese" tick={{ fontSize: 11, fill: C.muted }} axisLine={{ stroke: C.border }} tickLine={false} />
                         <Tooltip content={<TooltipSaldo />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
                         <Bar dataKey="saldo" radius={[3, 3, 3, 3]}>
                           {datiSaldo.map((d, i) => <Cell key={i} fill={d.saldo >= 0 ? C.green : C.red} />)}
@@ -227,9 +227,9 @@ export default function StoricoPage() {
                     </ResponsiveContainer>
                   </div>
                   <div className="flex justify-between mt-3 pt-3" style={{ borderTop: `1px solid ${C.border}` }}>
-                    <div><div style={{ fontSize: 9.5, color: C.muted }} className="uppercase">Media/mese</div><div className="text-xs font-semibold" style={{ color: mediaSaldo >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(mediaSaldo)}</div></div>
-                    <div><div style={{ fontSize: 9.5, color: C.muted }} className="uppercase">Mese migliore</div><div className="text-xs font-semibold" style={{ color: C.green, fontFamily: "monospace" }}>{migliore.mese} · {euroPlain(migliore.saldo)}</div></div>
-                    <div><div style={{ fontSize: 9.5, color: C.muted }} className="uppercase">Mese peggiore</div><div className="text-xs font-semibold" style={{ color: C.red, fontFamily: "monospace" }}>{peggiore.mese} · {euroPlain(peggiore.saldo)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Media/mese</div><div className="text-xs font-semibold" style={{ color: mediaSaldo >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(mediaSaldo)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Mese migliore</div><div className="text-xs font-semibold" style={{ color: C.green, fontFamily: "monospace" }}>{migliore.mese} · {euroPlain(migliore.saldo)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Mese peggiore</div><div className="text-xs font-semibold" style={{ color: C.red, fontFamily: "monospace" }}>{peggiore.mese} · {euroPlain(peggiore.saldo)}</div></div>
                   </div>
                 </Card>
                 <Card eyebrow="Ranking categorie (uscite)">
@@ -299,8 +299,8 @@ export default function StoricoPage() {
               {dettaglioMembro.map((d) => (
                 <Card key={d.id} eyebrow={d.nome} style={{ marginBottom: 10 }}>
                   <div className="flex justify-between mb-2">
-                    <div><div style={{ fontSize: 9.5, color: C.muted }} className="uppercase">Spesa media/mese</div><div className="text-sm font-semibold" style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(d.mediaMensileSpesa)}</div></div>
-                    <div style={{ textAlign: "right" }}><div style={{ fontSize: 9.5, color: C.muted }} className="uppercase">Transazioni</div><div className="text-sm font-semibold" style={{ color: C.text }}>{d.numeroTransazioni}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Spesa media/mese</div><div className="text-sm font-semibold" style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(d.mediaMensileSpesa)}</div></div>
+                    <div style={{ textAlign: "right" }}><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Transazioni</div><div className="text-sm font-semibold" style={{ color: C.text }}>{d.numeroTransazioni}</div></div>
                   </div>
                   {d.categoriaTop && (
                     <div className="text-xs" style={{ color: C.muted }}>Categoria principale: <span style={{ color: C.text }}>{d.categoriaTop.nome}</span> <span style={{ fontFamily: "monospace" }}>({euroPlain(d.categoriaTop.importo)})</span></div>
@@ -312,7 +312,7 @@ export default function StoricoPage() {
 
           {tab === "tabella" && (
             <Card>
-              <div className="grid uppercase font-semibold" style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr", gap: 4, fontSize: 9, color: C.muted, marginBottom: 8 }}>
+              <div className="grid uppercase font-semibold" style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr", gap: 4, fontSize: 11, color: C.muted, marginBottom: 8 }}>
                 <span>Mese</span><span style={{ textAlign: "right" }}>Entrate</span><span style={{ textAlign: "right" }}>Uscite</span><span style={{ textAlign: "right" }}>Saldo</span>
               </div>
               {perMese.slice().reverse().map((m) => {

@@ -285,7 +285,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="flex items-center gap-1 mb-2">
-                <button onClick={settimanaPrecedente} aria-label="Settimana precedente" style={{ width: 28, height: 28, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <button onClick={settimanaPrecedente} aria-label="Settimana precedente" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <ChevronLeft size={14} style={{ color: C.text }} />
                 </button>
                 <div style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 8px", opacity: caricandoSettimana ? 0.5 : 1, transition: "opacity 0.15s" }}>
@@ -296,7 +296,7 @@ export default function DashboardPage() {
                       const isAperto = g.data === giornoAnteprima;
                       return (
                         <button key={g.data} onClick={() => setGiornoAnteprima(isAperto ? null : g.data)} className="flex flex-col items-center gap-1" style={{ padding: "2px 4px", borderRadius: 10, border: "none", backgroundColor: isAperto ? C.purple : isOggi ? C.purpleSoft : "transparent" }}>
-                          <span style={{ fontSize: 9, color: isAperto ? "#0a0b0f" : isOggi ? C.purple : C.muted, fontWeight: 700 }}>{["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"][d.getDay()]}</span>
+                          <span style={{ fontSize: 11, color: isAperto ? "#0a0b0f" : isOggi ? C.purple : C.muted, fontWeight: 700 }}>{["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"][d.getDay()]}</span>
                           <span style={{ fontSize: 12.5, color: isAperto ? "#0a0b0f" : isOggi ? C.purple : C.text, fontWeight: isOggi || isAperto ? 800 : 500 }}>{d.getDate()}</span>
                           <div className="flex gap-0.5" style={{ minHeight: 4 }}>
                             {g.tipi.slice(0, 3).map((t, i) => <div key={i} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: isAperto ? "#0a0b0f" : MODULO_COLOR[t] }} />)}
@@ -306,7 +306,7 @@ export default function DashboardPage() {
                     })}
                   </div>
                 </div>
-                <button onClick={settimanaSuccessiva} aria-label="Settimana successiva" style={{ width: 28, height: 28, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <button onClick={settimanaSuccessiva} aria-label="Settimana successiva" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <ChevronRight size={14} style={{ color: C.text }} />
                 </button>
               </div>
@@ -350,7 +350,7 @@ export default function DashboardPage() {
               <button onClick={() => navigate("/app/finanza")} className="text-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
                 <MiniCardHeader icon={Wallet} color={C.green} label="Saldi" />
 
-                <div style={{ fontSize: 10, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Mese</div>
+                <div style={{ fontSize: 11, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Mese</div>
                 <div style={{ fontSize: 18, fontWeight: 800, color: saldoMese >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(saldoMese)}</div>
                 {deltaSaldo !== null && (
                   <div className="text-xs" style={{ color: C.muted, marginTop: 3 }}>{euro(deltaSaldo)} vs scorso</div>
@@ -358,7 +358,7 @@ export default function DashboardPage() {
 
                 {saldoComplessivo !== null && (
                   <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
-                    <div style={{ fontSize: 10, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Complessivo</div>
+                    <div style={{ fontSize: 11, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Complessivo</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: saldoComplessivo >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(saldoComplessivo)}</div>
                   </div>
                 )}

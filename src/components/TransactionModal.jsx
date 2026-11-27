@@ -34,7 +34,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
   const [loadingRefs, setLoadingRefs] = useState(true);
 
   const [tipo, setTipo] = useState(existing?.tipo || "uscita");
-  const [importo, setImporto] = useState(existing ? String(existing.importo) : "");
+  const [importo, setImporto] = useState(existing ? String(existing.importo).replace(".", ",") : "");
   const [personaId, setPersonaId] = useState(existing?.member_id || member?.id || null);
   const [descrizione, setDescrizione] = useState(existing?.voce || "");
   const [storicoVoci, setStoricoVoci] = useState([]);
@@ -68,7 +68,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
       const [{ data: mem }, { data: cats }, { data: recentTx }, { data: caps }] = await Promise.all([
         supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),
         supabase.from("category_mappings").select("macro_categoria, micro_categoria, color").eq("workspace_id", workspace.id),
-        supabase.from("transactions").select("voce, macro_categoria, micro_categoria").eq("workspace_id", workspace.id).eq("tipo", "uscita").order("date", { ascending: false }).limit(200),
+        supabase.from("transactions").select("voce, macro_categoria, micro_categoria, modalita").eq("workspace_id", workspace.id).eq("tipo", "uscita").order("date", { ascending: false }).limit(200),
         supabase.from("capitoli_spesa").select("id, nome, colore, icona").eq("workspace_id", workspace.id).order("data_inizio", { ascending: false }),
       ]);
       if (cancelled) return;
@@ -91,7 +91,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
       }
 
       const freq = {};
-      const vociVisteMap = new Map(); // voce (minuscolo) -> { voce originale, macro, micro }
+      const vociVisteMap = new Map(); // voce (minuscolo) -> { voce originale, macro, micro, modalita } dell'uso più recente
       (recentTx || []).forEach((t) => {
         if (!t.macro_categoria) return;
         const key = `${t.macro_categoria}|||${t.micro_categoria || ""}`;
@@ -99,7 +99,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
         if (t.voce) {
           const chiave = t.voce.trim().toLowerCase();
           if (chiave && !vociVisteMap.has(chiave)) {
-            vociVisteMap.set(chiave, { voce: t.voce.trim(), macro: t.macro_categoria, micro: t.micro_categoria || null });
+            vociVisteMap.set(chiave, { voce: t.voce.trim(), macro: t.macro_categoria, micro: t.micro_categoria || null, modalita: t.modalita || null });
           }
         }
       });
@@ -138,6 +138,22 @@ export default function TransactionModal({ workspace, member, existing, defaultD
     return [...perPrefisso, ...perContenuto].slice(0, 5);
   }, [descrizione, storicoVoci]);
 
+  // Applica categoria e metodo dell'ultima volta che è stata usata questa voce.
+  // Non sovrascrive scelte già fatte a mano (a meno che force = true, cioè tocco su un suggerimento).
+  const applicaStorico = (v, force = false) => {
+    if (v.macro && (force || !categoriaSel)) {
+      const gruppo = categorie.find((g) => g.macro === v.macro);
+      setCategoriaSel({ macro: v.macro, micro: v.micro, color: gruppo?.color || FALLBACK_COLOR });
+    }
+    if (v.modalita && (force || !metodo)) setMetodo(v.modalita);
+  };
+  const applicaSeVoceNota = () => {
+    if (isEdit) return;
+    const query = descrizione.trim().toLowerCase();
+    const match = query && storicoVoci.find((v) => v.voce.toLowerCase() === query);
+    if (match) applicaStorico(match);
+  };
+
   const categorieFiltrate = useMemo(() => {
     if (!categoriaQuery) return categorie;
     return categorie
@@ -151,7 +167,9 @@ export default function TransactionModal({ workspace, member, existing, defaultD
       .filter(Boolean);
   }, [categorie, categoriaQuery]);
 
-  const importoValido = parseFloat(importo) > 0 && personaId;
+  // Accetta sia "12,50" che "12.50" (la tastiera italiana mette la virgola).
+  const importoNum = parseFloat(String(importo).replace(",", "."));
+  const importoValido = importoNum > 0 && personaId;
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -184,7 +202,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
       date: data,
       mese: data.slice(0, 7),
       tipo,
-      importo: Math.abs(parseFloat(importo)),
+      importo: Math.abs(importoNum),
       voce: descrizione || categoriaSel?.micro || categoriaSel?.macro || "Transazione",
       micro_categoria: categoriaSel?.micro || null,
       macro_categoria: categoriaSel?.macro || null,
@@ -255,8 +273,8 @@ export default function TransactionModal({ workspace, member, existing, defaultD
             </div>
           )}
           <span className="text-xs flex-1" style={{ color: C.muted }}>Scontrino allegato</span>
-          <button onClick={handleRemoveReceipt} aria-label="Rimuovi scontrino" style={{ background: "none", border: "none" }}>
-            <X size={14} style={{ color: C.muted }} />
+          <button onClick={handleRemoveReceipt} aria-label="Rimuovi scontrino" style={{ background: "none", border: "none", padding: 8 }}>
+            <X size={16} style={{ color: C.muted }} />
           </button>
         </div>
       )}
@@ -276,8 +294,9 @@ export default function TransactionModal({ workspace, member, existing, defaultD
 
       <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "14px 16px", marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ fontSize: 22, color: C.muted }}>€</span>
-        <input type="number" value={importo} onChange={(e) => setImporto(e.target.value)} placeholder="0,00"
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 22, color: C.text, width: "100%", fontFamily: "monospace" }} />
+        <input type="text" inputMode="decimal" autoFocus={!isEdit && !readOnly} aria-label="Importo"
+          value={importo} onChange={(e) => setImporto(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0,00"
+          style={{ background: "transparent", border: "none", outline: "none", fontSize: 26, color: C.text, width: "100%", fontFamily: "monospace" }} />
       </div>
 
       <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Inserisci a nome di</div>
@@ -302,7 +321,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
           value={descrizione}
           onChange={(e) => { setDescrizione(e.target.value); setSuggerimentiAperti(true); }}
           onFocus={() => setSuggerimentiAperti(true)}
-          onBlur={() => setTimeout(() => setSuggerimentiAperti(false), 120)}
+          onBlur={() => { applicaSeVoceNota(); setTimeout(() => setSuggerimentiAperti(false), 120); }}
           placeholder="Descrizione (es. Supermercato, Bar...)"
           style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", boxSizing: "border-box" }} />
         {suggerimentiAperti && suggerimentiVoce.length > 0 && (
@@ -311,12 +330,9 @@ export default function TransactionModal({ workspace, member, existing, defaultD
               <button key={v.voce} onMouseDown={(e) => {
                 e.preventDefault();
                 setDescrizione(v.voce);
-                if (v.macro) {
-                  const gruppo = categorie.find((g) => g.macro === v.macro);
-                  setCategoriaSel({ macro: v.macro, micro: v.micro, color: gruppo?.color || FALLBACK_COLOR });
-                }
+                applicaStorico(v, true);
                 setSuggerimentiAperti(false);
-              }} className="w-full flex items-center justify-between text-left" style={{ padding: "9px 14px", background: "none", border: "none", borderBottom: `1px solid ${C.border}` }}>
+              }} className="w-full flex items-center justify-between text-left" style={{ padding: "12px 14px", background: "none", border: "none", borderBottom: `1px solid ${C.border}` }}>
                 <span className="text-sm truncate" style={{ color: C.text }}>{v.voce}</span>
                 {v.macro && <span className="text-xs truncate flex-shrink-0" style={{ color: C.muted, marginLeft: 8 }}>{v.micro || v.macro}</span>}
               </button>
@@ -346,20 +362,20 @@ export default function TransactionModal({ workspace, member, existing, defaultD
               <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: 10, zIndex: 10, maxHeight: 260, overflowY: "auto", boxShadow: "0 12px 28px rgba(0,0,0,0.45)" }}>
                 {!categoriaQuery && piuUsate.length > 0 && (
                   <>
-                    <div style={{ fontSize: 10, color: C.muted, fontWeight: 600, marginBottom: 6 }} className="uppercase">Più usate</div>
+                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, marginBottom: 6 }} className="uppercase">Più usate</div>
                     <div className="flex flex-wrap gap-1.5 mb-3">
                       {piuUsate.map((p) => (
                         <button
                           key={`${p.macro}|${p.micro}`}
                           onMouseDown={(e) => { e.preventDefault(); setCategoriaSel(p); setCategoriaOpen(false); }}
                           className="font-medium"
-                          style={{ padding: "5px 10px", borderRadius: 9999, fontSize: 11, backgroundColor: `${p.color}22`, color: p.color, border: `1px solid ${p.color}` }}
+                          style={{ padding: "8px 12px", borderRadius: 9999, fontSize: 13, backgroundColor: `${p.color}22`, color: p.color, border: `1px solid ${p.color}` }}
                         >
                           {p.micro || p.macro}
                         </button>
                       ))}
                     </div>
-                    <div style={{ fontSize: 10, color: C.muted, fontWeight: 600, marginBottom: 6 }} className="uppercase">Tutte le categorie</div>
+                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, marginBottom: 6 }} className="uppercase">Tutte le categorie</div>
                   </>
                 )}
                 {categorieFiltrate.length === 0 && (
@@ -374,13 +390,13 @@ export default function TransactionModal({ workspace, member, existing, defaultD
                     <div key={g.macro} style={{ marginBottom: 2 }}>
                       <div className="flex items-center" style={{ gap: 2 }}>
                         <button onMouseDown={(e) => { e.preventDefault(); setCategoriaSel({ macro: g.macro, micro: null, color: g.color }); setCategoriaOpen(false); }}
-                          className="flex-1 flex items-center gap-2" style={{ padding: "8px 6px", borderRadius: 8, fontSize: 13, color: C.text, textAlign: "left", fontWeight: 500 }}>
+                          className="flex-1 flex items-center gap-2" style={{ padding: "11px 6px", borderRadius: 8, fontSize: 14, color: C.text, textAlign: "left", fontWeight: 500 }}>
                           <span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: g.color, flexShrink: 0 }} />
                           {g.macro}
                         </button>
                         {hasChildren && (
                           <button onMouseDown={(e) => { e.preventDefault(); setExpandedMacro(isExpanded ? null : g.macro); }}
-                            style={{ padding: 6, borderRadius: 8, flexShrink: 0, transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>
+                            aria-label={isExpanded ? "Chiudi sottocategorie" : "Mostra sottocategorie"} style={{ padding: 11, borderRadius: 8, flexShrink: 0, transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>
                             <ChevronRight size={14} style={{ color: C.muted }} />
                           </button>
                         )}
@@ -389,7 +405,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
                         <div style={{ marginLeft: 18, borderLeft: `1px solid ${C.border}`, paddingLeft: 8 }}>
                           {g.micro.map((m) => (
                             <button key={m} onMouseDown={(e) => { e.preventDefault(); setCategoriaSel({ macro: g.macro, micro: m, color: g.color }); setCategoriaOpen(false); }}
-                              className="w-full flex items-center gap-2" style={{ padding: "6px 6px", borderRadius: 8, fontSize: 12, color: C.muted, textAlign: "left" }}>
+                              className="w-full flex items-center gap-2" style={{ padding: "10px 6px", borderRadius: 8, fontSize: 13, color: C.muted, textAlign: "left" }}>
                               <span style={{ width: 5, height: 5, borderRadius: 9999, backgroundColor: g.color, flexShrink: 0, opacity: 0.7 }} />
                               {m}
                             </button>
@@ -406,15 +422,15 @@ export default function TransactionModal({ workspace, member, existing, defaultD
       </div>
 
       <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Metodo</div>
-      <div className="grid grid-cols-6 gap-1 mb-4">
+      <div className="grid grid-cols-3 gap-2 mb-4">
         {METODI.map((m) => {
           const active = metodo === m.key;
           const Icon = m.icon;
           return (
-            <button key={m.key} onClick={() => setMetodo(m.key)} className="flex flex-col items-center gap-0.5"
-              style={{ padding: "8px 2px", borderRadius: 10, backgroundColor: active ? C.purpleSoft : C.panel, border: `1px solid ${active ? C.purple : C.border}` }}>
-              <Icon size={14} color={active ? C.purple : C.muted} />
-              <span style={{ fontSize: 8, color: active ? C.purple : C.muted, whiteSpace: "nowrap" }}>{m.label}</span>
+            <button key={m.key} onClick={() => setMetodo(metodo === m.key ? null : m.key)} className="flex items-center justify-center gap-1.5" aria-pressed={active}
+              style={{ minHeight: 44, padding: "8px 4px", borderRadius: 10, backgroundColor: active ? C.purpleSoft : C.panel, border: `1px solid ${active ? C.purple : C.border}` }}>
+              <Icon size={16} color={active ? C.purple : C.muted} />
+              <span style={{ fontSize: 13, color: active ? C.purple : C.muted, whiteSpace: "nowrap" }}>{m.label}</span>
             </button>
           );
         })}

@@ -8,7 +8,7 @@ import MeseDetailSheet from "../components/MeseDetailSheet";
 function StatPill({ label, value, color }) {
   return (
     <div style={{ flex: 1, backgroundColor: `${color}14`, border: `1px solid ${color}33`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
-      <div style={{ fontSize: 9, letterSpacing: "0.06em", color: C.muted, fontWeight: 600, marginBottom: 3 }} className="uppercase">{label}</div>
+      <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 600, marginBottom: 3 }} className="uppercase">{label}</div>
       <div style={{ fontSize: 12, fontWeight: 600, color, fontFamily: "monospace" }}>{value}</div>
     </div>
   );
