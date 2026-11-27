@@ -3,6 +3,7 @@ import { Clock, Building2, Home as HomeIcon, CalendarDays, ChevronLeft, ChevronR
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
+import { dateRange } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { useToast } from "../contexts/ToastContext";
 
@@ -122,16 +123,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
     if (modalitaSelezione === "singoli") {
       giorni = Array.from(giorniSingoli).sort();
     } else {
-      // Aritmetica in UTC puro: new Date("...T00:00:00") è mezzanotte LOCALE e toISOString()
-      // la converte in UTC, quindi in Italia ogni data scivolava al giorno prima (es. 28 -> 27).
-      const [y1, m1, d1] = dataInizio.split("-").map(Number);
-      const [y2, m2, d2] = dataFine.split("-").map(Number);
-      let t = Date.UTC(y1, m1 - 1, d1);
-      const fine = Date.UTC(y2, m2 - 1, d2);
-      while (t <= fine) {
-        giorni.push(new Date(t).toISOString().slice(0, 10));
-        t += 86400000;
-      }
+      giorni = dateRange(dataInizio, dataFine); // date locali, vedi lib/date.js
     }
 
     const rows = giorni.map((data) => ({

@@ -1,4 +1,5 @@
 import { fetchAllTransactions } from "./fetchAllTransactions";
+import { todayLocal } from "./date";
 
 function csvEscape(val) {
   if (val === null || val === undefined) return "";
@@ -29,7 +30,7 @@ export async function exportTransactionsCsv(workspaceId, membersById) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `milagros_export_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `milagros_export_${todayLocal()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

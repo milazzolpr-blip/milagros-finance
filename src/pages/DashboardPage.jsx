@@ -5,19 +5,13 @@ import { C, euro, euroPlain, todayLocal } from "../theme";
 import { SectionLabel } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
+import { currentMonthLocal, addMonthsToMonth, addDaysISO } from "../lib/date";
 
 const MODULO_COLOR = { calendario: C.violet, finanza: C.green, scadenze: C.amber, turni: C.sky, figli: C.orange, liste: C.fuchsia };
 const MODULO_ICON = { scadenze: Receipt, turni: Clock, figli: Baby, calendario: CalendarPlus, finanza: Wallet };
 
-function currentMonthStr() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-function addGiorni(iso, n) {
-  const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const currentMonthStr = () => currentMonthLocal();
+const addGiorni = addDaysISO;
 
 function MiniCardHeader({ icon: Icon, color, label }) {
   return (
@@ -150,7 +144,7 @@ export default function DashboardPage() {
         jobs.push(
           Promise.all([
             fetchAllTransactions(workspace.id, { mese: currentMonthStr() }),
-            fetchAllTransactions(workspace.id, { mese: (() => { const d = new Date(); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })() }),
+            fetchAllTransactions(workspace.id, { mese: addMonthsToMonth(currentMonthLocal(), -1) }),
             fetchAllTransactions(workspace.id),
           ]).then(([tx, txPrev, txTutte]) => {
             if (cancelled) return;

@@ -33,12 +33,8 @@ export function pct(n) {
   return (n >= 0 ? "+" : "") + n.toFixed(1) + "%";
 }
 
-// Data di oggi in fuso orario locale, non UTC — toISOString() sposta la data
-// indietro di un giorno per chi è in Italia tra mezzanotte e l'1-2 di notte.
-export function todayLocal() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+// Le date stanno in lib/date.js; todayLocal resta esportato anche da qui per comodità.
+export { todayLocal } from "./lib/date";
 
 const NOMI_MESI = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 export function meseLabelFull(mese) {

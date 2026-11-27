@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { todayLocal } from "./date";
 
 const SOGLIE_ORE = [24, 8, 1];
 
@@ -21,17 +22,18 @@ function parseDateTime(data, ora) {
  */
 export async function checkUpcomingReminders(workspaceId, userId) {
   const now = new Date();
+  const oggi = todayLocal(now); // locale: con toISOString() tra 00:00 e 02:00 risultava ancora ieri
   const tra24h = new Date(now.getTime() + 25 * 3600 * 1000); // margine di un'ora
 
   const [scadenze, turni, eventi, attivita, esistenti] = await Promise.all([
     supabase.from("scadenze").select("id, titolo, data_scadenza").eq("workspace_id", workspaceId).eq("stato", "da_pagare")
-      .gte("data_scadenza", now.toISOString().slice(0, 10)),
+      .gte("data_scadenza", oggi),
     supabase.from("turni_assegnati").select("id, data, ora_inizio, member_id").eq("workspace_id", workspaceId).neq("modalita", "ferie")
-      .gte("data", now.toISOString().slice(0, 10)),
+      .gte("data", oggi),
     supabase.from("eventi_generici").select("id, titolo, data, ora_inizio").eq("workspace_id", workspaceId)
-      .gte("data", now.toISOString().slice(0, 10)),
+      .gte("data", oggi),
     supabase.from("entita_attivita").select("id, titolo, data, ora, entita_familiari(nome)").eq("workspace_id", workspaceId)
-      .gte("data", now.toISOString().slice(0, 10)),
+      .gte("data", oggi),
     supabase.from("notifications").select("entity_id, threshold_pct").eq("recipient_user_id", userId).eq("type", "promemoria"),
   ]);
 

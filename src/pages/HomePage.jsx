@@ -5,17 +5,11 @@ import { C, euro, euroPlain } from "../theme";
 import { Card, SectionLabel } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
+import { currentMonthLocal, addMonthsToMonth } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
 
-function currentMonthStr() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-function prevMonthStr() {
-  const now = new Date();
-  const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
+const currentMonthStr = () => currentMonthLocal();
+const prevMonthStr = () => addMonthsToMonth(currentMonthLocal(), -1);
 
 function MetricaPill({ label, value, color }) {
   return (

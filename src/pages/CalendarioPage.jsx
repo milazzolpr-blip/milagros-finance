@@ -4,6 +4,7 @@ import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, 
 import { C, euroPlain, todayLocal } from "../theme";
 import { PillTabs } from "../components/ui";
 import { supabase } from "../lib/supabase";
+import { toISODate } from "../lib/date";
 import ScadenzaSheet from "../components/ScadenzaSheet";
 import EventoGenericoSheet from "../components/EventoGenericoSheet";
 import TurnoSheet from "../components/TurnoSheet";
@@ -25,8 +26,7 @@ function startOfWeek(dateStr, settimanaInizio) {
   d.setDate(d.getDate() - diff);
   return d;
 }
-// Data locale YYYY-MM-DD. NON usare toISOString(): converte in UTC e in Italia sposta la data al giorno prima.
-function toISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+const toISO = toISODate; // data locale, vedi lib/date.js
 // Somma giorni di calendario (non 24h): corretto anche attraverso il cambio ora legale/solare.
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
 

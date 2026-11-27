@@ -3,16 +3,13 @@ import { CalendarDays, Check, Square, CheckSquare, AlertTriangle } from "lucide-
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
+import { addDaysISO } from "../lib/date";
 import { useToast } from "../contexts/ToastContext";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 
-function addGiorni(iso, n) {
-  const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const addGiorni = addDaysISO;
 
 // Converte una data/ora ISO (Google può restituirla in UTC con "Z" oppure già con
 // l'offset del fuso orario) nella data e nell'ora locali corrette — mai tagliando
