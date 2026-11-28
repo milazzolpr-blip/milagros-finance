@@ -5,7 +5,7 @@ import { Sheet } from "./ui";
 import { Field, TextInput, Segmented, Chips, Toggle, Button, Notice, Hint } from "./ds";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
-import { dateRange } from "../lib/date";
+import { dateRange, dataBreve } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { useToast } from "../contexts/ToastContext";
 
@@ -128,6 +128,20 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
       giorni = dateRange(dataInizio, dataFine); // date locali, vedi lib/date.js
     }
 
+    // Niente doppioni: salta i giorni in cui questa persona ha già un turno che inizia alla stessa ora
+    // (o è già in ferie, se si stanno inserendo ferie).
+    const { data: giaPresenti } = await supabase.from("turni_assegnati").select("data, ora_inizio, modalita")
+      .eq("workspace_id", workspace.id).eq("member_id", personaId).in("data", giorni);
+    const occupato = new Set((giaPresenti || []).map((t) => `${t.data}|${t.modalita === "ferie" ? "ferie" : t.ora_inizio?.slice(0, 5)}`));
+    const chiaveNuova = (d) => `${d}|${modalita === "ferie" ? "ferie" : oraInizio}`;
+    const saltati = giorni.filter((d) => occupato.has(chiaveNuova(d)));
+    giorni = giorni.filter((d) => !occupato.has(chiaveNuova(d)));
+    if (giorni.length === 0) {
+      setSaving(false);
+      setError(saltati.length === 1 ? "Questo turno c'è già." : `Questi ${saltati.length} turni ci sono già.`);
+      return;
+    }
+
     const rows = giorni.map((data) => ({
       workspace_id: workspace.id,
       member_id: personaId,
@@ -145,8 +159,8 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
       workspaceId: workspace.id, escludiUserId: member?.user_id, entityType: "turno",
       title: `${member?.display_name || "Qualcuno"} ha aggiunto ${rows.length > 1 ? (modalita === "ferie" ? "delle ferie" : "dei turni") : (modalita === "ferie" ? "delle ferie" : "un turno")}`,
       body: modalita === "ferie"
-        ? (rows.length === 1 ? `${rows[0].data}` : `${rows.length} giorni`)
-        : (rows.length === 1 ? `${rows[0].data} · ${rows[0].ora_inizio?.slice(0, 5)}–${rows[0].ora_fine?.slice(0, 5)}` : `${rows.length} giorni`),
+        ? (rows.length === 1 ? dataBreve(rows[0].data) : `${rows.length} giorni`)
+        : (rows.length === 1 ? `${dataBreve(rows[0].data)} · ${rows[0].ora_inizio?.slice(0, 5)}–${rows[0].ora_fine?.slice(0, 5)}` : `${rows.length} giorni`),
       navigateTo: "/app/calendario",
     });
 
@@ -159,6 +173,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
 
     setSaving(false);
     onSaved();
+    if (saltati.length > 0) showToast(`${rows.length} ${rows.length === 1 ? "turno salvato" : "turni salvati"}, ${saltati.length} già presenti saltati`);
   };
 
   const handleDelete = async () => {

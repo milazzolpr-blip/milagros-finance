@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Trash2, RefreshCw } from "lucide-react";
 import { C, euroPlain, todayLocal, tint } from "../theme";
 import { Sheet } from "../components/ui";
 import { PageTitle, SectionHeader, Segmented, Chips, ListGroup, ListRow, Button, Hint } from "../components/ds";
@@ -17,6 +17,7 @@ const COLORE_PER_TIPO = { scadenza: C.amber, turno: C.sky, figlio: C.orange, eve
 
 import TransactionModal from "../components/TransactionModal";
 import AddMenuSheet from "../components/AddMenuSheet";
+import GoogleCalendarImportSheet from "../components/GoogleCalendarImportSheet";
 
 const GIORNI_SETTIMANA = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 const GIORNI_FULL = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
@@ -59,7 +60,8 @@ export default function CalendarioPage() {
   const [apertura, setApertura] = useState(null);
   const [vista, setVista] = useState("mese");
   const [payingId, setPayingId] = useState(null);
-  const [addMenuDate, setAddMenuDate] = useState(null); // data per cui si vuole aggiungere qualcosa
+  const [addMenuDate, setAddMenuDate] = useState(null);
+  const [showGoogle, setShowGoogle] = useState(false); // data per cui si vuole aggiungere qualcosa
   const [nuovoTipo, setNuovoTipo] = useState(null); // tipo scelto dal menu, per la data sopra
 
   const settimanaInizio = workspace?.settimana_inizio ?? 1;
@@ -251,6 +253,22 @@ export default function CalendarioPage() {
       {!isReader && eventiOggi.some((e) => e.tipo === "scadenza" && e.item.stato === "da_pagare") && (
         <Hint style={{ textAlign: "center" }}>Tocca il cerchio di una scadenza per segnarla pagata: la spesa viene registrata in Finanza.</Hint>
       )}
+
+      {!isReader && (
+        <ListGroup style={{ marginTop: 16 }}>
+          <ListRow icon={RefreshCw} color={C.sky} title="Google Calendar"
+            subtitle={(() => {
+              try {
+                const p = JSON.parse(localStorage.getItem(`fam-gsync-${workspace.id}-${member?.id}`) || "{}");
+                if (!p.ultimaSync) return "Porta qui i tuoi eventi e tienili allineati";
+                const ore = Math.round((Date.now() - new Date(p.ultimaSync).getTime()) / 3600000);
+                return `Ultima sincronizzazione ${ore < 1 ? "meno di un'ora fa" : ore < 24 ? `${ore} ore fa` : `${Math.round(ore / 24)} giorni fa`}`;
+              } catch { return "Porta qui i tuoi eventi e tienili allineati"; }
+            })()}
+            onClick={() => setShowGoogle(true)} />
+        </ListGroup>
+      )}
+      {showGoogle && <GoogleCalendarImportSheet workspace={workspace} member={member} onClose={() => setShowGoogle(false)} onImported={() => load()} />}
 
       {apertura?.tipo === "scadenza" && (
         <ScadenzaSheet workspace={workspace} existing={apertura.item} onClose={() => setApertura(null)} onSaved={handleSheetSaved} />
