@@ -224,7 +224,7 @@ export function Stat({ label, value, color, delta, deltaGood, sub, big, style })
   return (
     <div style={{ flex: 1, minWidth: 0, padding: big ? "16px 18px" : "12px 14px", borderRadius: 18, backgroundColor: C.panel, border: `1px solid ${C.border}`, ...style }}>
       <div style={{ fontSize: 13, color: C.muted, fontWeight: 600 }}>{label}</div>
-      <div className="display" style={{ fontSize: big ? 26 : 18, fontWeight: 700, color: color || C.text, marginTop: 4, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
+      <div style={{ fontSize: big ? 28 : 21, fontWeight: 800, letterSpacing: "-0.01em", color: color || C.text, marginTop: 4, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
       {delta != null && <div style={{ fontSize: 12, fontWeight: 700, color: deltaColor, marginTop: 4 }}>{delta}</div>}
       {sub && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>{sub}</div>}
     </div>

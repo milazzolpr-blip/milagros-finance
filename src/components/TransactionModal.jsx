@@ -261,7 +261,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       {readOnly && (
         <Notice tone="warning">Sola lettura: il tuo ruolo in questa casa non permette di modificare le transazioni.</Notice>
       )}
-      <fieldset disabled={readOnly} style={{ border: "none", padding: 0, margin: 0, opacity: readOnly ? 0.75 : 1 }}>
+      <fieldset disabled={readOnly} style={{ border: "none", padding: 0, margin: 0, minWidth: 0, opacity: readOnly ? 0.75 : 1 }}>
         <Segmented value={tipo} onChange={setTipo} options={[
           { key: "uscita", label: "Uscita", icon: ArrowDownRight, color: C.red },
           { key: "entrata", label: "Entrata", icon: ArrowUpRight, color: C.green },
@@ -355,7 +355,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       {error && <Notice tone="danger">{error}</Notice>}
 
       {!readOnly && (
-        <div style={{ position: "sticky", bottom: -24, margin: "0 -20px", padding: "12px 20px 24px", background: `linear-gradient(to top, ${C.panel} 75%, transparent)` }}>
+        <div style={{ position: "sticky", bottom: -24, padding: "14px 0 24px", marginBottom: -24, background: `linear-gradient(to top, ${C.panel} 80%, transparent)` }}>
           {importoValido && (
             <div style={{ fontSize: 13, color: C.muted, textAlign: "center", marginBottom: 8 }}>
               <span style={{ color: coloreTipo, fontWeight: 700 }}>{tipo === "uscita" ? "−" : "+"}{euroPlain(importoNum)}</span>

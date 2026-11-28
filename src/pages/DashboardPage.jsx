@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { Wallet, ListChecks, ChevronRight, ChevronLeft, Receipt, Clock, Baby, Square, CalendarPlus } from "lucide-react";
+import { Wallet, ListChecks, ChevronRight, ChevronLeft, Receipt, Clock, Baby, Square, CalendarPlus, CheckCircle2 } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, tint } from "../theme";
-import { SectionLabel } from "../components/ui";
+import { SectionHeader, ListGroup, ListRow, Stat, Avatar, Hint, Button } from "../components/ds";
+import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { calcolaCapacita } from "../lib/capacitaGiornaliera";
@@ -14,32 +15,6 @@ const MODULO_ICON = { scadenze: Receipt, turni: Clock, figli: Baby, calendario: 
 
 const currentMonthStr = () => currentMonthLocal();
 const addGiorni = addDaysISO;
-
-function MiniCardHeader({ icon: Icon, color, label }) {
-  return (
-    <div className="flex items-center gap-2 mb-3">
-      <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: `${tint(color, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-        <Icon size={12} style={{ color }} />
-      </div>
-      <span style={{ fontSize: 11, letterSpacing: "0.05em", color, fontWeight: 700, lineHeight: 1 }} className="uppercase">{label}</span>
-    </div>
-  );
-}
-
-function SectionCard({ icon: Icon, iconColor, eyebrow, title, subtitle, empty, onClick, children }) {
-  return (
-    <button onClick={onClick} className="w-full text-left" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16, marginBottom: 12, display: "block" }}>
-      <MiniCardHeader icon={Icon} color={iconColor} label={eyebrow} />
-      <div className="font-bold" style={{ fontSize: 17, color: C.text, marginBottom: subtitle || empty ? 2 : 8 }}>{title}</div>
-      {subtitle && !empty && <div className="text-xs mb-2" style={{ color: C.muted }}>{subtitle}</div>}
-      {empty && <div className="text-xs mb-2" style={{ color: C.muted, fontStyle: "italic" }}>{empty}</div>}
-      {children}
-      <div className="flex items-center gap-0.5 mt-2" style={{ color: C.muted, fontSize: 11 }}>
-        Apri <ChevronRight size={11} />
-      </div>
-    </button>
-  );
-}
 
 export default function DashboardPage() {
   const { workspace, member, refreshKey } = useOutletContext();
@@ -294,195 +269,146 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {/* ---------- La settimana ---------- */}
           {moduli.calendario !== false && (
             <>
-              <div className="flex items-center justify-between mb-2">
-                <SectionLabel color={C.sky}>La settimana a colpo d'occhio</SectionLabel>
-                {settimanaAncora !== oggi && (
-                  <button onClick={tornaSettimanaOggi} className="text-xs font-medium" style={{ color: C.purple, background: "none", border: "none" }}>Torna a oggi</button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1 mb-2">
-                <button onClick={settimanaPrecedente} aria-label="Settimana precedente" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <ChevronLeft size={14} style={{ color: C.text }} />
+              <SectionHeader title="La settimana" color={C.sky}
+                action={settimanaAncora !== oggi ? "Torna a oggi" : "Calendario"}
+                onAction={settimanaAncora !== oggi ? tornaSettimanaOggi : () => navigate("/app/calendario")} />
+              <div className="flex items-center" style={{ gap: 4, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: 6, opacity: caricandoSettimana ? 0.55 : 1, transition: "opacity 0.15s" }}>
+                <button onClick={settimanaPrecedente} aria-label="Settimana precedente" style={{ width: 36, height: 64, borderRadius: 14, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <ChevronLeft size={20} style={{ color: C.muted }} />
                 </button>
-                <div style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 8px", opacity: caricandoSettimana ? 0.5 : 1, transition: "opacity 0.15s" }}>
-                  <div className="flex justify-between">
-                    {settimana.map((g) => {
-                      const d = new Date(g.data + "T00:00:00");
-                      const isOggi = g.data === oggi;
-                      const isAperto = g.data === giornoAnteprima;
-                      return (
-                        <button key={g.data} onClick={() => setGiornoAnteprima(isAperto ? null : g.data)} className="flex flex-col items-center gap-1" style={{ padding: "2px 4px", borderRadius: 10, border: "none", backgroundColor: isAperto ? C.purple : isOggi ? C.purpleSoft : "transparent" }}>
-                          <span style={{ fontSize: 11, color: isAperto ? C.onFill : isOggi ? C.purple : C.muted, fontWeight: 700 }}>{["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"][d.getDay()]}</span>
-                          <span style={{ fontSize: 12.5, color: isAperto ? C.onFill : isOggi ? C.purple : C.text, fontWeight: isOggi || isAperto ? 800 : 500 }}>{d.getDate()}</span>
-                          <div className="flex gap-0.5" style={{ minHeight: 4 }}>
-                            {g.tipi.slice(0, 3).map((t, i) => <div key={i} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: isAperto ? C.onFill : MODULO_COLOR[t] }} />)}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex" style={{ flex: 1, justifyContent: "space-between", gap: 2 }}>
+                  {settimana.map((g) => {
+                    const d = new Date(g.data + "T00:00:00");
+                    const isOggi = g.data === oggi;
+                    const isAperto = g.data === giornoAnteprima;
+                    return (
+                      <button key={g.data} onClick={() => setGiornoAnteprima(isAperto ? null : g.data)} aria-pressed={isAperto}
+                        aria-label={`${["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"][d.getDay()]} ${d.getDate()}, ${g.tipi.length} tipi di impegni`}
+                        className="flex flex-col items-center" style={{ flex: 1, minHeight: 64, gap: 3, justifyContent: "center", borderRadius: 14, border: isOggi && !isAperto ? `1.5px solid ${C.purple}` : "1.5px solid transparent", backgroundColor: isAperto ? C.purple : "transparent" }}>
+                        <span style={{ fontSize: 11, color: isAperto ? C.onFill : isOggi ? C.purple : C.muted, fontWeight: 700 }}>{["D", "L", "M", "M", "G", "V", "S"][d.getDay()]}</span>
+                        <span style={{ fontSize: 16, color: isAperto ? C.onFill : C.text, fontWeight: isOggi || isAperto ? 800 : 600 }}>{d.getDate()}</span>
+                        <span className="flex" style={{ gap: 2, minHeight: 5 }}>
+                          {g.tipi.slice(0, 3).map((t, i) => <span key={i} style={{ width: 5, height: 5, borderRadius: 9999, backgroundColor: isAperto ? C.onFill : MODULO_COLOR[t] }} />)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <button onClick={settimanaSuccessiva} aria-label="Settimana successiva" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <ChevronRight size={14} style={{ color: C.text }} />
+                <button onClick={settimanaSuccessiva} aria-label="Settimana successiva" style={{ width: 36, height: 64, borderRadius: 14, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <ChevronRight size={20} style={{ color: C.muted }} />
                 </button>
               </div>
+              {!giornoAnteprima && <Hint style={{ marginTop: 8, textAlign: "center" }}>Tocca un giorno per vedere cosa c'è</Hint>}
 
               {giornoAnteprima && (() => {
-                const dAnt = new Date(giornoAnteprima + "T00:00:00");
                 const eventiGiorno = eventiPerGiornoMap[giornoAnteprima] || [];
+                const dAnt = new Date(giornoAnteprima + "T00:00:00");
                 return (
-                  <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginBottom: 18 }}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold" style={{ color: C.text }}>{["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"][dAnt.getDay()]} {dAnt.getDate()}</span>
-                      <button onClick={() => navigate("/app/calendario")} className="text-xs font-medium" style={{ color: C.purple, background: "none", border: "none" }}>Apri Calendario</button>
+                  <ListGroup style={{ marginTop: 8 }}>
+                    <div className="flex items-center justify-between" style={{ padding: "6px 12px 4px" }}>
+                      <span style={{ fontSize: 15, fontWeight: 700 }}>{["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"][dAnt.getDay()]} {dAnt.getDate()}</span>
+                      <Button size="sm" variant="ghost" onClick={() => navigate("/app/calendario")}>Apri nel calendario</Button>
                     </div>
-                    {eventiGiorno.length === 0 ? (
-                      <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessun impegno per questo giorno.</div>
-                    ) : (
-                      <div className="space-y-2">
-                        {eventiGiorno.map((e, i) => {
-                          const Icon = MODULO_ICON[e.tipo];
-                          const colore = MODULO_COLOR[e.tipo];
-                          return (
-                            <div key={i} className="flex items-center gap-2.5">
-                              <div style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: `${tint(colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon size={11} style={{ color: colore }} /></div>
-                              <span className="text-xs" style={{ color: C.text, flex: 1 }} title={e.titolo}>{e.titolo}</span>
-                              {e.ora && <span className="text-xs" style={{ color: C.muted, fontFamily: "var(--font-num)", flexShrink: 0 }}>{e.ora}</span>}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                    {eventiGiorno.length === 0 && <Hint style={{ padding: "4px 12px 12px" }}>Nessun impegno in questo giorno.</Hint>}
+                    {eventiGiorno.map((e, i) => (
+                      <ListRow key={i} icon={MODULO_ICON[e.tipo]} color={MODULO_COLOR[e.tipo]} title={e.titolo} subtitle={e.sotto || undefined} right={e.ora || null} />
+                    ))}
+                  </ListGroup>
                 );
               })()}
             </>
           )}
 
-          <SectionLabel color={C.muted}>Uno sguardo d'insieme</SectionLabel>
-
-          <div style={{ display: "flex", alignItems: "stretch", gap: 10, marginBottom: 10 }}>
-            {moduli.finanza !== false && (
-              <button onClick={() => navigate("/app/finanza")} className="text-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
-                <MiniCardHeader icon={Wallet} color={C.green} label="Saldi" />
-
-                <div style={{ fontSize: 11, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Mese</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: saldoMese >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(saldoMese)}</div>
-                {deltaSaldo !== null && (
-                  <div className="text-xs" style={{ color: C.muted, marginTop: 3 }}>{euro(deltaSaldo)} vs scorso</div>
-                )}
-
+          {/* ---------- Soldi ---------- */}
+          {moduli.finanza !== false && saldoMese !== null && (
+            <>
+              <SectionHeader title="Soldi" color={C.green} action="Finanza" onAction={() => navigate("/app/finanza")} />
+              <div className="flex" style={{ gap: 8 }}>
+                <Stat label="Saldo del mese" value={euro(saldoMese)} color={saldoMese >= 0 ? C.green : C.red}
+                  delta={deltaSaldo !== null ? `${euro(deltaSaldo)} sul mese scorso` : null} deltaGood={deltaSaldo >= 0} />
                 {saldoComplessivo !== null && (
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
-                    <div style={{ fontSize: 11, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Complessivo</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: saldoComplessivo >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(saldoComplessivo)}</div>
-                  </div>
+                  <Stat label="Saldo da sempre" value={euro(saldoComplessivo)} color={saldoComplessivo >= 0 ? C.green : C.red} sub="Entrate meno uscite" />
                 )}
-              </button>
-            )}
-
-            {moduli.turni && (
-              <button onClick={() => navigate("/app/calendario")} className="text-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
-                <MiniCardHeader icon={Clock} color={C.sky} label="Turno di oggi" />
-                {turniOggiPerPersona.length === 0 ? (
-                  <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessun turno oggi</div>
-                ) : (
-                  <div>
-                    {turniOggiPerPersona.map((p, i) => (
-                      <div key={p.memberId} style={{ padding: "8px 0", borderTop: i > 0 ? `1px solid ${C.border}` : "none" }}>
-                        <div className="flex items-center gap-2 mb-1">
-                          <div style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: p.colore, flexShrink: 0 }} />
-                          <span className="text-sm font-medium truncate" style={{ color: C.text }}>{p.nome}</span>
-                        </div>
-                        {p.turno ? (
-                          <div className="text-sm font-bold" style={{ color: p.turno.modalita === "ferie" ? C.amber : C.text, fontFamily: "var(--font-num)" }}>
-                            {p.turno.modalita === "ferie" ? "Ferie" : `${p.turno.ora_inizio?.slice(0, 5)} – ${p.turno.ora_fine?.slice(0, 5)}`}
-                          </div>
-                        ) : (
-                          <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Libero</div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </button>
-            )}
-          </div>
-
-          {(moduli.figli || moduli.scadenzePagamenti !== false) && (
-            <div style={{ display: "flex", alignItems: "stretch", gap: 10, marginBottom: 10 }}>
-              {moduli.figli && (
-                <button onClick={() => navigate("/app/attivita")} className="text-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
-                  <MiniCardHeader icon={Baby} color={C.orange} label={workspace.nome_modulo_figli || "Figli"} />
-                  {entitaCount === 0 ? (
-                    <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuno aggiunto ancora</div>
-                  ) : prossimeAttivitaFigli.length === 0 ? (
-                    <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna attività in programma</div>
-                  ) : (
-                    <div className="w-full">
-                      {prossimeAttivitaFigli.map((a) => (
-                        <div key={a.id} className="flex justify-between gap-2 text-xs" style={{ padding: "3px 0" }}>
-                          <span className="truncate" style={{ color: C.text }}>{a.entita_familiari?.nome ? `${a.entita_familiari.nome} · ` : ""}{a.titolo}</span>
-                          <span style={{ color: C.muted, flexShrink: 0 }}>{a.data === oggi ? "Oggi" : a.data.slice(8, 10) + "/" + a.data.slice(5, 7)}</span>
-                        </div>
-                      ))}
-                      {attivitaProssime > prossimeAttivitaFigli.length && (
-                        <div className="text-xs font-medium" style={{ color: C.orange, marginTop: 4 }}>Vedi tutte ({attivitaProssime}) →</div>
-                      )}
-                    </div>
-                  )}
-                </button>
-              )}
-
-              {moduli.scadenzePagamenti !== false && (
-                <button onClick={() => navigate("/app/scadenze")} className="text-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
-                  <MiniCardHeader icon={Receipt} color={C.amber} label="Scadenze" />
-                  {prossimeScadenze.length === 0 ? (
-                    <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna scadenza in sospeso</div>
-                  ) : (
-                    <div className="w-full">
-                      {prossimeScadenze.map((s) => (
-                        <div key={s.id} className="flex justify-between gap-2 text-xs" style={{ padding: "3px 0" }}>
-                          <span className="truncate" style={{ color: C.text }}>{s.titolo}</span>
-                          <span style={{ color: C.muted, flexShrink: 0 }}>{s.importo != null ? euroPlain(s.importo) : (s.data_scadenza === oggi ? "Oggi" : s.data_scadenza.slice(8, 10) + "/" + s.data_scadenza.slice(5, 7))}</span>
-                        </div>
-                      ))}
-                      {scadenzeDaPagare > prossimeScadenze.length && (
-                        <div className="text-xs font-medium" style={{ color: C.amber, marginTop: 4 }}>Vedi tutte ({scadenzeDaPagare}) →</div>
-                      )}
-                    </div>
-                  )}
-                </button>
-              )}
-            </div>
+              </div>
+            </>
           )}
 
+          {/* ---------- Turni di oggi ---------- */}
+          {moduli.turni && turniOggiPerPersona.length > 0 && (
+            <>
+              <SectionHeader title="Turni di oggi" color={C.sky} action="Calendario" onAction={() => navigate("/app/calendario")} />
+              <ListGroup>
+                {turniOggiPerPersona.map((p) => (
+                  <ListRow key={p.memberId} leading={<Avatar name={p.nome} color={p.colore} size={40} />} title={p.nome}
+                    subtitle={p.turno ? (p.turno.modalita === "ferie" ? "In ferie" : p.turno.modalita === "smart" ? "Smart working" : (p.turno.aziende?.nome || "In sede")) : "Nessun turno"}
+                    right={p.turno ? (p.turno.modalita === "ferie" ? "Ferie" : `${p.turno.ora_inizio?.slice(0, 5)}–${p.turno.ora_fine?.slice(0, 5)}`) : "Libero"}
+                    rightColor={p.turno ? (p.turno.modalita === "ferie" ? C.amber : C.text) : C.green} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+
+          {/* ---------- Scadenze ---------- */}
+          {moduli.scadenzePagamenti !== false && (
+            <>
+              <SectionHeader title={scadenzeDaPagare > 0 ? `Da pagare · ${scadenzeDaPagare}` : "Da pagare"} color={C.amber}
+                action={scadenzeDaPagare > 0 ? "Vedi tutte" : null} onAction={() => navigate("/app/scadenze")} />
+              <ListGroup>
+                {prossimeScadenze.length === 0 && (
+                  <ListRow icon={CheckCircle2} color={C.green} title="Tutto pagato" subtitle="Nessuna scadenza in sospeso" />
+                )}
+                {prossimeScadenze.map((s) => {
+                  const scaduta = s.data_scadenza < oggi;
+                  return (
+                    <ListRow key={s.id} icon={Receipt} color={scaduta ? C.red : C.amber} onClick={() => navigate("/app/scadenze")} chevron={false}
+                      title={s.titolo} subtitle={`${scaduta ? "Scaduta · " : ""}${dataBreve(s.data_scadenza)}${s.workspace_members?.display_name ? ` · ${s.workspace_members.display_name}` : ""}`}
+                      right={s.importo != null ? euroPlain(s.importo) : null} rightColor={scaduta ? C.red : C.text} />
+                  );
+                })}
+              </ListGroup>
+            </>
+          )}
+
+          {/* ---------- Figli ---------- */}
+          {moduli.figli && (
+            <>
+              <SectionHeader title={workspace.nome_modulo_figli || "Figli"} color={C.orange}
+                action={attivitaProssime > 0 ? `Vedi tutte · ${attivitaProssime}` : "Apri"} onAction={() => navigate("/app/attivita")} />
+              <ListGroup>
+                {entitaCount === 0 && <ListRow icon={Baby} color={C.orange} title="Aggiungi il primo" subtitle="Figli, animali o chiunque segui" onClick={() => navigate("/app/attivita")} />}
+                {entitaCount > 0 && prossimeAttivitaFigli.length === 0 && <ListRow icon={Baby} color={C.orange} title="Nessuna attività in programma" subtitle="Aggiungine una con il +" />}
+                {prossimeAttivitaFigli.map((a) => (
+                  <ListRow key={a.id} icon={Baby} color={C.orange} onClick={() => navigate("/app/attivita")} chevron={false}
+                    title={a.titolo} subtitle={a.entita_familiari?.nome || undefined}
+                    right={dataBreve(a.data)} rightSub={a.ora?.slice(0, 5) || null} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+
+          {/* ---------- Liste ---------- */}
           {moduli.liste && (
-            <SectionCard
-              icon={ListChecks} iconColor={C.fuchsia} eyebrow="Liste" title={listeCount === 0 ? "Nessuna lista ancora" : `${listeCount} ${listeCount === 1 ? "lista attiva" : "liste attive"}`}
-              empty={listeCount === 0 ? "Il modulo è attivo — crea la prima lista da qui." : null}
-              onClick={() => navigate("/app/attivita")}
-            >
-              {listeAnteprima.length > 0 && (
-                <div className="space-y-1.5 mb-1" onClick={(e) => e.stopPropagation()}>
-                  {listeAnteprima.map((a) => (
-                    <div key={a.id} className="flex items-center gap-2">
-                      <button onClick={() => toggleAnteprimaArticolo(a.id)} style={{ background: "none", border: "none", flexShrink: 0, padding: 0 }}>
-                        <Square size={15} style={{ color: C.muted }} />
+            <>
+              <SectionHeader title={articoliDaFare > 0 ? `Liste · ${articoliDaFare} da fare` : "Liste"} color={C.fuchsia}
+                action={listeCount > 0 ? "Apri liste" : "Crea una lista"} onAction={() => navigate("/app/attivita")} />
+              <ListGroup>
+                {listeCount === 0 && <ListRow icon={ListChecks} color={C.fuchsia} title="Nessuna lista ancora" subtitle="Spesa, regali, cose da fare" onClick={() => navigate("/app/attivita")} />}
+                {listeCount > 0 && listeAnteprima.length === 0 && <ListRow icon={CheckCircle2} color={C.green} title="Tutto fatto" subtitle={`${listeCount} ${listeCount === 1 ? "lista" : "liste"}, niente in sospeso`} />}
+                {listeAnteprima.map((a) => (
+                  <ListRow key={a.id}
+                    leading={
+                      <button onClick={() => toggleAnteprimaArticolo(a.id)} aria-label={`Segna "${a.testo}" come fatto`}
+                        style={{ width: 40, height: 40, margin: "-8px 0 -8px -6px", borderRadius: 12, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <Square size={22} style={{ color: C.fuchsia }} />
                       </button>
-                      <span className="text-xs truncate" style={{ color: C.text }}>{a.testo}</span>
-                      <span className="text-xs truncate" style={{ color: C.muted, flexShrink: 0 }}>· {a.liste?.nome}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {articoliDaFare > listeAnteprima.length && (
-                <div className="text-xs font-medium" style={{ color: C.fuchsia, marginTop: 4 }}>Vedi tutte ({articoliDaFare}) →</div>
-              )}
-            </SectionCard>
+                    }
+                    title={a.testo} subtitle={a.liste?.nome} />
+                ))}
+              </ListGroup>
+            </>
           )}
         </>
       )}

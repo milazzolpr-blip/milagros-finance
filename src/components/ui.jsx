@@ -224,7 +224,7 @@ export function Sheet({ onClose, children, title, right, zIndex }) {
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
         className="fam-sheet"
-        style={{ width: "100%", maxWidth: 420, backgroundColor: C.panel, borderTopLeftRadius: 30, borderTopRightRadius: 30, border: `1px solid ${C.border}`, borderBottom: "none", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "90vh", overflowY: "auto" }}
+        style={{ width: "100%", maxWidth: 420, backgroundColor: C.panel, borderTopLeftRadius: 30, borderTopRightRadius: 30, border: `1px solid ${C.border}`, borderBottom: "none", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "90vh", overflowY: "auto", overflowX: "hidden" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div aria-hidden="true" style={{ width: 40, height: 5, borderRadius: 9999, backgroundColor: C.border, margin: "0 auto 12px" }} />
