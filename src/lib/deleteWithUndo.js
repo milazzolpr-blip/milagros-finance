@@ -1,8 +1,10 @@
 import { supabase } from "./supabase";
+import { invalidateTransactions } from "./fetchAllTransactions";
 
 // Evento globale: Layout lo ascolta e ricarica i dati di tutte le pagine.
 export const EVENTO_DATI_CAMBIATI = "fam:dati-cambiati";
 export function segnalaDatiCambiati() {
+  invalidateTransactions();
   window.dispatchEvent(new Event(EVENTO_DATI_CAMBIATI));
 }
 
@@ -16,6 +18,7 @@ export function segnalaDatiCambiati() {
 export async function deleteWithUndo({ table, id, showToast, messaggio }) {
   const { data: righe, error } = await supabase.from(table).delete().eq("id", id).select();
   if (error) return { error };
+  invalidateTransactions();
 
   showToast(messaggio, "success", {
     actionLabel: "Annulla",

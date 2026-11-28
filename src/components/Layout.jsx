@@ -22,6 +22,7 @@ import { checkBudgetAlerts } from "../lib/checkBudgetAlerts";
 import { useToast } from "../contexts/ToastContext";
 import { supabase } from "../lib/supabase";
 import { EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
+import { invalidateTransactions } from "../lib/fetchAllTransactions";
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -42,7 +43,8 @@ export default function Layout() {
 
   const isReader = member?.role === "reader";
   const moduli = workspace?.moduli_attivi || {};
-  const bumpRefresh = () => setRefreshKey((k) => k + 1);
+  // Ogni "ricarica" svuota prima la cache delle transazioni, così le pagine rileggono dati freschi.
+  const bumpRefresh = () => { invalidateTransactions(); setRefreshKey((k) => k + 1); };
 
   const handleSheetSaved = (msg) => {
     setActiveSheet(null);
@@ -60,7 +62,7 @@ export default function Layout() {
 
   // Ricarica tutte le pagine quando qualcosa cambia fuori dal loro controllo (es. "Annulla" su un'eliminazione).
   useEffect(() => {
-    const ricarica = () => setRefreshKey((k) => k + 1);
+    const ricarica = () => { invalidateTransactions(); setRefreshKey((k) => k + 1); };
     window.addEventListener(EVENTO_DATI_CAMBIATI, ricarica);
     return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, ricarica);
   }, []);

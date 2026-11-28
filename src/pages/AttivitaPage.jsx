@@ -6,6 +6,8 @@ import { PillTabs, Card, Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 import AttivitaFiglioSheet from "../components/AttivitaFiglioSheet";
+import TransactionModal from "../components/TransactionModal";
+import { segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import ScadenzePage from "./ScadenzePage";
 
 const TIPI_ENTITA = [
@@ -17,7 +19,7 @@ const TIPI_ENTITA = [
 ];
 
 export default function AttivitaPage() {
-  const { workspace, isReader } = useOutletContext();
+  const { workspace, member, isReader } = useOutletContext();
   const [tab, setTab] = useState("figli");
   const moduli = workspace?.moduli_attivi || {};
 
@@ -40,7 +42,7 @@ export default function AttivitaPage() {
       <h1 className="font-bold mb-4" style={{ fontSize: 26 }}>Attività</h1>
       <PillTabs options={tabOptions} value={tab} onChange={setTab} />
       {tab === "figli" && <FigliTab workspace={workspace} isReader={isReader} />}
-      {tab === "liste" && <ListeTab workspace={workspace} isReader={isReader} />}
+      {tab === "liste" && <ListeTab workspace={workspace} member={member} isReader={isReader} />}
       {tab === "luoghi" && <LuoghiTab workspace={workspace} />}
       {tab === "scadenze" && <ScadenzePage inline />}
     </div>
@@ -173,7 +175,7 @@ function FigliTab({ workspace, isReader }) {
 }
 
 /* ============================== LISTE ============================== */
-function ListeTab({ workspace, isReader }) {
+function ListeTab({ workspace, member, isReader }) {
   const showToast = useToast();
   const [liste, setListe] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -235,14 +237,16 @@ function ListeTab({ workspace, isReader }) {
         )
       )}
 
-      {aperta && <ListaDetailSheet lista={aperta} isReader={isReader} onClose={() => { setAperta(null); load(); }} />}
+      {aperta && <ListaDetailSheet lista={aperta} isReader={isReader} workspace={workspace} member={member} onClose={() => { setAperta(null); load(); }} />}
     </>
   );
 }
 
-function ListaDetailSheet({ lista, isReader, onClose }) {
+function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   const showToast = useToast();
   const [articoli, setArticoli] = useState([]);
+  const [registraSpesa, setRegistraSpesa] = useState(false);
+  const [spesaRegistrata, setSpesaRegistrata] = useState(false);
   const [testo, setTesto] = useState("");
   const [luogo, setLuogo] = useState("");
 
@@ -266,6 +270,12 @@ function ListaDetailSheet({ lista, isReader, onClose }) {
     load();
   };
 
+  // Quando l'ultimo articolo viene spuntato, propone di registrare la spesa.
+  const tuttiPresi = articoli.length > 0 && articoli.every((a) => a.completato);
+  // Voce suggerita: il luogo più indicato negli articoli (es. "Esselunga"), altrimenti il nome della lista.
+  const luoghi = articoli.map((a) => a.luogo).filter(Boolean);
+  const voceSuggerita = luoghi.sort((x, y) => luoghi.filter((l) => l === y).length - luoghi.filter((l) => l === x).length)[0] || lista.nome;
+
   const remove = async (a) => {
     const { error } = await supabase.from("liste_articoli").delete().eq("id", a.id);
     if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
@@ -275,6 +285,20 @@ function ListaDetailSheet({ lista, isReader, onClose }) {
 
   return (
     <Sheet onClose={onClose} title={lista.nome}>
+      {tuttiPresi && !isReader && workspace && member && !spesaRegistrata && (
+        <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.greenSoft, border: `1px solid ${C.green}`, borderRadius: 12, padding: "10px 12px" }}>
+          <span style={{ flex: 1, fontSize: 13, color: C.text }}>Lista completata! Vuoi registrare la spesa?</span>
+          <button onClick={() => setRegistraSpesa(true)} className="font-semibold"
+            style={{ minHeight: 40, padding: "0 14px", borderRadius: 9, border: "none", backgroundColor: C.green, color: "#0a0b0f", fontSize: 13, flexShrink: 0 }}>
+            Registra spesa
+          </button>
+        </div>
+      )}
+      {registraSpesa && (
+        <TransactionModal workspace={workspace} member={member} prefill={{ voce: voceSuggerita }} zIndex={60}
+          onClose={() => setRegistraSpesa(false)}
+          onSaved={() => { setRegistraSpesa(false); setSpesaRegistrata(true); segnalaDatiCambiati(); }} />
+      )}
       <div className="space-y-2 mb-4">
         {articoli.length === 0 && <div className="text-xs" style={{ color: C.muted }}>Lista vuota.</div>}
         {articoli.map((a) => (

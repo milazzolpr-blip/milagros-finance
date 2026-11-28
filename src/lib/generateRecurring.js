@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { invalidateTransactions } from "./fetchAllTransactions";
 import { todayLocal, parseISODate, addDaysISO, clampedDate } from "./date";
 import { normalizzaMetodo } from "./metodiPagamento";
 
@@ -107,6 +108,7 @@ export async function generateDueRecurring(workspaceId) {
       .select("id");
 
     if (insertError) continue;
+    invalidateTransactions();
     const nuove = inserite?.length || 0;
 
     // Se nuove = 0 un altro dispositivo ha già fatto il lavoro: non sovrascriviamo i suoi contatori.

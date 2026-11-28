@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { invalidateTransactions } from "./fetchAllTransactions";
 import { todayLocal } from "./date";
 import { euroPlain } from "../theme";
 
@@ -24,6 +25,7 @@ export async function pagaScadenza({ scadenza, workspace, member, showToast, onV
     note: "Generata da una scadenza segnata come pagata",
   }).select().single();
 
+  invalidateTransactions();
   if (txError) {
     showToast("Errore nel creare la transazione: " + txError.message, "error");
     return false;

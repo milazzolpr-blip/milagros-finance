@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowDownRight, ChevronRight, X, Camera, Banknote, Credit
 import { C, todayLocal } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
+import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
 import { currentMonthLocal } from "../lib/date";
@@ -20,10 +21,12 @@ const FALLBACK_COLOR = C.purple;
  * Se `existing` è passato, parte precompilata in modalità modifica (con eliminazione).
  * Se `zIndex` è passato, si sovrappone ad altri Sheet già aperti (es. dettaglio mese).
  */
-export default function TransactionModal({ workspace, member, existing, defaultDate, onClose, onSaved, onDeleted, zIndex, readOnly }) {
+export default function TransactionModal({ workspace, member, existing, prefill, defaultDate, onClose, onSaved, onDeleted, zIndex, readOnly }) {
   const { user } = useAuth();
   const showToast = useToast();
-  const isEdit = !!existing;
+  // "Ripeti": parte da una transazione esistente ma salva una transazione NUOVA con data di oggi.
+  const [modoRipeti, setModoRipeti] = useState(false);
+  const isEdit = !!existing && !modoRipeti;
 
   const [members, setMembers] = useState([]);
   const [categorie, setCategorie] = useState([]);
@@ -34,7 +37,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
   const [tipo, setTipo] = useState(existing?.tipo || "uscita");
   const [importo, setImporto] = useState(existing ? String(existing.importo).replace(".", ",") : "");
   const [personaId, setPersonaId] = useState(existing?.member_id || member?.id || null);
-  const [descrizione, setDescrizione] = useState(existing?.voce || "");
+  const [descrizione, setDescrizione] = useState(existing?.voce || prefill?.voce || "");
   const [storicoVoci, setStoricoVoci] = useState([]);
   const [suggerimentiAperti, setSuggerimentiAperti] = useState(false);
   const [categoriaSel, setCategoriaSel] = useState(
@@ -152,6 +155,11 @@ export default function TransactionModal({ workspace, member, existing, defaultD
     if (match) applicaStorico(match);
   };
 
+  // Voce precompilata (es. dalla lista della spesa): appena lo storico è caricato, applica categoria e metodo.
+  useEffect(() => {
+    if (prefill?.voce && !existing && storicoVoci.length > 0) applicaSeVoceNota();
+  }, [storicoVoci]); // eslint-disable-line
+
   const categorieFiltrate = useMemo(() => {
     if (!categoriaQuery) return categorie;
     return categorie
@@ -218,6 +226,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
       setError(result.error.message);
       return;
     }
+    invalidateTransactions();
     if (!isEdit) {
       notificaAltriMembri({
         workspaceId: workspace.id, escludiUserId: user.id, entityType: "transazione",
@@ -264,6 +273,11 @@ export default function TransactionModal({ workspace, member, existing, defaultD
         </>
       )
     }>
+      {modoRipeti && (
+        <div className="mb-4" style={{ fontSize: 13, color: C.purple, backgroundColor: C.purpleSoft, borderRadius: 10, padding: "8px 12px" }}>
+          Nuova spesa copiata da quella del {existing.date.split("-").reverse().join("/")}: controlla l'importo e salva.
+        </div>
+      )}
       {readOnly && (
         <div className="text-xs mb-4" style={{ color: C.muted, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 12px" }}>
           Sola lettura — il tuo ruolo in questo workspace non permette di modificare le transazioni.
@@ -476,6 +490,14 @@ export default function TransactionModal({ workspace, member, existing, defaultD
         <button onClick={handleSave} disabled={!importoValido || saving} className="w-full font-semibold"
           style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: importoValido ? C.purple : C.panel, color: importoValido ? "#0a0b0f" : C.muted, opacity: (importoValido && !saving) ? 1 : 0.6, marginBottom: isEdit ? 10 : 0 }}>
           {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : "Salva transazione"}
+        </button>
+      )}
+
+      {!readOnly && isEdit && (
+        <button onClick={() => { setModoRipeti(true); setData(todayLocal()); setReceiptPath(null); setConfirmDelete(false); setError(""); }}
+          className="w-full flex items-center justify-center gap-2 font-medium"
+          style={{ padding: "12px 0", borderRadius: 14, fontSize: 14, backgroundColor: C.purpleSoft, color: C.purple, border: "none", marginBottom: 10 }}>
+          <Repeat size={15} /> Ripeti oggi
         </button>
       )}
 

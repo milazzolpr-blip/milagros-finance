@@ -5,8 +5,20 @@ import { C, euroPlain, todayLocal } from "../theme";
 import { Card } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { exportTransactionsCsv } from "../lib/exportCsv";
-import { fetchAllTransactions } from "../lib/fetchAllTransactions";
-import { parseFinanzaExcel, exportFinanzaToExcel, downloadWorkbook } from "../lib/excelFinanza";
+import { fetchAllTransactions, invalidateTransactions } from "../lib/fetchAllTransactions";
+// La libreria Excel è pesante (~400 kB): si carica solo quando si importa o esporta.
+const caricaExcel = () => import("../lib/excelFinanza");
+
+const GIORNI_BREVI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
+const GIORNI_LUNGHI = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+const MESI_NOMI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+
+function descriviRicorrenza(r) {
+  const d = new Date(r.data_inizio + "T00:00:00");
+  if (r.frequenza === "settimanale") return `ogni settimana, di ${GIORNI_LUNGHI[d.getDay()]}`;
+  if (r.frequenza === "annuale") return `ogni anno, il ${r.giorno} ${MESI_NOMI[d.getMonth()]}`;
+  return `ogni mese, giorno ${r.giorno}`;
+}
 
 export default function FinanzaCategorieTab() {
   const { workspace, member, isReader } = useOutletContext();
@@ -31,7 +43,8 @@ export default function FinanzaCategorieTab() {
 
   const [nuovoNome, setNuovoNome] = useState("");
   const [nuovoImporto, setNuovoImporto] = useState("");
-  const [nuovoGiorno, setNuovoGiorno] = useState("1");
+  const [nuovaFrequenza, setNuovaFrequenza] = useState("mensile");
+  const [nuovaData, setNuovaData] = useState(todayLocal()); // primo addebito: da qui parte la ricorrenza
   const [nuovoMember, setNuovoMember] = useState(null);
   const [savingRic, setSavingRic] = useState(false);
 
@@ -73,14 +86,15 @@ export default function FinanzaCategorieTab() {
   };
 
   const handleAddRicorrente = async () => {
-    if (!nuovoNome.trim() || !parseFloat(nuovoImporto) || !nuovoMember) return;
+    const importoNum = parseFloat(String(nuovoImporto).replace(",", "."));
+    if (!nuovoNome.trim() || !importoNum || !nuovoMember || !nuovaData) return;
     setSavingRic(true);
     await supabase.from("recurring_categories").insert({
       workspace_id: workspace.id, nome: nuovoNome.trim(), macro_categoria: "Abbonamenti",
-      importo: Math.abs(parseFloat(nuovoImporto)), member_id: nuovoMember, frequenza: "mensile",
-      giorno: parseInt(nuovoGiorno, 10) || 1, data_inizio: todayLocal(), status: "active",
+      importo: Math.abs(importoNum), member_id: nuovoMember, frequenza: nuovaFrequenza,
+      giorno: Number(nuovaData.slice(8, 10)), data_inizio: nuovaData, status: "active",
     });
-    setNuovoNome(""); setNuovoImporto(""); setNuovoGiorno("1");
+    setNuovoNome(""); setNuovoImporto(""); setNuovaFrequenza("mensile"); setNuovaData(todayLocal());
     setSavingRic(false);
     load();
   };
@@ -126,6 +140,7 @@ export default function FinanzaCategorieTab() {
     setExcelPreview(null);
     try {
       const buffer = await file.arrayBuffer();
+      const { parseFinanzaExcel } = await caricaExcel();
       const result = parseFinanzaExcel(buffer, { categoryMicroToMacro, memberNameToId });
       setExcelPreview(result);
     } catch (err) {
@@ -159,6 +174,7 @@ export default function FinanzaCategorieTab() {
     let inserite = 0;
     for (let i = 0; i < rows.length; i += BATCH) {
       const { error } = await supabase.from("transactions").insert(rows.slice(i, i + BATCH));
+      invalidateTransactions();
       if (error) {
         setImporting(false);
         setImportMsg("Import interrotto: " + error.message + ` (inserite ${inserite} su ${rows.length} prima dell'errore)`);
@@ -177,6 +193,7 @@ export default function FinanzaCategorieTab() {
     try {
       const tx = await fetchAllTransactions(workspace.id);
       const membersById = Object.fromEntries(members.map((m) => [m.id, m]));
+      const { exportFinanzaToExcel, downloadWorkbook } = await caricaExcel();
       const wb = exportFinanzaToExcel(tx, membersById);
       downloadWorkbook(wb, `milagros_finanza_export_${todayLocal()}.xlsx`);
     } catch (err) {
@@ -235,11 +252,11 @@ export default function FinanzaCategorieTab() {
       </Card>
 
       <Card eyebrow="Abbonamenti / spese ricorrenti" style={{ marginBottom: 10 }}>
-        <div className="text-xs mb-3" style={{ color: C.muted }}>Al primo accesso all'app dopo il giorno previsto, la transazione del mese viene generata da sola.</div>
+        <div className="text-xs mb-3" style={{ color: C.muted }}>Al primo accesso all'app dopo la data prevista, la spesa viene registrata da sola (anche quelle arretrate, se l'app non è stata aperta per un po').</div>
         {ricorrenti.map((r) => (
           <div key={r.id} className="flex items-center gap-3 mb-2.5">
-            <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${C.sky}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 11, color: C.sky, fontWeight: 700 }}>{r.giorno}</div>
-            <div className="flex-1"><div className="text-sm" style={{ color: C.text }}>{r.nome}</div><div className="text-xs" style={{ color: C.muted }}>ogni mese, giorno {r.giorno}{r.status !== "active" && " · fermata"}</div></div>
+            <div style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: `${C.sky}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 12, color: C.sky, fontWeight: 700 }}>{r.frequenza === "settimanale" ? GIORNI_BREVI[new Date(r.data_inizio + "T00:00:00").getDay()] : r.giorno}</div>
+            <div className="flex-1"><div className="text-sm" style={{ color: C.text }}>{r.nome}</div><div className="text-xs" style={{ color: C.muted }}>{descriviRicorrenza(r)}{r.status !== "active" && " · fermata"}</div></div>
             <span className="text-xs" style={{ color: C.red, fontFamily: "monospace" }}>{euroPlain(r.importo)}</span>
           </div>
         ))}
@@ -248,13 +265,23 @@ export default function FinanzaCategorieTab() {
           <>
             <div className="flex gap-2 mb-2" style={{ marginTop: 10 }}>
               <input value={nuovoNome} onChange={(e) => setNuovoNome(e.target.value)} placeholder="Nome (es. Netflix)" style={smallInput} />
-              <input value={nuovoImporto} onChange={(e) => setNuovoImporto(e.target.value)} placeholder="€" type="number" style={{ ...smallInput, maxWidth: 70 }} />
+              <input value={nuovoImporto} onChange={(e) => setNuovoImporto(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="€" inputMode="decimal" style={{ ...smallInput, maxWidth: 80 }} />
+            </div>
+            <div className="flex gap-2 mb-2">
+              <select value={nuovaFrequenza} onChange={(e) => setNuovaFrequenza(e.target.value)} aria-label="Frequenza" style={{ ...smallInput, flex: 1 }}>
+                <option value="mensile">Ogni mese</option>
+                <option value="annuale">Ogni anno</option>
+                <option value="settimanale">Ogni settimana</option>
+              </select>
+              <input type="date" value={nuovaData} min={todayLocal()} onChange={(e) => setNuovaData(e.target.value)} aria-label="Primo addebito" style={{ ...smallInput, flex: 1, colorScheme: "dark" }} />
+            </div>
+            <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>
+              {nuovaData && descriviRicorrenza({ frequenza: nuovaFrequenza, giorno: Number(nuovaData.slice(8, 10)), data_inizio: nuovaData })}, a partire dal {nuovaData.split("-").reverse().join("/")}
             </div>
             <div className="flex gap-2">
               <select value={nuovoMember || ""} onChange={(e) => setNuovoMember(e.target.value)} style={{ ...smallInput, flex: 1 }}>
                 {members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
               </select>
-              <input value={nuovoGiorno} onChange={(e) => setNuovoGiorno(e.target.value)} placeholder="Giorno" type="number" min="1" max="31" style={{ ...smallInput, maxWidth: 70 }} />
               <button onClick={handleAddRicorrente} disabled={savingRic} aria-label="Aggiungi ricorrente" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingRic ? 0.6 : 1 }}>
                 <Plus size={16} color="#0a0b0f" />
               </button>
