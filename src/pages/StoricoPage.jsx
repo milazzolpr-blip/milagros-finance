@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, Tooltip, XAxis } from "recharts";
+import { PageTitle } from "../components/ds";
 import { C, euro, euroPlain, pct, tint } from "../theme";
 import { Card, PillTabs, BilancioRow } from "../components/ui";
 import { supabase } from "../lib/supabase";
@@ -151,13 +152,12 @@ export default function StoricoPage() {
 
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Analisi</div>
-      <h1 className="font-bold mb-4" style={{ fontSize: 26 }}>Storico</h1>
+      <PageTitle title="Storico" subtitle="Tendenze da quando usate l'app" />
 
       <PillTabs
         options={[
           { key: "riepilogo", label: "Riepilogo" }, { key: "grafici", label: "Grafici" }, { key: "categorie", label: "Categorie" },
-          { key: "persone", label: "Persone" }, { key: "tabella", label: "Tabella" }, { key: "confronto", label: "Confronto" },
+          { key: "persone", label: "Persone" }, { key: "confronto", label: "Confronto" },
         ]}
         value={tab} onChange={setTab}
       />
@@ -308,25 +308,6 @@ export default function StoricoPage() {
                 </Card>
               ))}
             </>
-          )}
-
-          {tab === "tabella" && (
-            <Card>
-              <div className="grid uppercase font-semibold" style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr", gap: 4, fontSize: 11, color: C.muted, marginBottom: 8 }}>
-                <span>Mese</span><span style={{ textAlign: "right" }}>Entrate</span><span style={{ textAlign: "right" }}>Uscite</span><span style={{ textAlign: "right" }}>Saldo</span>
-              </div>
-              {perMese.slice().reverse().map((m) => {
-                const netto = m.entrate - m.spese;
-                return (
-                  <div key={m.mese} className="grid" style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr", gap: 4, padding: "6px 0", borderTop: `1px solid ${C.border}`, fontSize: 11 }}>
-                    <span style={{ color: C.text }}>{meseLabel(m.mese)}</span>
-                    <span style={{ textAlign: "right", color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(m.entrate)}</span>
-                    <span style={{ textAlign: "right", color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(m.spese)}</span>
-                    <span style={{ textAlign: "right", color: netto >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(netto)}</span>
-                  </div>
-                );
-              })}
-            </Card>
           )}
 
           {tab === "confronto" && (

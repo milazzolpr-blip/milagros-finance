@@ -53,6 +53,7 @@ export default function FinanzaCategorieTab() {
   const [savingBudget, setSavingBudget] = useState(false);
 
   const load = React.useCallback(() => {
+    if (!workspace) return; // la casa non è ancora caricata (es. pagina aperta direttamente)
     setLoading(true);
     Promise.all([
       supabase.from("category_mappings").select("*").eq("workspace_id", workspace.id).order("macro_categoria"),
@@ -209,9 +210,10 @@ export default function FinanzaCategorieTab() {
         <div className="text-xs mb-3" style={{ color: C.muted }}>{categorie.length} categorie · {macroDisponibili.length} macro-categorie</div>
         {isAdmin && (
           <div className="flex gap-2 mb-3">
-            <input value={nuovaMicro} onChange={(e) => setNuovaMicro(e.target.value)} placeholder="Micro (es. Bar)" style={smallInput} />
-            <input value={nuovaMacro} onChange={(e) => setNuovaMacro(e.target.value)} placeholder="Macro (es. Cibo)" style={smallInput} />
-            <button onClick={handleAddCategoria} disabled={savingCat} aria-label="Aggiungi categoria" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingCat ? 0.6 : 1 }}>
+            <input value={nuovaMicro} onChange={(e) => setNuovaMicro(e.target.value)} placeholder="Voce: Bar" aria-label="Sottocategoria" style={smallInput} />
+            <input value={nuovaMacro} onChange={(e) => setNuovaMacro(e.target.value)} placeholder="Gruppo: Cibo" aria-label="Categoria principale" list="fam-macro" style={smallInput} />
+            <datalist id="fam-macro">{macroDisponibili.map((m) => <option key={m} value={m} />)}</datalist>
+            <button onClick={handleAddCategoria} disabled={savingCat} aria-label="Aggiungi categoria" style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingCat ? 0.6 : 1 }}>
               <Plus size={16} color={C.onFill} />
             </button>
           </div>
@@ -244,7 +246,7 @@ export default function FinanzaCategorieTab() {
               {macroDisponibili.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
             <input type="number" value={budgetLimite} onChange={(e) => setBudgetLimite(e.target.value)} placeholder="€ / mese" style={{ ...smallInput, maxWidth: 90 }} />
-            <button onClick={handleSetBudget} disabled={savingBudget} aria-label="Imposta budget" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingBudget ? 0.6 : 1 }}>
+            <button onClick={handleSetBudget} disabled={savingBudget} aria-label="Imposta budget" style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingBudget ? 0.6 : 1 }}>
               <Target size={14} color={C.onFill} />
             </button>
           </div>
@@ -282,7 +284,7 @@ export default function FinanzaCategorieTab() {
               <select value={nuovoMember || ""} onChange={(e) => setNuovoMember(e.target.value)} style={{ ...smallInput, flex: 1 }}>
                 {members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
               </select>
-              <button onClick={handleAddRicorrente} disabled={savingRic} aria-label="Aggiungi ricorrente" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingRic ? 0.6 : 1 }}>
+              <button onClick={handleAddRicorrente} disabled={savingRic} aria-label="Aggiungi ricorrente" style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingRic ? 0.6 : 1 }}>
                 <Plus size={16} color={C.onFill} />
               </button>
             </div>
@@ -370,4 +372,5 @@ export default function FinanzaCategorieTab() {
   );
 }
 
-const smallInput = { flex: 1, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 10px", fontSize: 12, color: C.text, outline: "none" };
+// Campi a 16px (niente zoom su iPhone) e restringibili dentro le righe.
+const smallInput = { flex: 1, minWidth: 0, minHeight: 46, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 12px", fontSize: 16, color: C.text, outline: "none" };

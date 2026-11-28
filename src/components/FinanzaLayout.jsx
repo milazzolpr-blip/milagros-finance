@@ -21,7 +21,7 @@ export default function FinanzaLayout() {
         {SUB_NAV.map((item) => {
           const active = item.path === "/app/finanza" ? location.pathname === item.path : location.pathname.startsWith(item.path);
           return (
-            <button key={item.path} onClick={() => navigate(item.path)} className="font-semibold" style={{
+            <button key={item.path} onClick={(e) => { navigate(item.path); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className="font-semibold" style={{
               flex: "1 0 auto", minHeight: 38, padding: "0 14px", borderRadius: 9999, fontSize: 13, whiteSpace: "nowrap", border: "none",
               backgroundColor: active ? C.purple : "transparent", color: active ? C.onFill : C.muted,
             }}>{item.label}</button>

@@ -40,7 +40,7 @@ export function PillTabs({ options, value, onChange }) {
             key={o.key}
             role="tab"
             aria-selected={active}
-            onClick={() => onChange(o.key)}
+            onClick={(e) => { onChange(o.key); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }}
             className="font-semibold"
             style={{
               flex: "1 0 auto", minHeight: 38, padding: "0 14px", borderRadius: 9999, fontSize: 13, whiteSpace: "nowrap", border: "none",
