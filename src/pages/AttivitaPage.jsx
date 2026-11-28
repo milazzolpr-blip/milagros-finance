@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Plus, MapPin, CheckSquare, Square, Trash2 } from "lucide-react";
+import { Plus, MapPin, CheckSquare, Square, Trash2, ListChecks, ExternalLink, Baby, CalendarPlus } from "lucide-react";
 import { C, todayLocal, tint } from "../theme";
-import { PillTabs, Card, Sheet } from "../components/ui";
+import { PillTabs, Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 import AttivitaFiglioSheet from "../components/AttivitaFiglioSheet";
 import TransactionModal from "../components/TransactionModal";
-import { segnalaDatiCambiati } from "../lib/deleteWithUndo";
+import { segnalaDatiCambiati, deleteWithUndo, EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
+import { PageTitle, ListGroup, ListRow, TextInput, Button, Notice, Hint, EmptyState, Chips, Field } from "../components/ds";
+import { dataBreve } from "../lib/date";
 import ScadenzePage from "./ScadenzePage";
 
 const TIPI_ENTITA = [
@@ -20,7 +22,10 @@ const TIPI_ENTITA = [
 
 export default function AttivitaPage() {
   const { workspace, member, isReader } = useOutletContext();
-  const [tab, setTab] = useState("figli");
+  // L'ultima scheda usata viene ricordata (per casa, su questo dispositivo).
+  const chiaveTab = `fam-attivita-tab-${workspace?.id}`;
+  const [tab, setTabState] = useState(() => { try { return localStorage.getItem(chiaveTab) || "figli"; } catch { return "figli"; } });
+  const setTab = (t) => { setTabState(t); try { localStorage.setItem(chiaveTab, t); } catch { /* pazienza */ } };
   const moduli = workspace?.moduli_attivi || {};
 
   const tabOptions = [
@@ -38,8 +43,7 @@ export default function AttivitaPage() {
 
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Attività</div>
-      <h1 className="font-bold mb-4" style={{ fontSize: 26 }}>Attività</h1>
+      <PageTitle title="Attività" subtitle="Famiglia, liste, luoghi e scadenze" />
       <PillTabs options={tabOptions} value={tab} onChange={setTab} />
       {tab === "figli" && <FigliTab workspace={workspace} isReader={isReader} />}
       {tab === "liste" && <ListeTab workspace={workspace} member={member} isReader={isReader} />}
@@ -60,6 +64,8 @@ function FigliTab({ workspace, isReader }) {
   const [nomeEntita, setNomeEntita] = useState("");
   const [tipoEntita, setTipoEntita] = useState("figlio");
   const [saving, setSaving] = useState(false);
+  const [filtro, setFiltro] = useState("tutti");
+  const [aperta, setAperta] = useState(null);
 
   const load = React.useCallback(() => {
     setLoading(true);
@@ -88,83 +94,91 @@ function FigliTab({ workspace, isReader }) {
     load();
   };
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>;
+  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
 
   const conteggioPerEntita = {};
   attivita.forEach((a) => { conteggioPerEntita[a.entita_id] = (conteggioPerEntita[a.entita_id] || 0) + 1; });
+  const visibili = filtro === "tutti" ? attivita : attivita.filter((a) => a.entita_id === filtro);
+  const perGiorno = {};
+  visibili.forEach((a) => { (perGiorno[a.data] = perGiorno[a.data] || []).push(a); });
+
+  const eliminaAttivita = async (a) => {
+    const { error } = await deleteWithUndo({ table: "entita_attivita", id: a.id, showToast, messaggio: "Attività eliminata" });
+    if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+    setAperta(null);
+    load();
+  };
 
   return (
     <>
       {entita.length > 0 && (
-        <>
-          <Card style={{ marginBottom: 10 }}>
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }} className="uppercase">In programma</div>
-                <div className="font-bold" style={{ fontSize: 22, color: C.text }}>{attivita.length}</div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }} className="uppercase">Prossima</div>
-                <div className="text-sm" style={{ color: C.text }}>{attivita[0] ? `${attivita[0].titolo} · ${attivita[0].data.slice(8, 10)}/${attivita[0].data.slice(5, 7)}` : "—"}</div>
-              </div>
-            </div>
-            <div className="flex gap-2" style={{ flexWrap: "wrap" }}>
-              {entita.map((e) => (
-                <div key={e.id} className="flex items-center gap-1.5" style={{ backgroundColor: C.panel2, borderRadius: 9999, padding: "5px 10px" }}>
-                  <span style={{ fontSize: 12 }}>{e.icona}</span>
-                  <span className="text-xs" style={{ color: C.text }}>{e.nome}</span>
-                  <span className="text-xs" style={{ color: C.muted }}>· {conteggioPerEntita[e.id] || 0}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </>
+        <Chips style={{ marginBottom: 14 }} value={filtro} onChange={(k) => setFiltro(k || "tutti")}
+          options={[{ key: "tutti", label: `Tutti · ${attivita.length}` }, ...entita.map((e) => ({ key: e.id, label: `${e.icona || ""} ${e.nome} · ${conteggioPerEntita[e.id] || 0}`.trim(), color: C.orange }))]} />
       )}
 
-      <Card eyebrow="Prossimi giorni" style={{ marginBottom: 10 }}>
-        {attivita.length === 0 && <div className="text-xs" style={{ color: C.muted }}>Nessuna attività in programma.</div>}
-        <div className="space-y-3">
-          {attivita.map((a) => (
-            <div key={a.id} className="flex items-center gap-3">
-              <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${tint(C.orange, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 14 }}>{a.entita_familiari?.icona || "👤"}</div>
-              <div className="flex-1" style={{ minWidth: 0 }}>
-                <div className="text-sm truncate" style={{ color: C.text }}>{a.titolo}</div>
-                <div className="text-xs truncate" style={{ color: C.muted }}>{a.entita_familiari?.nome} · {a.data}{a.ora ? ` · ${a.ora.slice(0, 5)}` : ""}</div>
-              </div>
-            </div>
-          ))}
+      {!isReader && entita.length > 0 && (
+        <Button variant="primary" full icon={Plus} onClick={() => setShowNuovaAttivita(true)} style={{ marginBottom: 16 }}>Nuova attività</Button>
+      )}
+
+      {entita.length === 0 && (
+        <EmptyState icon={Baby} color={C.orange} title="Aggiungi chi seguite"
+          text="Figli, animali o chiunque abbia impegni da ricordare: visite, sport, compleanni, chi accompagna e chi riprende." />
+      )}
+
+      {entita.length > 0 && visibili.length === 0 && (
+        <ListGroup style={{ marginBottom: 16 }}><ListRow icon={CalendarPlus} color={C.muted} title="Niente in programma" subtitle="Le prossime attività compariranno qui" /></ListGroup>
+      )}
+
+      {Object.entries(perGiorno).map(([giorno, lista]) => (
+        <div key={giorno} style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: giorno === todayLocal() ? C.orange : C.text, padding: "0 6px 6px" }}>{dataBreve(giorno)}</div>
+          <ListGroup>
+            {lista.map((a) => (
+              <ListRow key={a.id} onClick={() => setAperta(a)}
+                leading={<span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: tint(C.orange, 0.16), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>{a.entita_familiari?.icona || "👤"}</span>}
+                title={a.titolo} subtitle={[a.entita_familiari?.nome, a.luogo].filter(Boolean).join(" · ")}
+                right={a.ora ? a.ora.slice(0, 5) : null} chevron={false} />
+            ))}
+          </ListGroup>
         </div>
-      </Card>
+      ))}
 
       {!isReader && (
-        <>
-          {entita.length > 0 && (
-            <button onClick={() => setShowNuovaAttivita(true)} className="w-full flex items-center justify-center gap-2" style={{ backgroundColor: C.panel, border: `1px solid ${C.orange}`, borderRadius: 16, padding: 14, color: C.orange, marginBottom: 10, background: "none" }}>
-              <Plus size={16} /><span className="text-sm font-medium">Nuova attività</span>
-            </button>
-          )}
+        showNuovaEntita ? (
+          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: 16, marginTop: 8 }}>
+            <Field label="Nome">
+              <TextInput value={nomeEntita} onChange={(e) => setNomeEntita(e.target.value)} placeholder="Sofia, Fido…" autoFocus />
+            </Field>
+            <Field label="Chi è">
+              <Chips value={tipoEntita} onChange={(k) => k && setTipoEntita(k)} options={TIPI_ENTITA.map((t) => ({ key: t.key, label: `${t.icona} ${t.label}`, color: C.orange }))} />
+            </Field>
+            <div className="flex" style={{ gap: 8 }}>
+              <Button full onClick={() => setShowNuovaEntita(false)}>Annulla</Button>
+              <Button full variant="primary" onClick={handleCreaEntita} disabled={!nomeEntita.trim()} loading={saving}>Aggiungi</Button>
+            </div>
+          </div>
+        ) : (
+          <Button full variant="ghost" icon={Plus} onClick={() => setShowNuovaEntita(true)} style={{ marginTop: 4 }}>
+            Aggiungi figlio, animale o altro
+          </Button>
+        )
+      )}
 
-          {showNuovaEntita ? (
-            <Card>
-              <input value={nomeEntita} onChange={(e) => setNomeEntita(e.target.value)} placeholder="Nome (es. Sofia, Fido...)"
-                style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
-              <div className="flex gap-2 mb-3" style={{ flexWrap: "wrap" }}>
-                {TIPI_ENTITA.map((t) => (
-                  <button key={t.key} onClick={() => setTipoEntita(t.key)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: tipoEntita === t.key ? C.orange : C.panel2, color: tipoEntita === t.key ? C.onFill : C.muted, border: `1px solid ${tipoEntita === t.key ? C.orange : C.border}` }}>
-                    {t.icona} {t.label}
-                  </button>
-                ))}
-              </div>
-              <button onClick={handleCreaEntita} disabled={saving || !nomeEntita.trim()} className="w-full font-semibold" style={{ padding: "10px 0", borderRadius: 10, fontSize: 13, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: saving ? 0.6 : 1 }}>
-                {saving ? "Creazione..." : "Aggiungi"}
-              </button>
-            </Card>
-          ) : (
-            <button onClick={() => setShowNuovaEntita(true)} className="w-full flex items-center justify-center gap-2" style={{ border: `1px dashed ${C.border}`, borderRadius: 16, padding: 14, color: C.muted, background: "none" }}>
-              <Plus size={16} /><span className="text-sm font-medium">Aggiungi figlio / animale</span>
-            </button>
-          )}
-        </>
+      {aperta && (
+        <Sheet title={aperta.titolo} onClose={() => setAperta(null)}>
+          <ListGroup style={{ marginBottom: 12 }}>
+            <ListRow leading={<span style={{ fontSize: 24, width: 40, textAlign: "center" }}>{aperta.entita_familiari?.icona || "👤"}</span>}
+              title={aperta.entita_familiari?.nome || "Attività"}
+              subtitle={[dataBreve(aperta.data), aperta.ora?.slice(0, 5)].filter(Boolean).join(" · ")} />
+            {aperta.luogo && (
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(aperta.luogo)}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "block" }}>
+                <ListRow icon={MapPin} color={C.sky} title={aperta.luogo} subtitle="Apri in Google Maps" right={<ExternalLink size={16} style={{ color: C.muted }} />} />
+              </a>
+            )}
+            {aperta.note && <ListRow title="Note" subtitle={aperta.note} />}
+          </ListGroup>
+          {!isReader && <Button full variant="danger" icon={Trash2} onClick={() => eliminaAttivita(aperta)}>Elimina attività</Button>}
+        </Sheet>
       )}
 
       {showNuovaAttivita && (
@@ -180,7 +194,6 @@ function ListeTab({ workspace, member, isReader }) {
   const [liste, setListe] = useState([]);
   const [loading, setLoading] = useState(true);
   const [aperta, setAperta] = useState(null);
-  const [showNuova, setShowNuova] = useState(false);
   const [nomeLista, setNomeLista] = useState("");
 
   const load = React.useCallback(() => {
@@ -197,44 +210,39 @@ function ListeTab({ workspace, member, isReader }) {
     if (error) { showToast("Salvataggio non riuscito: " + error.message, "error"); return; }
     showToast("Lista creata");
     setNomeLista("");
-    setShowNuova(false);
     load();
   };
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>;
+  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
 
   return (
     <>
-      {liste.map((l) => {
-        const totale = l.liste_articoli?.length || 0;
-        const fatti = l.liste_articoli?.filter((a) => a.completato).length || 0;
-        return (
-          <button key={l.id} onClick={() => setAperta(l)} className="w-full text-left" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, marginBottom: 10 }}>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium" style={{ color: C.text }}>{l.nome}</span>
-              <span className="text-xs" style={{ color: C.muted }}>{fatti}/{totale}</span>
-            </div>
-            {totale > 0 && (
-              <div style={{ height: 4, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden", marginTop: 8 }}>
-                <div style={{ height: "100%", width: `${(fatti / totale) * 100}%`, backgroundColor: C.fuchsia, borderRadius: 4 }} />
-              </div>
-            )}
-          </button>
-        );
-      })}
+      {liste.length === 0 && (
+        <EmptyState icon={ListChecks} color={C.fuchsia} title="Crea la prima lista" text="La spesa, i regali, le cose da fare: le vedete in due e spuntate insieme." />
+      )}
+      {liste.length > 0 && (
+        <ListGroup style={{ marginBottom: 12 }}>
+          {liste.map((l) => {
+            const totale = l.liste_articoli?.length || 0;
+            const fatti = l.liste_articoli?.filter((x) => x.completato).length || 0;
+            const daFare = totale - fatti;
+            return (
+              <ListRow key={l.id} icon={daFare === 0 && totale > 0 ? CheckSquare : ListChecks} color={daFare === 0 && totale > 0 ? C.green : C.fuchsia}
+                title={l.nome}
+                subtitle={totale === 0 ? "Vuota" : daFare === 0 ? "Tutto fatto" : `${daFare} da fare${fatti ? ` · ${fatti} fatti` : ""}`}
+                right={totale ? `${fatti}/${totale}` : null} rightColor={C.muted}
+                onClick={() => setAperta(l)} />
+            );
+          })}
+        </ListGroup>
+      )}
 
       {!isReader && (
-        showNuova ? (
-          <Card>
-            <input value={nomeLista} onChange={(e) => setNomeLista(e.target.value)} placeholder="Nome lista (es. Spesa settimanale)" autoFocus
-              style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
-            <button onClick={handleCrea} className="w-full font-semibold" style={{ padding: "10px 0", borderRadius: 10, fontSize: 13, backgroundColor: C.purple, color: C.onFill, border: "none" }}>Crea lista</button>
-          </Card>
-        ) : (
-          <button onClick={() => setShowNuova(true)} className="w-full flex items-center justify-center gap-2" style={{ border: `1px dashed ${C.border}`, borderRadius: 16, padding: 14, color: C.muted, background: "none" }}>
-            <Plus size={16} /><span className="text-sm font-medium">Nuova lista</span>
-          </button>
-        )
+        <div className="flex" style={{ gap: 8 }}>
+          <TextInput value={nomeLista} onChange={(e) => setNomeLista(e.target.value)} placeholder="Nuova lista: spesa, regali…"
+            onKeyDown={(e) => e.key === "Enter" && handleCrea()} aria-label="Nome della nuova lista" />
+          <Button variant={nomeLista.trim() ? "primary" : "secondary"} icon={Plus} onClick={handleCrea} disabled={!nomeLista.trim()} aria-label="Crea lista" style={{ flexShrink: 0, padding: "0 16px" }} />
+        </div>
       )}
 
       {aperta && <ListaDetailSheet lista={aperta} isReader={isReader} workspace={workspace} member={member} onClose={() => { setAperta(null); load(); }} />}
@@ -249,6 +257,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   const [spesaRegistrata, setSpesaRegistrata] = useState(false);
   const [testo, setTesto] = useState("");
   const [luogo, setLuogo] = useState("");
+  const [mostraLuogo, setMostraLuogo] = useState(false);
 
   const load = React.useCallback(() => {
     supabase.from("liste_articoli").select("*").eq("lista_id", lista.id).order("created_at").then(({ data }) => setArticoli(data || []));
@@ -277,58 +286,94 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   const voceSuggerita = luoghi.sort((x, y) => luoghi.filter((l) => l === y).length - luoghi.filter((l) => l === x).length)[0] || lista.nome;
 
   const remove = async (a) => {
-    const { error } = await supabase.from("liste_articoli").delete().eq("id", a.id);
+    const { error } = await deleteWithUndo({ table: "liste_articoli", id: a.id, showToast, messaggio: `"${a.testo}" tolto` });
     if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
-    showToast("Elemento rimosso");
     load();
   };
+  // Dopo un "Annulla" la lista si ricarica.
+  useEffect(() => {
+    window.addEventListener(EVENTO_DATI_CAMBIATI, load);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, load);
+  }, [load]);
+
+  const daFare = articoli.filter((x) => !x.completato);
+  const fatti = articoli.filter((x) => x.completato);
+
+  const svuotaFatti = async () => {
+    const ids = fatti.map((x) => x.id);
+    const { data: righe, error } = await supabase.from("liste_articoli").delete().in("id", ids).select();
+    if (error) { showToast("Non riuscito: " + error.message, "error"); return; }
+    load();
+    showToast(`${ids.length} ${ids.length === 1 ? "elemento tolto" : "elementi tolti"}`, "success", {
+      actionLabel: "Annulla",
+      onAction: async () => { await supabase.from("liste_articoli").insert(righe); load(); },
+    });
+  };
+
+  const riga = (x) => (
+    <div key={x.id} className="flex items-center" style={{ gap: 4, minHeight: 56, padding: "2px 4px" }}>
+      <button onClick={() => !isReader && toggle(x)} disabled={isReader} aria-label={x.completato ? `Segna "${x.testo}" da fare` : `Segna "${x.testo}" come fatto`}
+        style={{ width: 48, height: 48, borderRadius: 14, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        {x.completato ? <CheckSquare size={24} style={{ color: C.green }} /> : <Square size={24} style={{ color: C.fuchsia }} />}
+      </button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 16, fontWeight: 600, color: x.completato ? C.muted : C.text, textDecoration: x.completato ? "line-through" : "none" }}>{x.testo}</div>
+        {x.luogo && (
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.luogo)}`} target="_blank" rel="noreferrer"
+            className="flex items-center gap-1" style={{ fontSize: 13, color: C.sky, textDecoration: "none", width: "fit-content" }}>
+            <MapPin size={13} />{x.luogo}
+          </a>
+        )}
+      </div>
+      {!isReader && (
+        <button onClick={() => remove(x)} aria-label={`Togli "${x.testo}"`}
+          style={{ width: 44, height: 44, borderRadius: 12, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Trash2 size={18} style={{ color: C.muted }} />
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <Sheet onClose={onClose} title={lista.nome}>
       {tuttiPresi && !isReader && workspace && member && !spesaRegistrata && (
-        <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.greenSoft, border: `1px solid ${C.green}`, borderRadius: 12, padding: "10px 12px" }}>
-          <span style={{ flex: 1, fontSize: 13, color: C.text }}>Lista completata! Vuoi registrare la spesa?</span>
-          <button onClick={() => setRegistraSpesa(true)} className="font-semibold"
-            style={{ minHeight: 40, padding: "0 14px", borderRadius: 9, border: "none", backgroundColor: C.green, color: C.onFill, fontSize: 13, flexShrink: 0 }}>
-            Registra spesa
-          </button>
-        </div>
+        <Notice tone="ok" icon={CheckSquare} action={<Button size="sm" variant="success" onClick={() => setRegistraSpesa(true)}>Registra spesa</Button>}>
+          Lista completata! Vuoi registrare la spesa?
+        </Notice>
       )}
       {registraSpesa && (
         <TransactionModal workspace={workspace} member={member} prefill={{ voce: voceSuggerita }} zIndex={60}
           onClose={() => setRegistraSpesa(false)}
           onSaved={() => { setRegistraSpesa(false); setSpesaRegistrata(true); segnalaDatiCambiati(); }} />
       )}
-      <div className="space-y-2 mb-4">
-        {articoli.length === 0 && <div className="text-xs" style={{ color: C.muted }}>Lista vuota.</div>}
-        {articoli.map((a) => (
-          <div key={a.id} className="flex items-center gap-2">
-            <button onClick={() => !isReader && toggle(a)} style={{ background: "none", border: "none", flexShrink: 0 }}>
-              {a.completato ? <CheckSquare size={18} style={{ color: C.green }} /> : <Square size={18} style={{ color: C.muted }} />}
-            </button>
-            <div className="flex-1" style={{ minWidth: 0 }}>
-              <div className="text-sm" style={{ color: a.completato ? C.muted : C.text, textDecoration: a.completato ? "line-through" : "none" }}>{a.testo}</div>
-              {a.luogo && <div className="text-xs flex items-center gap-1" style={{ color: C.muted }}><MapPin size={10} />{a.luogo}</div>}
-            </div>
-            {!isReader && (
-              <button onClick={() => remove(a)} style={{ background: "none", border: "none", flexShrink: 0 }}><Trash2 size={13} style={{ color: C.red }} /></button>
-            )}
-          </div>
-        ))}
-      </div>
 
       {!isReader && (
+        <div style={{ marginBottom: 14 }}>
+          <div className="flex" style={{ gap: 8 }}>
+            <TextInput value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Aggiungi: latte, pane…" autoFocus
+              onKeyDown={(e) => e.key === "Enter" && handleAdd()} aria-label="Nuovo elemento" />
+            <Button variant={testo.trim() ? "primary" : "secondary"} icon={Plus} onClick={handleAdd} disabled={!testo.trim()} aria-label="Aggiungi" style={{ flexShrink: 0, padding: "0 16px" }} />
+          </div>
+          {mostraLuogo ? (
+            <TextInput icon={MapPin} value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Dove: Esselunga, farmacia…"
+              onKeyDown={(e) => e.key === "Enter" && handleAdd()} aria-label="Luogo" style={{ marginTop: 8 }} />
+          ) : (
+            <Button size="sm" variant="ghost" icon={MapPin} onClick={() => setMostraLuogo(true)} style={{ marginTop: 4 }}>Aggiungi un luogo</Button>
+          )}
+        </div>
+      )}
+
+      {articoli.length === 0 && <EmptyState icon={ListChecks} color={C.fuchsia} title="Lista vuota" text={isReader ? "Ancora niente qui." : "Scrivi sopra la prima cosa e premi invio."} />}
+
+      {daFare.length > 0 && <ListGroup style={{ marginBottom: 12 }}>{daFare.map(riga)}</ListGroup>}
+
+      {fatti.length > 0 && (
         <>
-          <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Nuovo elemento" onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-            style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 8, boxSizing: "border-box" }} />
-          <input value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Serve andare in un posto specifico? (opzionale)" onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-            style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
-          <button onClick={handleAdd} disabled={!testo.trim()} className="w-full flex items-center justify-center gap-2 font-semibold" style={{
-            padding: "12px 0", borderRadius: 10, fontSize: 13, border: "none",
-            backgroundColor: testo.trim() ? C.purple : C.panel2, color: testo.trim() ? C.onFill : C.muted,
-          }}>
-            <Plus size={15} /> Aggiungi elemento
-          </button>
+          <div className="flex items-center justify-between" style={{ margin: "4px 4px 6px" }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: C.muted }}>Fatti · {fatti.length}</span>
+            {!isReader && <Button size="sm" variant="ghost" onClick={svuotaFatti}>Togli i fatti</Button>}
+          </div>
+          <ListGroup>{fatti.map(riga)}</ListGroup>
         </>
       )}
     </Sheet>
@@ -359,27 +404,22 @@ function LuoghiTab({ workspace }) {
     });
   }, [workspace.id]);
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>;
+  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
 
   return (
     <>
-      <div className="text-xs mb-4" style={{ color: C.muted }}>
-        Qui trovi tutti i luoghi collegati a un'attività, una scadenza o un elemento di una lista — non c'è nulla da creare qui direttamente.
-      </div>
-      {luoghi.length === 0 && <div className="text-xs text-center" style={{ color: C.muted, padding: "24px 0" }}>Nessun luogo salvato ancora.</div>}
-      {luoghi.map((l) => (
-        <Card key={l.nome} style={{ marginBottom: 10 }}>
-          <div className="flex items-center gap-2 mb-2">
-            <MapPin size={14} style={{ color: C.sky }} />
-            <span className="text-sm font-medium" style={{ color: C.text }}>{l.nome}</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {l.items.map((it, i) => (
-              <span key={i} className="text-xs" style={{ backgroundColor: C.panel2, color: C.muted, borderRadius: 9999, padding: "3px 9px" }}>{it}</span>
-            ))}
-          </div>
-        </Card>
-      ))}
+      <Hint style={{ marginBottom: 12 }}>I posti indicati in attività, scadenze, appuntamenti e liste. Tocca per aprirli in Google Maps.</Hint>
+      {luoghi.length === 0 && <EmptyState icon={MapPin} color={C.sky} title="Nessun luogo ancora" text="Quando aggiungi un posto a un'attività, un appuntamento o un elemento di lista, lo ritrovi qui." />}
+      {luoghi.length > 0 && (
+        <ListGroup>
+          {luoghi.map((l) => (
+            <a key={l.nome} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.nome)}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "block" }}>
+              <ListRow icon={MapPin} color={C.sky} title={l.nome} subtitle={[...new Set(l.items)].join(" · ")}
+                right={<ExternalLink size={16} style={{ color: C.muted }} />} />
+            </a>
+          ))}
+        </ListGroup>
+      )}
     </>
   );
 }
