@@ -1,0 +1,315 @@
+import React from "react";
+import { ChevronRight, Loader2 } from "lucide-react";
+import { C, tint } from "../theme";
+
+// ============ Design system "Orbita" ============
+// Mattoni comuni per tutte le schermate: usali invece di scrivere stili a mano, così
+// campi, pulsanti, righe e numeri si comportano e si vedono allo stesso modo ovunque.
+//
+// Regole: aree di tocco ≥ 44px; testo dei campi a 16px (sotto, iPhone fa zoom quando li tocchi);
+// un solo pulsante principale (arancio) per schermata; i colori di stato hanno sempre anche un testo.
+
+const raggio = { campo: 16, bottone: 18, card: 22 };
+
+// ---------- Testo ----------
+
+export function Label({ children, hint, htmlFor, style }) {
+  return (
+    <label htmlFor={htmlFor} style={{ display: "block", fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 8, ...style }}>
+      {children}
+      {hint && <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6 }}>{hint}</span>}
+    </label>
+  );
+}
+
+export function Hint({ children, tone, style }) {
+  const color = tone === "danger" ? C.red : tone === "ok" ? C.green : C.muted;
+  return <div style={{ fontSize: 13, color, lineHeight: 1.45, ...style }}>{children}</div>;
+}
+
+// ---------- Campi ----------
+
+const campoBase = {
+  width: "100%", minHeight: 50, padding: "12px 14px", borderRadius: raggio.campo,
+  backgroundColor: C.panel2, border: `1px solid ${C.border}`, color: C.text,
+  fontSize: 16, outline: "none", boxSizing: "border-box",
+};
+
+export function Field({ label, hint, error, children, style }) {
+  return (
+    <div style={{ marginBottom: 18, ...style }}>
+      {label && <Label hint={hint}>{label}</Label>}
+      {children}
+      {error && <Hint tone="danger" style={{ marginTop: 6 }}>{error}</Hint>}
+    </div>
+  );
+}
+
+export const TextInput = React.forwardRef(function TextInput({ icon: Icon, style, ...props }, ref) {
+  if (!Icon) return <input ref={ref} {...props} style={{ ...campoBase, ...style }} />;
+  return (
+    <div style={{ position: "relative" }}>
+      <Icon size={18} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: C.muted, pointerEvents: "none" }} />
+      <input ref={ref} {...props} style={{ ...campoBase, paddingLeft: 42, ...style }} />
+    </div>
+  );
+});
+
+export function TextArea({ style, ...props }) {
+  return <textarea {...props} style={{ ...campoBase, minHeight: 90, resize: "vertical", lineHeight: 1.45, ...style }} />;
+}
+
+export function Select({ children, style, ...props }) {
+  return (
+    <select {...props} style={{ ...campoBase, appearance: "none", backgroundImage: `linear-gradient(45deg, transparent 50%, ${C.muted} 50%), linear-gradient(135deg, ${C.muted} 50%, transparent 50%)`, backgroundPosition: "calc(100% - 20px) 50%, calc(100% - 14px) 50%", backgroundSize: "6px 6px", backgroundRepeat: "no-repeat", paddingRight: 36, ...style }}>
+      {children}
+    </select>
+  );
+}
+
+/** Importo grande, con tastiera decimale e virgola. `tono` colora il numero (rosso uscita, verde entrata). */
+export function AmountInput({ value, onChange, tono, autoFocus, placeholder = "0,00", label = "Importo" }) {
+  const colore = tono === "uscita" ? C.red : tono === "entrata" ? C.green : C.text;
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "14px 18px", borderRadius: raggio.card, backgroundColor: C.panel2, border: `1px solid ${C.border}`, marginBottom: 18 }}>
+      <span className="display" style={{ fontSize: 26, color: C.muted, fontWeight: 600 }}>€</span>
+      <input
+        type="text" inputMode="decimal" autoFocus={autoFocus} aria-label={label}
+        value={value} placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9.,]/g, ""))}
+        className="display"
+        style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", fontSize: 38, fontWeight: 700, color: colore, padding: 0 }}
+      />
+    </div>
+  );
+}
+
+// ---------- Scelte ----------
+
+/** Selettore a segmenti grandi (2-4 opzioni), es. Uscita / Entrata. */
+export function Segmented({ options, value, onChange, style }) {
+  return (
+    <div role="radiogroup" style={{ display: "flex", gap: 6, padding: 5, borderRadius: 9999, backgroundColor: C.panel2, border: `1px solid ${C.border}`, marginBottom: 18, ...style }}>
+      {options.map((o) => {
+        const active = value === o.key;
+        const col = o.color || C.purple;
+        return (
+          <button key={o.key} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.key)}
+            className="flex items-center justify-center gap-1.5"
+            style={{ flex: 1, minHeight: 44, borderRadius: 9999, border: "none", fontSize: 15, fontWeight: 700,
+              backgroundColor: active ? col : "transparent", color: active ? C.onFill : C.muted }}>
+            {o.icon && <o.icon size={17} />}{o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Gruppo di "chip" toccabili (es. persone, metodi). `multi` per selezione multipla (value = array). */
+export function Chips({ options, value, onChange, multi, style }) {
+  const isOn = (k) => (multi ? (value || []).includes(k) : value === k);
+  const toggle = (k) => {
+    if (!multi) return onChange(value === k ? null : k);
+    const v = value || [];
+    onChange(v.includes(k) ? v.filter((x) => x !== k) : [...v, k]);
+  };
+  return (
+    <div className="flex flex-wrap" style={{ gap: 8, ...style }}>
+      {options.map((o) => {
+        const on = isOn(o.key);
+        const col = o.color || C.purple;
+        return (
+          <button key={o.key} type="button" aria-pressed={on} onClick={() => toggle(o.key)}
+            className="flex items-center gap-1.5"
+            style={{ minHeight: 44, padding: "0 16px", borderRadius: 9999, fontSize: 15, fontWeight: on ? 700 : 500,
+              backgroundColor: on ? tint(col, 0.18) : C.panel2, color: on ? col : C.text,
+              border: `1.5px solid ${on ? col : C.border}` }}>
+            {o.icon && <o.icon size={17} />}{o.dot && <span style={{ width: 10, height: 10, borderRadius: 9999, backgroundColor: col }} />}{o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Interruttore sì/no con testo. */
+export function Toggle({ checked, onChange, label, hint }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
+      className="w-full flex items-center gap-3 text-left"
+      style={{ minHeight: 52, padding: "8px 0", background: "none", border: "none", color: C.text }}>
+      <span style={{ flex: 1 }}>
+        <span className="block" style={{ fontSize: 15, fontWeight: 600 }}>{label}</span>
+        {hint && <span className="block" style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>{hint}</span>}
+      </span>
+      <span aria-hidden="true" style={{ width: 50, height: 30, borderRadius: 9999, padding: 3, backgroundColor: checked ? C.purple : C.border, transition: "background-color 0.18s", flexShrink: 0 }}>
+        <span style={{ display: "block", width: 24, height: 24, borderRadius: 9999, backgroundColor: "#fff", transform: checked ? "translateX(20px)" : "none", transition: "transform 0.18s" }} />
+      </span>
+    </button>
+  );
+}
+
+// ---------- Pulsanti ----------
+
+/**
+ * variant: primary (arancio, uno per schermata) | secondary | ghost | danger | danger-solid | success
+ */
+export function Button({ variant = "secondary", icon: Icon, children, full, loading, disabled, style, size = "lg", ...props }) {
+  const v = {
+    primary: { bg: C.purple, fg: C.onFill, bd: "transparent" },
+    secondary: { bg: C.panel2, fg: C.text, bd: C.border },
+    ghost: { bg: "transparent", fg: C.purple, bd: "transparent" },
+    danger: { bg: "transparent", fg: C.red, bd: tint(C.red, 0.5) },
+    "danger-solid": { bg: C.red, fg: C.onFill, bd: "transparent" },
+    success: { bg: C.green, fg: C.onFill, bd: "transparent" },
+  }[variant];
+  const h = size === "sm" ? 40 : size === "md" ? 46 : 54;
+  return (
+    <button type="button" disabled={disabled || loading} {...props}
+      className="flex items-center justify-center gap-2"
+      style={{
+        width: full ? "100%" : undefined, minHeight: h, padding: size === "sm" ? "0 14px" : "0 20px",
+        borderRadius: size === "sm" ? 14 : raggio.bottone, fontSize: size === "sm" ? 14 : 16, fontWeight: 700,
+        backgroundColor: v.bg, color: v.fg, border: `1.5px solid ${v.bd}`,
+        opacity: disabled ? 0.45 : 1, ...style,
+      }}>
+      {loading ? <Loader2 size={18} className="animate-spin" /> : Icon && <Icon size={18} />}
+      {children}
+    </button>
+  );
+}
+
+// ---------- Contenuti ----------
+
+export function IconBubble({ icon: Icon, color = C.purple, size = 40, iconSize }) {
+  return (
+    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: 9999, backgroundColor: tint(color, 0.16), display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      {Icon && <Icon size={iconSize || Math.round(size * 0.45)} style={{ color }} />}
+    </span>
+  );
+}
+
+/** Riga di lista toccabile: icona, titolo, sottotitolo, valore a destra, freccia. */
+export function ListRow({ icon, color, leading, title, subtitle, right, rightSub, rightColor, onClick, chevron = !!onClick, style }) {
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag onClick={onClick} type={onClick ? "button" : undefined} className="w-full flex items-center text-left"
+      style={{ gap: 12, minHeight: 60, padding: "10px 12px", borderRadius: 18, background: "none", border: "none", color: C.text, ...style }}>
+      {leading}
+      {icon && <IconBubble icon={icon} color={color} />}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span className="block truncate" style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
+        {subtitle && <span className="block truncate" style={{ fontSize: 13, color: C.muted, marginTop: 1 }}>{subtitle}</span>}
+      </span>
+      {(right != null || rightSub) && (
+        <span style={{ textAlign: "right", flexShrink: 0 }}>
+          {right != null && <span className="block" style={{ fontSize: 15, fontWeight: 700, color: rightColor || C.text }}>{right}</span>}
+          {rightSub && <span className="block" style={{ fontSize: 12, color: C.muted }}>{rightSub}</span>}
+        </span>
+      )}
+      {chevron && <ChevronRight size={18} style={{ color: C.muted, flexShrink: 0 }} />}
+    </Tag>
+  );
+}
+
+/** Contenitore per righe: una sola superficie con le righe dentro (niente schede impilate). */
+export function ListGroup({ children, style }) {
+  return <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: raggio.card, padding: 6, ...style }}>{children}</div>;
+}
+
+/** Numero con etichetta, eventuale variazione e riga di contesto. */
+export function Stat({ label, value, color, delta, deltaGood, sub, big, style }) {
+  const deltaColor = delta == null ? null : (deltaGood ? C.green : C.red);
+  return (
+    <div style={{ flex: 1, minWidth: 0, padding: big ? "16px 18px" : "12px 14px", borderRadius: 18, backgroundColor: C.panel, border: `1px solid ${C.border}`, ...style }}>
+      <div style={{ fontSize: 13, color: C.muted, fontWeight: 600 }}>{label}</div>
+      <div className="display" style={{ fontSize: big ? 26 : 18, fontWeight: 700, color: color || C.text, marginTop: 4, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
+      {delta != null && <div style={{ fontSize: 12, fontWeight: 700, color: deltaColor, marginTop: 4 }}>{delta}</div>}
+      {sub && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>{sub}</div>}
+    </div>
+  );
+}
+
+/** Barra di avanzamento con etichette. value/max numerici; colore automatico se `auto`. */
+export function Progress({ value, max, color, auto, height = 10, label, right }) {
+  const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  const col = auto ? (value > max ? C.red : pct >= 0.85 ? C.amber : C.green) : (color || C.purple);
+  return (
+    <div>
+      {(label || right) && (
+        <div className="flex justify-between" style={{ fontSize: 14, marginBottom: 6, gap: 8 }}>
+          <span style={{ color: C.text, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+          <span style={{ color: auto ? col : C.muted, fontWeight: 600, flexShrink: 0 }}>{right}</span>
+        </div>
+      )}
+      <div role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}
+        style={{ height, borderRadius: 9999, backgroundColor: "var(--ring-track)", overflow: "hidden" }}>
+        <div style={{ height: "100%", width: `${pct * 100}%`, borderRadius: 9999, backgroundColor: col, transition: "width 0.5s ease" }} />
+      </div>
+    </div>
+  );
+}
+
+/** Stato vuoto: un invito ad agire, non una scusa. */
+export function EmptyState({ icon, title, text, action, color = C.purple }) {
+  return (
+    <div style={{ textAlign: "center", padding: "28px 16px" }}>
+      {icon && <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}><IconBubble icon={icon} color={color} size={56} /></div>}
+      {title && <div className="display" style={{ fontSize: 17, fontWeight: 600, color: C.text, marginBottom: 6 }}>{title}</div>}
+      {text && <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, maxWidth: 300, margin: "0 auto" }}>{text}</div>}
+      {action && <div style={{ marginTop: 16, display: "flex", justifyContent: "center" }}>{action}</div>}
+    </div>
+  );
+}
+
+/** Titolo di sezione con azione opzionale a destra (es. "Vedi tutte"). */
+export function SectionHeader({ title, color = C.purple, action, onAction, style }) {
+  return (
+    <div className="flex items-center justify-between" style={{ margin: "28px 0 12px", gap: 12, ...style }}>
+      <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
+        <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 9999, backgroundColor: color, boxShadow: `0 0 0 4px ${tint(color, 0.18)}`, flexShrink: 0 }} />
+        <h2 className="truncate" style={{ margin: 0, color: C.text, fontSize: 16, fontWeight: 600 }}>{title}</h2>
+      </div>
+      {action && (
+        <button type="button" onClick={onAction} style={{ minHeight: 40, padding: "0 4px", background: "none", border: "none", color: C.purple, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>
+          {action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Intestazione di pagina: titolo grande + sottotitolo + azione. */
+export function PageTitle({ title, subtitle, action }) {
+  return (
+    <div className="flex items-end justify-between" style={{ gap: 12, marginBottom: 18 }}>
+      <div style={{ minWidth: 0 }}>
+        {subtitle && <div style={{ fontSize: 14, color: C.muted, fontWeight: 500 }}>{subtitle}</div>}
+        <h1 style={{ fontSize: 26, fontWeight: 700, margin: "2px 0 0", lineHeight: 1.15 }}>{title}</h1>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Messaggio in evidenza dentro una schermata (avviso, conferma, info). */
+export function Notice({ tone = "info", icon: Icon, children, action }) {
+  const col = tone === "danger" ? C.red : tone === "warning" ? C.amber : tone === "ok" ? C.green : C.sky;
+  return (
+    <div className="flex items-center" style={{ gap: 12, padding: "12px 14px", borderRadius: 18, backgroundColor: tint(col, 0.12), border: `1px solid ${tint(col, 0.35)}`, marginBottom: 16 }}>
+      {Icon && <Icon size={20} style={{ color: col, flexShrink: 0 }} />}
+      <div style={{ flex: 1, fontSize: 14, color: C.text, lineHeight: 1.45 }}>{children}</div>
+      {action}
+    </div>
+  );
+}
+
+/** Pallino con l'iniziale di una persona, nel suo colore. */
+export function Avatar({ name, color = C.purple, size = 32 }) {
+  return (
+    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: 9999, backgroundColor: color, color: C.onFill, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(size * 0.42), fontWeight: 800, flexShrink: 0 }}>
+      {(name || "?").trim()[0]?.toUpperCase()}
+    </span>
+  );
+}

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, AlertTriangle, Receipt, CalendarCheck } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
-import { Card, SectionLabel } from "../components/ui";
+import { PageTitle, SectionHeader, Segmented, Stat, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint } from "../components/ds";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
-import { currentMonthLocal, addMonthsToMonth } from "../lib/date";
+import { currentMonthLocal, addMonthsToMonth, dataBreve } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
@@ -34,25 +34,6 @@ function RiepilogoCard({ onClick }) {
   );
 }
 
-function MetricaPill({ label, value, color }) {
-  return (
-    <div style={{ flex: 1, backgroundColor: `${tint(color, 0.08)}`, border: `1px solid ${tint(color, 0.20)}`, borderRadius: 10, padding: "8px 10px" }}>
-      <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 14, fontWeight: 700, color, fontFamily: "var(--font-num)" }}>{value}</div>
-    </div>
-  );
-}
-function RigaRapporto({ label, value }) {
-  const positivo = value >= 0;
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-xs" style={{ color: C.muted }}>{label}</span>
-      <span className="text-xs font-medium" style={{ color: positivo ? C.green : C.red, fontFamily: "var(--font-num)" }}>
-        {euro(value)}
-      </span>
-    </div>
-  );
-}
 
 export default function HomePage() {
   const { workspace, refreshKey, bumpRefresh, isReader } = useOutletContext();
@@ -67,6 +48,7 @@ export default function HomePage() {
   const [scadenzeDaPagare, setScadenzeDaPagare] = useState(0);
   const [dettagliCapacita, setDettagliCapacita] = useState(false);
   const [riepilogoAperto, setRiepilogoAperto] = useState(false);
+  const [periodo, setPeriodo] = useState("mese"); // classifiche: "mese" | "sempre"
 
   useEffect(() => {
     if (!workspace) return;
@@ -174,8 +156,6 @@ export default function HomePage() {
   // colore stabile per nome categoria, coerente tra le due colonne
   const nomiCategorieUnione = [...new Set([...top3Mese.map(([n]) => n), ...top3Complessivo.map(([n]) => n)])];
   const coloreCategoria = Object.fromEntries(nomiCategorieUnione.map((n, i) => [n, PALETTE_CATEGORIE[i % PALETTE_CATEGORIE.length]]));
-  const maxTop3Mese = Math.max(1, ...top3Mese.map(([, v]) => v));
-  const maxTop3Complessivo = Math.max(1, ...top3Complessivo.map(([, v]) => v));
 
   function top3Modalita(tx) {
     const map = {};
@@ -186,8 +166,6 @@ export default function HomePage() {
   const modalitaComplessivo = top3Modalita(allTransactions);
   const nomiModalitaUnione = [...new Set([...modalitaMese.map(([n]) => n), ...modalitaComplessivo.map(([n]) => n)])];
   const coloreModalita = Object.fromEntries(nomiModalitaUnione.map((n, i) => [n, PALETTE_CATEGORIE[i % PALETTE_CATEGORIE.length]]));
-  const maxModalitaMese = Math.max(1, ...modalitaMese.map(([, v]) => v));
-  const maxModalitaComplessivo = Math.max(1, ...modalitaComplessivo.map(([, v]) => v));
 
 
   const primaData = allTransactions.length > 0 ? allTransactions.reduce((min, t) => (t.date < min ? t.date : min), allTransactions[0].date) : null;
@@ -217,296 +195,177 @@ export default function HomePage() {
     bumpRefresh?.();
   };
 
+  // Periodo per le classifiche (persone, categorie, metodi): una colonna alla volta, leggibile su telefono.
+  const daSempre = periodo === "sempre";
+  const perPersona = daSempre ? perPersonaComplessivo : perPersonaMese;
+  const topCategorie = daSempre ? top3Complessivo : top3Mese;
+  const topModalita = daSempre ? modalitaComplessivo : modalitaMese;
+  const totaleUscitePeriodo = daSempre ? speseComplessive : speseMese;
+  const totaleModalita = topModalita.reduce((s, [, v]) => s + v, 0) || 1;
+  const budgetList = Object.entries(budgets)
+    .map(([macro, b]) => {
+      const spesoCat = txMeseCorrente.filter((t) => t.tipo === "uscita" && t.macro_categoria === macro).reduce((s, t) => s + Number(t.importo), 0);
+      return { macro, limit: b.limit, speso: spesoCat };
+    })
+    .sort((a, b) => b.speso / b.limit - a.speso / a.limit);
+  const nomeMese = meseLabelFull(meseCorrenteStr);
+  const deltaSaldo = saldo - prevSaldo;
+
   return (
     <div>
-      <h1 className="font-bold mb-4" style={{ fontSize: 26 }}>Dashboard</h1>
-      <RiepilogoCard onClick={() => setRiepilogoAperto(true)} />
+      <PageTitle title="Finanza" subtitle={nomeMese} />
 
       {loading ? (
-        <div style={{ color: C.muted, fontSize: 13, padding: "40px 0", textAlign: "center" }}>Caricamento...</div>
+        <div style={{ color: C.muted, fontSize: 14, padding: "40px 0", textAlign: "center" }}>Caricamento…</div>
+      ) : allTransactions.length === 0 ? (
+        <EmptyState icon={Wallet} title="Inizia a registrare"
+          text="Aggiungi la prima spesa o entrata con il + in basso, oppure importa il tuo file Excel da Categorie." />
       ) : (
         <>
-          <div style={{ borderRadius: 20, padding: 20, marginBottom: 10, background: "linear-gradient(135deg, #241b3e 0%, #15171f 100%)", border: "1px solid #2d2545" }}>
-            <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">
-              Saldo · consuntivo complessivo
-            </div>
-            <div className="font-bold mb-3" style={{ fontSize: 32, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(saldoComplessivo)}</div>
-            <div className="flex gap-2">
-              <div className="flex items-center gap-1" style={{ backgroundColor: C.greenSoft, color: C.green, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
-                <ArrowUpRight size={12} /> {euroPlain(entrateComplessive)}
+          {/* 1. Il mese: saldo, entrate, uscite */}
+          <div style={{ borderRadius: 26, padding: 20, marginBottom: 12, backgroundColor: C.panel, border: `1px solid ${C.border}`,
+            backgroundImage: `radial-gradient(120% 90% at 100% 0%, ${tint(saldo >= 0 ? C.green : C.red, 0.14)}, transparent 60%)` }}>
+            <div style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>Saldo di {nomeMese.split(" ")[0].toLowerCase()}</div>
+            <div className="display" style={{ fontSize: 38, fontWeight: 700, color: saldo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "4px 0 6px" }}>{euro(saldo)}</div>
+            {hasPrevData && (
+              <div className="flex items-center gap-1.5" style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
+                {deltaSaldo >= 0 ? <TrendingUp size={15} style={{ color: C.green }} /> : <TrendingDown size={15} style={{ color: C.red }} />}
+                <span><strong style={{ color: deltaSaldo >= 0 ? C.green : C.red }}>{euro(deltaSaldo)}</strong> rispetto a {meseLabelFull(prevMonthStr()).split(" ")[0].toLowerCase()}</span>
               </div>
-              <div className="flex items-center gap-1" style={{ backgroundColor: C.redSoft, color: C.red, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
-                <ArrowDownRight size={12} /> {euroPlain(speseComplessive)}
-              </div>
-            </div>
-
-            <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-              <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">
-                Saldo · questo mese
-              </div>
-              <div className="font-bold mb-3" style={{ fontSize: 24, color: saldo >= 0 ? C.green : C.red }}>{euro(saldo)}</div>
-              <div className="flex gap-2 mb-2">
-                <div className="flex items-center gap-1" style={{ backgroundColor: C.greenSoft, color: C.green, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
-                  <ArrowUpRight size={12} /> {euroPlain(entrate)}
-                </div>
-                <div className="flex items-center gap-1" style={{ backgroundColor: C.redSoft, color: C.red, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
-                  <ArrowDownRight size={12} /> {euroPlain(spese)}
-                </div>
-              </div>
-              {hasPrevData && (
-                <div className="flex items-center gap-1 text-xs" style={{ color: C.muted }}>
-                  {saldo - prevSaldo >= 0 ? <TrendingUp size={12} style={{ color: C.green }} /> : <TrendingDown size={12} style={{ color: C.red }} />}
-                  <span>{euro(saldo - prevSaldo)} rispetto al mese scorso</span>
-                </div>
-              )}
+            )}
+            <div className="flex" style={{ gap: 8 }}>
+              <Stat label="Entrate" value={euroPlain(entrate)} color={C.green} style={{ backgroundColor: C.panel2 }} />
+              <Stat label="Uscite" value={euroPlain(spese)} color={C.red} style={{ backgroundColor: C.panel2 }} />
             </div>
           </div>
 
-          {transactions.length === 0 && (
-            <div style={{ color: C.muted, fontSize: 12, padding: "8px 4px 16px" }}>
-              Nessuna transazione trovata per questo periodo — normale se i dati non sono ancora stati importati, o se non ne hai ancora registrate.
+          {/* 2. Quanto si può spendere: il numero che guida le scelte di ogni giorno */}
+          <div style={{ borderRadius: 22, padding: 18, marginBottom: 12, backgroundColor: C.panel, border: `1px solid ${C.border}` }}>
+            <div style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>
+              {perGiornoDaQui >= 0 ? "Da oggi a fine mese puoi spendere" : "Questo mese sei oltre la media delle entrate di"}
             </div>
-          )}
+            <div className="display" style={{ fontSize: 30, fontWeight: 700, color: perGiornoDaQui >= 0 ? C.text : C.red, margin: "4px 0 12px" }}>
+              {perGiornoDaQui >= 0 ? <>{euroPlain(perGiornoDaQui)} <span style={{ fontSize: 16, color: C.muted, fontWeight: 600 }}>al giorno</span></> : euroPlain(Math.abs(residuoMese))}
+            </div>
+            <Progress auto value={speseMese} max={budgetMese} label={`Speso ${euroPlain(speseMese)}`} right={`su ${euroPlain(budgetMese)}`} />
+            <Hint style={{ marginTop: 8 }}>
+              {giorniRimanenti} {giorniRimanenti === 1 ? "giorno rimasto" : "giorni rimasti"} · in media spendete {euroPlain(spesaMediaMese)} al giorno e ne entrano {euroPlain(baseGiornaliera)}
+            </Hint>
 
-          <SectionLabel color={C.red}>Spese</SectionLabel>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-            <Card eyebrow="Spese mese per persona">
-              {perPersonaMese.righe.map((r) => (
-                <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
-                  <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.spese)}</span>
-                </div>
-              ))}
-              <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
-                <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaMese.totaleSpese)}</span>
+            <button onClick={() => setDettagliCapacita((v) => !v)} aria-expanded={dettagliCapacita}
+              className="w-full flex items-center justify-center gap-1"
+              style={{ marginTop: 10, minHeight: 44, fontSize: 14, fontWeight: 700, color: C.purple, background: "none", border: "none" }}>
+              {dettagliCapacita ? "Nascondi i dettagli del calcolo" : "Come è calcolato"}
+              <ChevronRight size={16} style={{ transform: dettagliCapacita ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform 0.15s" }} />
+            </button>
+
+            {dettagliCapacita && (
+              <div style={{ marginTop: 6 }}>
+                <Hint style={{ marginBottom: 12 }}>
+                  Il budget del mese è la media giornaliera delle entrate fisse (stipendi, assegno unico) per i giorni del mese:
+                  così non dipende da quando arriva lo stipendio. Vendite, rimborsi e altre entrate occasionali non contano.
+                </Hint>
+                <TabellaDettagli righe={[
+                  ["Spesa media al giorno", spesaMediaMese, spesaMediaComplessiva, C.red],
+                  ["Entrate al giorno", capacitaMese, capacitaComplessiva, C.green],
+                  ["Entrate fisse al giorno", capacitaStandardMese, capacitaStandardComplessiva, C.sky],
+                  ["Margine al giorno", rapportoMese, rapportoComplessivo, null],
+                ]} />
+                <Hint style={{ marginTop: 8 }}>Margine da sempre calcolato sulle sole entrate fisse: <strong style={{ color: rapportoStandardComplessivo >= 0 ? C.green : C.red }}>{euro(rapportoStandardComplessivo)}</strong> al giorno.</Hint>
               </div>
-            </Card>
-            <Card eyebrow="Spese complessive per persona">
-              {perPersonaComplessivo.righe.map((r) => (
-                <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
-                  <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.spese)}</span>
-                </div>
-              ))}
-              <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
-                <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaComplessivo.totaleSpese)}</span>
-              </div>
-            </Card>
+            )}
           </div>
 
-          <SectionLabel color={C.green}>Entrate</SectionLabel>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-            <Card eyebrow="Entrate mese per persona">
-              {perPersonaMese.righe.map((r) => (
-                <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
-                  <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.entrate)}</span>
-                </div>
-              ))}
-              <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
-                <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaMese.totaleEntrate)}</span>
-              </div>
-            </Card>
-            <Card eyebrow="Entrate complessive per persona">
-              {perPersonaComplessivo.righe.map((r) => (
-                <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
-                  <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.entrate)}</span>
-                </div>
-              ))}
-              <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
-                <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaComplessivo.totaleEntrate)}</span>
-              </div>
-            </Card>
-          </div>
+          <RiepilogoCard onClick={() => setRiepilogoAperto(true)} />
 
-          {(top3Mese.length > 0 || top3Complessivo.length > 0) && (
+          {/* 3. Budget per categoria */}
+          {budgetList.length > 0 && (
             <>
-              <SectionLabel color={C.violet}>Analisi</SectionLabel>
-              <Card eyebrow="Top 3 categorie" style={{ marginBottom: 16 }}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                  <div>
-                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Mese corrente</div>
-                    {top3Mese.map(([name, amount]) => {
-                      const budget = budgets[name];
-                      const budgetPct = budget ? (amount / budget.limit) * 100 : null;
-                      const soglie = budget?.thresholds?.length ? budget.thresholds : [70, 100];
-                      const overSoglia = budgetPct !== null && budgetPct >= soglie[0];
-                      const overLimite = budgetPct !== null && budgetPct >= 100;
-                      return (
-                        <div key={name} className="mb-2.5">
-                          <div className="flex justify-between text-xs mb-1">
-                            <span style={{ color: C.text }} className="flex items-center gap-1 truncate">{name}{overSoglia && <AlertTriangle size={10} style={{ color: overLimite ? C.red : C.amber, flexShrink: 0 }} />}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
-                              <div style={{ height: "100%", width: `${budget ? Math.min(budgetPct, 100) : (amount / maxTop3Mese) * 100}%`, backgroundColor: overLimite ? C.red : overSoglia ? C.amber : coloreCategoria[name], borderRadius: 4 }} />
-                            </div>
-                            <span className="text-xs flex-shrink-0" style={{ color: coloreCategoria[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {top3Mese.length === 0 && <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna spesa questo mese.</div>}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Complessive</div>
-                    {top3Complessivo.map(([name, amount]) => (
-                      <div key={name} className="mb-2.5">
-                        <div className="text-xs truncate mb-1" style={{ color: C.text }}>{name}</div>
-                        <div className="flex items-center gap-2">
-                          <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
-                            <div style={{ height: "100%", width: `${(amount / maxTop3Complessivo) * 100}%`, backgroundColor: coloreCategoria[name], borderRadius: 4 }} />
-                          </div>
-                          <span className="text-xs flex-shrink-0" style={{ color: coloreCategoria[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
-                        </div>
-                      </div>
-                    ))}
-                    {top3Complessivo.length === 0 && <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna spesa registrata.</div>}
-                  </div>
-                </div>
-              </Card>
-
-              {(modalitaMese.length > 0 || modalitaComplessivo.length > 0) && (
-                <Card eyebrow="Modalità di pagamento" style={{ marginBottom: 16 }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                    <div>
-                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Mese corrente</div>
-                      {modalitaMese.map(([name, amount]) => (
-                        <div key={name} className="mb-2.5">
-                          <div className="text-xs truncate mb-1" style={{ color: C.text }}>{name}</div>
-                          <div className="flex items-center gap-2">
-                            <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
-                              <div style={{ height: "100%", width: `${(amount / maxModalitaMese) * 100}%`, backgroundColor: coloreModalita[name], borderRadius: 4 }} />
-                            </div>
-                            <span className="text-xs flex-shrink-0" style={{ color: coloreModalita[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
-                          </div>
-                        </div>
-                      ))}
-                      {modalitaMese.length === 0 && <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna transazione questo mese.</div>}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, marginBottom: 8 }} className="uppercase">Complessive</div>
-                      {modalitaComplessivo.map(([name, amount]) => (
-                        <div key={name} className="mb-2.5">
-                          <div className="text-xs truncate mb-1" style={{ color: C.text }}>{name}</div>
-                          <div className="flex items-center gap-2">
-                            <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
-                              <div style={{ height: "100%", width: `${(amount / maxModalitaComplessivo) * 100}%`, backgroundColor: coloreModalita[name], borderRadius: 4 }} />
-                            </div>
-                            <span className="text-xs flex-shrink-0" style={{ color: coloreModalita[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
-                          </div>
-                        </div>
-                      ))}
-                      {modalitaComplessivo.length === 0 && <div className="text-xs" style={{ color: C.muted, fontStyle: "italic" }}>Nessuna transazione registrata.</div>}
-                    </div>
-                  </div>
-                  <div className="text-xs mt-3" style={{ color: C.muted, fontStyle: "italic" }}>Somma di entrate e uscite passate per quel metodo.</div>
-                </Card>
-              )}
-            </>
-          )}
-
-          {allTransactions.length > 0 && (
-            <>
-              <SectionLabel color={C.sky}>Spesa e capacità giornaliera</SectionLabel>
-              <Card style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 13, color: C.muted }}>
-                  {perGiornoDaQui >= 0 ? "Da oggi a fine mese puoi spendere" : "Questo mese sei oltre la media delle entrate di"}
-                </div>
-                <div style={{ fontSize: 30, fontWeight: 700, fontFamily: "var(--font-num)", color: perGiornoDaQui >= 0 ? C.green : C.red, margin: "2px 0 4px" }}>
-                  {perGiornoDaQui >= 0 ? `${euroPlain(perGiornoDaQui)} al giorno` : euroPlain(residuoMese)}
-                </div>
-                <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
-                  Speso finora {euroPlain(speseMese)} su circa {euroPlain(budgetMese)} · {giorniRimanenti} {giorniRimanenti === 1 ? "giorno rimasto" : "giorni rimasti"}
-                </div>
-                <div className="flex gap-2">
-                  <MetricaPill label="Spesa media al giorno" value={euroPlain(spesaMediaMese)} color={C.red} />
-                  <MetricaPill label="Entrate medie al giorno" value={euroPlain(baseGiornaliera)} color={C.green} />
-                </div>
-
-                <button onClick={() => setDettagliCapacita((v) => !v)} aria-expanded={dettagliCapacita}
-                  className="w-full flex items-center justify-center gap-1 font-medium"
-                  style={{ marginTop: 12, minHeight: 40, fontSize: 13, color: C.purple, background: "none", border: "none" }}>
-                  {dettagliCapacita ? "Nascondi dettagli" : "Mostra dettagli"}
-                  <ChevronRight size={14} style={{ transform: dettagliCapacita ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform 0.15s" }} />
-                </button>
-
-                {dettagliCapacita && (<div style={{ marginTop: 8 }}>
-                <div className="text-xs mb-3" style={{ color: C.muted }}>
-                  "Standard" = solo entrate ricorrenti (stipendi, assegno unico, tredicesima/quattordicesima) — escluse vendite, rimborsi e altre entrate occasionali.
-                </div>
-
-                <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Spesa media giornaliera</div>
-                <div className="flex gap-2 mb-4">
-                  <MetricaPill label="Questo mese" value={euro(spesaMediaMese)} color={C.red} />
-                  <MetricaPill label="Da sempre" value={euro(spesaMediaComplessiva)} color={C.red} />
-                </div>
-
-                <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Capacità di spesa giornaliera</div>
-                <div className="flex gap-2 mb-2">
-                  <MetricaPill label="Questo mese" value={euro(capacitaMese)} color={C.green} />
-                  <MetricaPill label="Da sempre" value={euro(capacitaComplessiva)} color={C.green} />
-                </div>
-                <div className="flex gap-2 mb-4">
-                  <MetricaPill label="Standard · mese" value={euro(capacitaStandardMese)} color={C.sky} />
-                  <MetricaPill label="Standard · da sempre" value={euro(capacitaStandardComplessiva)} color={C.sky} />
-                </div>
-
-                <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 6 }} className="uppercase">Margine (capacità − spesa media)</div>
-                <div className="space-y-2">
-                  <RigaRapporto label="Questo mese" value={rapportoMese} />
-                  <RigaRapporto label="Da sempre" value={rapportoComplessivo} />
-                  <RigaRapporto label="Da sempre (su entrate standard)" value={rapportoStandardComplessivo} />
-                </div>
-                </div>)}
-              </Card>
-            </>
-          )}
-
-
-          {recenti.length > 0 && (
-            <Card style={{ marginTop: 16 }}>
-              <div className="flex items-center justify-between mb-3">
-                <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600 }} className="uppercase">Ultime transazioni</div>
-                <button onClick={() => navigate("/app/finanza/mesi")} className="flex items-center gap-0.5 font-medium text-xs" style={{ color: C.purple, background: "none", border: "none" }}>
-                  Vedi tutte <ChevronRight size={12} />
-                </button>
-              </div>
-              <div className="space-y-3">
-                {recenti.map((t) => (
-                  <button key={t.id} onClick={() => setEditing(t)} className="w-full flex items-center justify-between" style={{ background: "none", border: "none", textAlign: "left" }}>
-                    <div className="flex-1" style={{ minWidth: 0 }}>
-                      <div className="text-sm truncate" style={{ color: C.text }}>{t.voce}</div>
-                      <div className="text-xs truncate" style={{ color: C.muted }}>{t.macro_categoria || "Senza categoria"} · {t.date}</div>
-                    </div>
-                    <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>
-                      {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
-                    </div>
-                  </button>
+              <SectionHeader title="Budget del mese" color={C.amber} action="Modifica" onAction={() => navigate("/app/finanza/categorie")} />
+              <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 16 }}>
+                {budgetList.map((b) => (
+                  <Progress key={b.macro} auto value={b.speso} max={b.limit}
+                    label={b.speso > b.limit ? `${b.macro} · superato` : b.macro}
+                    right={`${euroPlain(b.speso)} / ${euroPlain(b.limit)}`} />
                 ))}
               </div>
-            </Card>
+            </>
           )}
 
-          <button onClick={() => navigate("/app/scadenze")} className="w-full flex items-center gap-2" style={{ marginTop: 10, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14 }}>
-            <Receipt size={16} style={{ color: C.amber }} />
-            <span className="text-sm font-medium flex-1" style={{ color: C.text }}>Scadenze & Adempimenti</span>
-            {scadenzeDaPagare > 0 && (
-              <span style={{ backgroundColor: `${tint(C.amber, 0.13)}`, color: C.amber, borderRadius: 9999, padding: "2px 8px", fontSize: 11, fontWeight: 600 }}>{scadenzeDaPagare}</span>
-            )}
-            <ChevronRight size={14} style={{ color: C.muted }} />
-          </button>
+          {/* 4. Classifiche: persone, categorie, metodi */}
+          <SectionHeader title="Dove vanno i soldi" color={C.violet} />
+          <Segmented value={periodo} onChange={setPeriodo} options={[{ key: "mese", label: "Questo mese" }, { key: "sempre", label: "Da sempre" }]} />
 
-          <button onClick={() => navigate("/app/risparmi")} className="w-full flex items-center gap-2" style={{ marginTop: 8, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14 }}>
-            <PiggyBank size={16} style={{ color: C.green }} />
-            <span className="text-sm font-medium flex-1" style={{ color: C.text }}>Obiettivi di risparmio</span>
-            <ChevronRight size={14} style={{ color: C.muted }} />
-          </button>
+          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", marginBottom: 12 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Per persona</div>
+            {perPersona.righe.map((r) => (
+              <div key={r.nome} className="flex items-center" style={{ gap: 12, marginBottom: 12 }}>
+                <Avatar name={r.nome} color={r.colore} size={36} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="flex justify-between" style={{ fontSize: 15, fontWeight: 600 }}>
+                    <span>{r.nome}</span>
+                    <span style={{ color: C.red }}>−{euroPlain(r.spese)}</span>
+                  </div>
+                  <div className="flex justify-between" style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
+                    <span>{perPersona.totaleSpese > 0 ? Math.round((r.spese / perPersona.totaleSpese) * 100) : 0}% delle uscite</span>
+                    <span style={{ color: C.green }}>+{euroPlain(r.entrate)}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+            <div className="flex justify-between" style={{ fontSize: 14, fontWeight: 700, borderTop: `1px solid ${C.border}`, paddingTop: 10 }}>
+              <span>Totale</span>
+              <span><span style={{ color: C.red }}>−{euroPlain(perPersona.totaleSpese)}</span> <span style={{ color: C.green, marginLeft: 8 }}>+{euroPlain(perPersona.totaleEntrate)}</span></span>
+            </div>
+          </div>
+
+          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", marginBottom: 12, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ fontSize: 15, fontWeight: 700 }}>Categorie principali</div>
+            {topCategorie.length === 0 && <Hint>Nessuna spesa {daSempre ? "registrata" : "questo mese"}.</Hint>}
+            {topCategorie.map(([name, amount]) => (
+              <Progress key={name} value={amount} max={totaleUscitePeriodo || 1} color={coloreCategoria[name]}
+                label={name} right={`${euroPlain(amount)} · ${Math.round((amount / (totaleUscitePeriodo || 1)) * 100)}%`} />
+            ))}
+          </div>
+
+          {topModalita.length > 0 && (
+            <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", marginBottom: 12, display: "flex", flexDirection: "column", gap: 14 }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>Metodi di pagamento</div>
+                <Hint style={{ marginTop: 2 }}>Entrate e uscite passate da ciascun metodo</Hint>
+              </div>
+              {topModalita.map(([name, amount]) => (
+                <Progress key={name} value={amount} max={totaleModalita} color={coloreModalita[name]}
+                  label={name} right={euroPlain(amount)} />
+              ))}
+            </div>
+          )}
+
+          {/* 5. Ultimi movimenti */}
+          {recenti.length > 0 && (
+            <>
+              <SectionHeader title="Ultimi movimenti" color={C.sky} action="Vedi tutti" onAction={() => navigate("/app/finanza/mesi")} />
+              <ListGroup>
+                {recenti.map((t) => (
+                  <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
+                    icon={t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={t.tipo === "uscita" ? C.red : C.green}
+                    title={t.voce} subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"}
+                    right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightSub={dataBreve(t.date)} rightColor={t.tipo === "uscita" ? C.red : C.green} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+
+          {/* 6. Altre sezioni della finanza */}
+          <SectionHeader title="Anche qui" color={C.green} />
+          <ListGroup>
+            <ListRow icon={Receipt} color={C.amber} title="Scadenze e pagamenti" subtitle={scadenzeDaPagare > 0 ? `${scadenzeDaPagare} da pagare` : "Tutto pagato"}
+              onClick={() => navigate("/app/scadenze")} right={scadenzeDaPagare > 0 ? scadenzeDaPagare : null} rightColor={C.amber} />
+            <ListRow icon={PiggyBank} color={C.green} title="Obiettivi di risparmio" subtitle="Metti da parte per qualcosa"
+              onClick={() => navigate("/app/risparmi")} />
+            <ListRow icon={Wallet} color={C.sky} title="Saldo da sempre" subtitle="Tutte le entrate meno le uscite"
+              right={euro(saldoComplessivo)} rightColor={saldoComplessivo >= 0 ? C.green : C.red} />
+          </ListGroup>
         </>
       )}
 
@@ -516,6 +375,24 @@ export default function HomePage() {
       {editing && (
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={isReader} />
       )}
+    </div>
+  );
+}
+
+// Tabella "questo mese / da sempre" per i dettagli del calcolo.
+function TabellaDettagli({ righe }) {
+  return (
+    <div style={{ borderRadius: 16, border: `1px solid ${C.border}`, overflow: "hidden" }}>
+      <div className="flex" style={{ fontSize: 12, color: C.muted, fontWeight: 700, padding: "8px 12px", backgroundColor: C.panel2 }}>
+        <span style={{ flex: 1.4 }}></span><span style={{ flex: 1, textAlign: "right" }}>Questo mese</span><span style={{ flex: 1, textAlign: "right" }}>Da sempre</span>
+      </div>
+      {righe.map(([label, mese, sempre, colore]) => (
+        <div key={label} className="flex items-center" style={{ fontSize: 14, padding: "10px 12px", borderTop: `1px solid ${C.border}` }}>
+          <span style={{ flex: 1.4, color: C.text }}>{label}</span>
+          <span style={{ flex: 1, textAlign: "right", fontWeight: 700, color: colore || (mese >= 0 ? C.green : C.red) }}>{euroPlain(mese)}</span>
+          <span style={{ flex: 1, textAlign: "right", fontWeight: 700, color: colore || (sempre >= 0 ? C.green : C.red) }}>{euroPlain(sempre)}</span>
+        </div>
+      ))}
     </div>
   );
 }

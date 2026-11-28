@@ -53,3 +53,14 @@ describe("dateRange", () => {
     expect(toISODate(new Date(2026, 9, 28, 0, 0))).toBe("2026-10-28");
   });
 });
+
+import { dataBreve } from "../date";
+describe("dataBreve", () => {
+  it("oggi, ieri, domani e date normali", () => {
+    expect(dataBreve("2026-11-28", "2026-11-28")).toBe("Oggi");
+    expect(dataBreve("2026-11-27", "2026-11-28")).toBe("Ieri");
+    expect(dataBreve("2026-11-29", "2026-11-28")).toBe("Domani");
+    expect(dataBreve("2026-11-03", "2026-11-28")).toBe("3 nov");
+    expect(dataBreve("2025-12-31", "2026-11-28")).toBe("31 dic 2025");
+  });
+});

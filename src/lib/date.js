@@ -57,3 +57,16 @@ export function dateRange(from, to) {
   for (let d = from; d <= to; d = addDaysISO(d, 1)) out.push(d);
   return out;
 }
+
+const MESI_BREVI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+
+/** Data leggibile e corta: "Oggi", "Ieri", "27 nov" (con l'anno solo se diverso da quello corrente). */
+export function dataBreve(iso, oggi = todayLocal()) {
+  if (!iso) return "";
+  if (iso === oggi) return "Oggi";
+  if (iso === addDaysISO(oggi, -1)) return "Ieri";
+  if (iso === addDaysISO(oggi, 1)) return "Domani";
+  const [y, m, d] = iso.split("-").map(Number);
+  const base = `${d} ${MESI_BREVI[m - 1]}`;
+  return y === Number(oggi.slice(0, 4)) ? base : `${base} ${y}`;
+}

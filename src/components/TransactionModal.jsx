@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ArrowDownRight, ChevronRight, X, Camera, Banknote, CreditCard, Repeat, Wallet, Smartphone, Landmark, CalendarDays, Trash2, Paperclip } from "lucide-react";
-import { C, todayLocal, tint } from "../theme";
+import { ArrowUpRight, ArrowDownRight, Camera, Banknote, CreditCard, Repeat, Wallet, Smartphone, Landmark, Trash2, Paperclip } from "lucide-react";
+import { C, todayLocal, euroPlain } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
-import { currentMonthLocal } from "../lib/date";
+import { currentMonthLocal, addDaysISO } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { Sheet } from "./ui";
+import CategoriaPicker from "./CategoriaPicker";
+import { Field, TextInput, Select, AmountInput, Segmented, Chips, Toggle, Button, Notice, Hint, IconBubble } from "./ds";
 
 const ICONE_METODO = { Contanti: Banknote, Bancomat: CreditCard, Bonifico: Repeat, PayPal: Wallet, "Google Pay": Smartphone, "Conto Corrente": Landmark };
 const METODI = METODI_PAGAMENTO.map((m) => ({ ...m, icon: ICONE_METODO[m.key] }));
@@ -43,9 +45,6 @@ export default function TransactionModal({ workspace, member, existing, prefill,
   const [categoriaSel, setCategoriaSel] = useState(
     existing?.macro_categoria ? { macro: existing.macro_categoria, micro: existing.micro_categoria || null, color: FALLBACK_COLOR } : null
   );
-  const [categoriaQuery, setCategoriaQuery] = useState("");
-  const [categoriaOpen, setCategoriaOpen] = useState(false);
-  const [expandedMacro, setExpandedMacro] = useState(null);
   const [metodo, setMetodo] = useState(normalizzaMetodo(existing?.modalita));
   const [capitoloId, setCapitoloId] = useState(existing?.capitolo_id || null);
   const [usaCapitolo, setUsaCapitolo] = useState(!!existing?.capitolo_id);
@@ -160,18 +159,6 @@ export default function TransactionModal({ workspace, member, existing, prefill,
     if (prefill?.voce && !existing && storicoVoci.length > 0) applicaSeVoceNota();
   }, [storicoVoci]); // eslint-disable-line
 
-  const categorieFiltrate = useMemo(() => {
-    if (!categoriaQuery) return categorie;
-    return categorie
-      .map((g) => {
-        const macroMatch = g.macro.toLowerCase().includes(categoriaQuery.toLowerCase());
-        const microMatch = g.micro.filter((m) => m.toLowerCase().includes(categoriaQuery.toLowerCase()));
-        if (macroMatch) return g;
-        if (microMatch.length) return { ...g, micro: microMatch };
-        return null;
-      })
-      .filter(Boolean);
-  }, [categorie, categoriaQuery]);
 
   // Accetta sia "12,50" che "12.50" (la tastiera italiana mette la virgola).
   const importoNum = parseFloat(String(importo).replace(",", "."));
@@ -262,251 +249,133 @@ export default function TransactionModal({ workspace, member, existing, prefill,
     onDeleted ? onDeleted() : onSaved();
   };
 
+  const ieri = addDaysISO(todayLocal(), -1);
+  const etichettaData = data === todayLocal() ? "oggi" : data === ieri ? "ieri" : `il ${data.split("-").reverse().join("/")}`;
+  const coloreTipo = tipo === "uscita" ? C.red : C.green;
+
   return (
-    <Sheet onClose={onClose} title={readOnly ? "Transazione" : isEdit ? "Modifica transazione" : "Nuova transazione"} zIndex={zIndex} right={
-      readOnly ? null : (
-        <>
-          <input ref={fileInputRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={handleFileChange} />
-          <button onClick={() => fileInputRef.current?.click()} disabled={uploadingReceipt} className="flex items-center gap-1 text-xs font-medium" style={{ backgroundColor: C.purpleSoft, color: C.purple, borderRadius: 9999, padding: "5px 10px", border: "none" }}>
-            <Camera size={12} /> {uploadingReceipt ? "Caricamento..." : "Scontrino"}
-          </button>
-        </>
-      )
-    }>
+    <Sheet onClose={onClose} title={readOnly ? "Transazione" : isEdit ? "Modifica transazione" : tipo === "uscita" ? "Nuova spesa" : "Nuova entrata"} zIndex={zIndex}>
       {modoRipeti && (
-        <div className="mb-4" style={{ fontSize: 13, color: C.purple, backgroundColor: C.purpleSoft, borderRadius: 10, padding: "8px 12px" }}>
-          Nuova spesa copiata da quella del {existing.date.split("-").reverse().join("/")}: controlla l'importo e salva.
-        </div>
+        <Notice tone="info" icon={Repeat}>Copia della spesa del {existing.date.split("-").reverse().join("/")}: controlla l'importo e salva.</Notice>
       )}
       {readOnly && (
-        <div className="text-xs mb-4" style={{ color: C.muted, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 12px" }}>
-          Sola lettura — il tuo ruolo in questo workspace non permette di modificare le transazioni.
-        </div>
+        <Notice tone="warning">Sola lettura: il tuo ruolo in questa casa non permette di modificare le transazioni.</Notice>
       )}
-      <div style={readOnly ? { pointerEvents: "none", opacity: 0.75 } : undefined}>
-      {receiptPath && (
-        <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "8px 10px" }}>
-          {receiptPreviewUrl ? (
-            <img src={receiptPreviewUrl} alt="Scontrino allegato" style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
-          ) : (
-            <div style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: C.panel2, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <Paperclip size={14} style={{ color: C.muted }} />
-            </div>
-          )}
-          <span className="text-xs flex-1" style={{ color: C.muted }}>Scontrino allegato</span>
-          <button onClick={handleRemoveReceipt} aria-label="Rimuovi scontrino" style={{ background: "none", border: "none", padding: 8 }}>
-            <X size={16} style={{ color: C.muted }} />
-          </button>
-        </div>
-      )}
+      <fieldset disabled={readOnly} style={{ border: "none", padding: 0, margin: 0, opacity: readOnly ? 0.75 : 1 }}>
+        <Segmented value={tipo} onChange={setTipo} options={[
+          { key: "uscita", label: "Uscita", icon: ArrowDownRight, color: C.red },
+          { key: "entrata", label: "Entrata", icon: ArrowUpRight, color: C.green },
+        ]} />
 
-      <div className="flex gap-2 mb-4">
-        {["uscita", "entrata"].map((t) => {
-          const active = tipo === t;
-          const color = t === "uscita" ? C.red : C.green;
-          return (
-            <button key={t} onClick={() => setTipo(t)} className="flex-1 flex items-center justify-center gap-1.5 font-medium capitalize"
-              style={{ padding: "10px 0", borderRadius: 12, fontSize: 13, backgroundColor: active ? `${tint(color, 0.13)}` : "transparent", color: active ? color : C.muted, border: `1px solid ${active ? color : C.border}` }}>
-              {t === "uscita" ? <ArrowDownRight size={14} /> : <ArrowUpRight size={14} />}{t}
-            </button>
-          );
-        })}
-      </div>
+        <AmountInput value={importo} onChange={setImporto} tono={tipo} autoFocus={!isEdit && !readOnly} />
 
-      <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "14px 16px", marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ fontSize: 22, color: C.muted }}>€</span>
-        <input type="text" inputMode="decimal" autoFocus={!isEdit && !readOnly} aria-label="Importo"
-          value={importo} onChange={(e) => setImporto(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0,00"
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 26, color: C.text, width: "100%", fontFamily: "var(--font-num)" }} />
-      </div>
-
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Inserisci a nome di</div>
-      <div className="flex gap-2 mb-4" style={{ flexWrap: "wrap" }}>
-        {members.length === 0 && !loadingRefs && <div className="text-xs" style={{ color: C.muted }}>Nessun membro trovato nel workspace.</div>}
-        {members.map((m) => {
-          const active = personaId === m.id;
-          const color = m.colore || FALLBACK_COLOR;
-          return (
-            <button key={m.id} onClick={() => setPersonaId(m.id)} className="font-medium" style={{
-              padding: "10px 16px", borderRadius: 12, fontSize: 13,
-              backgroundColor: active ? color : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? color : C.border}`,
-            }}>
-              {m.display_name}
-            </button>
-          );
-        })}
-      </div>
-
-      <div style={{ position: "relative", marginBottom: 16 }}>
-        <input
-          value={descrizione}
-          onChange={(e) => { setDescrizione(e.target.value); setSuggerimentiAperti(true); }}
-          onFocus={() => setSuggerimentiAperti(true)}
-          onBlur={() => { applicaSeVoceNota(); setTimeout(() => setSuggerimentiAperti(false), 120); }}
-          placeholder="Descrizione (es. Supermercato, Bar...)"
-          style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", boxSizing: "border-box" }} />
-        {suggerimentiAperti && suggerimentiVoce.length > 0 && (
-          <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 12, overflow: "hidden", zIndex: 5 }}>
-            {suggerimentiVoce.map((v) => (
-              <button key={v.voce} onMouseDown={(e) => {
-                e.preventDefault();
-                setDescrizione(v.voce);
-                applicaStorico(v, true);
-                setSuggerimentiAperti(false);
-              }} className="w-full flex items-center justify-between text-left" style={{ padding: "12px 14px", background: "none", border: "none", borderBottom: `1px solid ${C.border}` }}>
-                <span className="text-sm truncate" style={{ color: C.text }}>{v.voce}</span>
-                {v.macro && <span className="text-xs truncate flex-shrink-0" style={{ color: C.muted, marginLeft: 8 }}>{v.micro || v.macro}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Categoria</div>
-      <div style={{ position: "relative", marginBottom: 16 }}>
-        {categoriaSel ? (
-          <button onClick={() => { setCategoriaSel(null); setCategoriaQuery(""); setCategoriaOpen(true); }} className="w-full flex items-center justify-between"
-            style={{ backgroundColor: `${tint(categoriaSel.color, 0.13)}`, border: `1px solid ${categoriaSel.color}`, borderRadius: 12, padding: "12px 14px" }}>
-            <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 500, color: categoriaSel.color }}>
-              <span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: categoriaSel.color }} />
-              {categoriaSel.micro ? `${categoriaSel.macro} · ${categoriaSel.micro}` : categoriaSel.macro}
-            </span>
-            <X size={14} style={{ color: categoriaSel.color }} />
-          </button>
-        ) : (
-          <>
-            <input value={categoriaQuery} onChange={(e) => { setCategoriaQuery(e.target.value); setCategoriaOpen(true); }}
-              onFocus={() => setCategoriaOpen(true)} onBlur={() => setCategoriaOpen(false)}
-              placeholder={loadingRefs ? "Caricamento categorie..." : "Cerca categoria o sottocategoria..."}
-              style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", boxSizing: "border-box" }} />
-            {categoriaOpen && (
-              <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: 10, zIndex: 10, maxHeight: 260, overflowY: "auto", boxShadow: "0 12px 28px rgba(0,0,0,0.45)" }}>
-                {!categoriaQuery && piuUsate.length > 0 && (
-                  <>
-                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, marginBottom: 6 }} className="uppercase">Più usate</div>
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {piuUsate.map((p) => (
-                        <button
-                          key={`${p.macro}|${p.micro}`}
-                          onMouseDown={(e) => { e.preventDefault(); setCategoriaSel(p); setCategoriaOpen(false); }}
-                          className="font-medium"
-                          style={{ padding: "8px 12px", borderRadius: 9999, fontSize: 13, backgroundColor: `${tint(p.color, 0.13)}`, color: p.color, border: `1px solid ${p.color}` }}
-                        >
-                          {p.micro || p.macro}
-                        </button>
-                      ))}
-                    </div>
-                    <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, marginBottom: 6 }} className="uppercase">Tutte le categorie</div>
-                  </>
-                )}
-                {categorieFiltrate.length === 0 && (
-                  <div className="text-xs" style={{ color: C.muted, padding: "8px 4px" }}>
-                    {loadingRefs ? "Caricamento..." : "Nessuna categoria trovata. Aggiungile da Impostazioni → Workspace."}
-                  </div>
-                )}
-                {categorieFiltrate.map((g) => {
-                  const isExpanded = categoriaQuery ? true : expandedMacro === g.macro;
-                  const hasChildren = g.micro.length > 0;
-                  return (
-                    <div key={g.macro} style={{ marginBottom: 2 }}>
-                      <div className="flex items-center" style={{ gap: 2 }}>
-                        <button onMouseDown={(e) => { e.preventDefault(); setCategoriaSel({ macro: g.macro, micro: null, color: g.color }); setCategoriaOpen(false); }}
-                          className="flex-1 flex items-center gap-2" style={{ padding: "11px 6px", borderRadius: 8, fontSize: 14, color: C.text, textAlign: "left", fontWeight: 500 }}>
-                          <span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: g.color, flexShrink: 0 }} />
-                          {g.macro}
-                        </button>
-                        {hasChildren && (
-                          <button onMouseDown={(e) => { e.preventDefault(); setExpandedMacro(isExpanded ? null : g.macro); }}
-                            aria-label={isExpanded ? "Chiudi sottocategorie" : "Mostra sottocategorie"} style={{ padding: 11, borderRadius: 8, flexShrink: 0, transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>
-                            <ChevronRight size={14} style={{ color: C.muted }} />
-                          </button>
-                        )}
-                      </div>
-                      {hasChildren && isExpanded && (
-                        <div style={{ marginLeft: 18, borderLeft: `1px solid ${C.border}`, paddingLeft: 8 }}>
-                          {g.micro.map((m) => (
-                            <button key={m} onMouseDown={(e) => { e.preventDefault(); setCategoriaSel({ macro: g.macro, micro: m, color: g.color }); setCategoriaOpen(false); }}
-                              className="w-full flex items-center gap-2" style={{ padding: "10px 6px", borderRadius: 8, fontSize: 13, color: C.muted, textAlign: "left" }}>
-                              <span style={{ width: 5, height: 5, borderRadius: 9999, backgroundColor: g.color, flexShrink: 0, opacity: 0.7 }} />
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+        <Field label="Cosa" hint={!isEdit ? "scrivi e scegli dai suggerimenti" : undefined}>
+          <div style={{ position: "relative" }}>
+            <TextInput
+              value={descrizione}
+              onChange={(e) => { setDescrizione(e.target.value); setSuggerimentiAperti(true); }}
+              onFocus={() => setSuggerimentiAperti(true)}
+              onBlur={() => { applicaSeVoceNota(); setTimeout(() => setSuggerimentiAperti(false), 120); }}
+              placeholder={tipo === "uscita" ? "Esselunga, benzina, farmacia" : "Stipendio, rimborso"}
+              autoComplete="off"
+            />
+            {suggerimentiAperti && suggerimentiVoce.length > 0 && (
+              <div role="listbox" style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, overflow: "hidden", zIndex: 5, boxShadow: "0 16px 32px rgba(8,6,30,0.4)" }}>
+                {suggerimentiVoce.map((v) => (
+                  <button key={v.voce} role="option" onMouseDown={(e) => {
+                    e.preventDefault();
+                    setDescrizione(v.voce);
+                    applicaStorico(v, true);
+                    setSuggerimentiAperti(false);
+                  }} className="w-full flex items-center justify-between text-left" style={{ minHeight: 50, padding: "8px 16px", background: "none", border: "none", borderBottom: `1px solid ${C.border}`, gap: 10 }}>
+                    <span className="truncate" style={{ fontSize: 15, color: C.text, fontWeight: 600 }}>{v.voce}</span>
+                    {v.macro && <span className="truncate flex-shrink-0" style={{ fontSize: 13, color: C.muted }}>{v.micro || v.macro}{v.modalita ? ` · ${v.modalita}` : ""}</span>}
+                  </button>
+                ))}
               </div>
             )}
-          </>
+          </div>
+        </Field>
+
+        <Field label="Categoria">
+          <CategoriaPicker categorie={categorie} piuUsate={piuUsate} value={categoriaSel} onChange={setCategoriaSel} loading={loadingRefs} />
+        </Field>
+
+        <Field label={tipo === "uscita" ? "Chi ha pagato" : "Chi ha ricevuto"}>
+          {members.length === 0 && !loadingRefs
+            ? <Hint>Nessun membro nella casa.</Hint>
+            : <Chips value={personaId} onChange={(k) => k && setPersonaId(k)}
+                options={members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || FALLBACK_COLOR, dot: true }))} />}
+        </Field>
+
+        <Field label="Come" hint="facoltativo">
+          <Chips value={metodo} onChange={setMetodo} options={METODI.map((m) => ({ key: m.key, label: m.label, icon: m.icon }))} />
+        </Field>
+
+        <Field label="Quando">
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <Chips value={data === todayLocal() ? "oggi" : data === ieri ? "ieri" : null}
+              onChange={(k) => k && setData(k === "oggi" ? todayLocal() : ieri)}
+              options={[{ key: "oggi", label: "Oggi" }, { key: "ieri", label: "Ieri" }]} />
+            <TextInput type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} aria-label="Data" style={{ flex: 1, minWidth: 0 }} />
+          </div>
+        </Field>
+
+        {capitoli.length > 0 && (
+          <div style={{ marginBottom: 12 }}>
+            <Toggle checked={usaCapitolo} onChange={(v) => { setUsaCapitolo(v); if (!v) setCapitoloId(null); }}
+              label="Fa parte di un capitolo" hint="Un viaggio, un trasloco, un progetto: per vederne il totale a parte" />
+            {usaCapitolo && (
+              <Select value={capitoloId || ""} onChange={(e) => setCapitoloId(e.target.value || null)} aria-label="Capitolo">
+                <option value="">Scegli il capitolo</option>
+                {capitoli.map((c) => <option key={c.id} value={c.id}>{c.icona ? `${c.icona} ` : ""}{c.nome}</option>)}
+              </Select>
+            )}
+          </div>
         )}
-      </div>
 
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Metodo</div>
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        {METODI.map((m) => {
-          const active = metodo === m.key;
-          const Icon = m.icon;
-          return (
-            <button key={m.key} onClick={() => setMetodo(metodo === m.key ? null : m.key)} className="flex items-center justify-center gap-1.5" aria-pressed={active}
-              style={{ minHeight: 44, padding: "8px 4px", borderRadius: 10, backgroundColor: active ? C.purpleSoft : C.panel, border: `1px solid ${active ? C.purple : C.border}` }}>
-              <Icon size={16} color={active ? C.purple : C.muted} />
-              <span style={{ fontSize: 13, color: active ? C.purple : C.muted, whiteSpace: "nowrap" }}>{m.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {capitoli.length > 0 && (
-        <>
-          <label className="flex items-center gap-2 mb-3" style={{ cursor: "pointer" }}>
-            <input type="checkbox" checked={usaCapitolo} onChange={(e) => { setUsaCapitolo(e.target.checked); if (!e.target.checked) setCapitoloId(null); }} />
-            <span className="text-xs" style={{ color: C.muted }}>Fa parte di un capitolo di spesa (es. un viaggio, un progetto)</span>
-          </label>
-          {usaCapitolo && (
-            <div style={{ position: "relative", marginBottom: 16 }}>
-              <select value={capitoloId || ""} onChange={(e) => setCapitoloId(e.target.value || null)}
-                style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", boxSizing: "border-box", appearance: "none" }}>
-                <option value="">Scegli un capitolo...</option>
-                {capitoli.map((c) => (
-                  <option key={c.id} value={c.id}>{c.icona ? `${c.icona} ` : ""}{c.nome}</option>
-                ))}
-              </select>
+        <Field label="Scontrino" hint="facoltativo">
+          <input ref={fileInputRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={handleFileChange} />
+          {receiptPath ? (
+            <div className="flex items-center gap-3" style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 16, padding: 8 }}>
+              {receiptPreviewUrl
+                ? <a href={receiptPreviewUrl} target="_blank" rel="noreferrer"><img src={receiptPreviewUrl} alt="Scontrino allegato" style={{ width: 52, height: 52, borderRadius: 12, objectFit: "cover" }} /></a>
+                : <IconBubble icon={Paperclip} color={C.muted} size={52} />}
+              <span style={{ flex: 1, fontSize: 15, fontWeight: 600 }}>Scontrino allegato</span>
+              <Button size="sm" variant="ghost" onClick={handleRemoveReceipt}>Rimuovi</Button>
             </div>
+          ) : (
+            <Button full icon={Camera} loading={uploadingReceipt} onClick={() => fileInputRef.current?.click()}>
+              {uploadingReceipt ? "Caricamento…" : "Fotografa o allega"}
+            </Button>
           )}
-        </>
-      )}
+        </Field>
+      </fieldset>
 
-      <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 14px" }}>
-        <CalendarDays size={15} style={{ color: C.muted }} />
-        <input type="date" value={data} onChange={(e) => setData(e.target.value)}
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 13, color: C.text, width: "100%", colorScheme: "dark" }} />
-      </div>
-      </div>
-
-      {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
+      {error && <Notice tone="danger">{error}</Notice>}
 
       {!readOnly && (
-        <button onClick={handleSave} disabled={!importoValido || saving} className="w-full font-semibold"
-          style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: importoValido ? C.purple : C.panel, color: importoValido ? C.onFill : C.muted, opacity: (importoValido && !saving) ? 1 : 0.6, marginBottom: isEdit ? 10 : 0 }}>
-          {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : "Salva transazione"}
-        </button>
-      )}
-
-      {!readOnly && isEdit && (
-        <button onClick={() => { setModoRipeti(true); setData(todayLocal()); setReceiptPath(null); setConfirmDelete(false); setError(""); }}
-          className="w-full flex items-center justify-center gap-2 font-medium"
-          style={{ padding: "12px 0", borderRadius: 14, fontSize: 14, backgroundColor: C.purpleSoft, color: C.purple, border: "none", marginBottom: 10 }}>
-          <Repeat size={15} /> Ripeti oggi
-        </button>
-      )}
-
-      {!readOnly && isEdit && (
-        <button onClick={handleDelete} disabled={deleting} className="w-full flex items-center justify-center gap-2 font-medium"
-          style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? C.onFill : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}` }}>
-          <Trash2 size={14} />
-          {deleting ? "Eliminazione..." : confirmDelete ? "Conferma eliminazione" : "Elimina transazione"}
-        </button>
+        <div style={{ position: "sticky", bottom: -24, margin: "0 -20px", padding: "12px 20px 24px", background: `linear-gradient(to top, ${C.panel} 75%, transparent)` }}>
+          {importoValido && (
+            <div style={{ fontSize: 13, color: C.muted, textAlign: "center", marginBottom: 8 }}>
+              <span style={{ color: coloreTipo, fontWeight: 700 }}>{tipo === "uscita" ? "−" : "+"}{euroPlain(importoNum)}</span>
+              {categoriaSel ? ` in ${categoriaSel.micro || categoriaSel.macro}` : ""}
+              {members.find((m) => m.id === personaId) ? ` · ${members.find((m) => m.id === personaId).display_name}` : ""} · {etichettaData}
+            </div>
+          )}
+          <Button variant="primary" full onClick={handleSave} disabled={!importoValido} loading={saving}>
+            {saving ? "Salvataggio…" : isEdit ? "Salva modifiche" : tipo === "uscita" ? "Salva spesa" : "Salva entrata"}
+          </Button>
+          {!importoValido && <Hint style={{ textAlign: "center", marginTop: 8 }}>Inserisci l'importo per salvare.</Hint>}
+          {isEdit && (
+            <div className="flex" style={{ gap: 8, marginTop: 10 }}>
+              <Button full icon={Repeat} onClick={() => { setModoRipeti(true); setData(todayLocal()); setReceiptPath(null); setConfirmDelete(false); setError(""); }}>Ripeti oggi</Button>
+              <Button full icon={Trash2} variant={confirmDelete ? "danger-solid" : "danger"} onClick={handleDelete} loading={deleting}>
+                {confirmDelete ? "Conferma" : "Elimina"}
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </Sheet>
   );

@@ -251,8 +251,8 @@ export default function DashboardPage() {
   return (
     <div>
       <div style={{ fontSize: 14, color: C.muted, fontWeight: 500 }}>Ciao{member?.display_name ? ` ${member.display_name}` : ""}, oggi è</div>
-      <h1 style={{ fontSize: 26, fontWeight: 700, margin: "2px 0 0", textTransform: "capitalize" }}>
-        {new Date(oggi + "T00:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}
+      <h1 style={{ fontSize: 26, fontWeight: 700, margin: "2px 0 0" }}>
+        {(() => { const t = new Date(oggi + "T00:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); return t[0].toUpperCase() + t.slice(1); })()}
       </h1>
 
       {loading ? (

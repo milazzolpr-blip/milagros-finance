@@ -114,7 +114,7 @@ export default function Layout() {
 
   return (
     <div style={{ minHeight: "100vh", width: "100%" }}>
-      <div style={{ maxWidth: 420, margin: "0 auto", padding: "calc(16px + env(safe-area-inset-top)) 16px 120px", color: C.text }}>
+      <div style={{ maxWidth: 420, margin: "0 auto", padding: "calc(16px + env(safe-area-inset-top)) 16px 136px", color: C.text }}>
         <Header
           onSearch={() => setShowSearch(true)}
           onWorkspaceClick={() => setShowSwitcher(true)}
