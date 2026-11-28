@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ArrowDownRight, ChevronRight, X, Camera, Banknote, CreditCard, Repeat, Wallet, Smartphone, Landmark, CalendarDays, Trash2, Paperclip } from "lucide-react";
 import { C, todayLocal } from "../theme";
 import { supabase } from "../lib/supabase";
+import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
+import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
+import { currentMonthLocal } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
@@ -230,19 +233,28 @@ export default function TransactionModal({ workspace, member, existing, defaultD
     }
     showToast(isEdit ? "Transazione aggiornata" : "Transazione salvata");
     onSaved();
+
+    // Dopo il salvataggio controlla i budget: se questa spesa fa superare una soglia lo dice subito.
+    if (payload.tipo === "uscita" && payload.macro_categoria && payload.mese === currentMonthLocal()) {
+      checkBudgetAlerts(workspace.id, user.id).then((avvisi) => {
+        if (avvisi.length === 0) return;
+        const peggiore = avvisi.reduce((a, b) => (b.soglia > a.soglia ? b : a));
+        showToast(testoAvviso(peggiore), peggiore.soglia >= 100 ? "error" : "success", { duration: 5000 });
+        segnalaDatiCambiati(); // aggiorna il contatore della campanella
+      }).catch(() => { /* l'avviso è un extra: se fallisce la spesa è comunque salvata */ });
+    }
   };
 
   const handleDelete = async () => {
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setDeleting(true);
     setError("");
-    const { error: delError } = await supabase.from("transactions").delete().eq("id", existing.id);
+    const { error: delError } = await deleteWithUndo({ table: "transactions", id: existing.id, showToast, messaggio: "Transazione eliminata" });
     setDeleting(false);
     if (delError) {
       setError(delError.message);
       return;
     }
-    showToast("Transazione eliminata");
     onDeleted ? onDeleted() : onSaved();
   };
 

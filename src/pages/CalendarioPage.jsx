@@ -5,6 +5,7 @@ import { C, euroPlain, todayLocal } from "../theme";
 import { PillTabs } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { toISODate } from "../lib/date";
+import { pagaScadenza } from "../lib/pagaScadenza";
 import ScadenzaSheet from "../components/ScadenzaSheet";
 import EventoGenericoSheet from "../components/EventoGenericoSheet";
 import TurnoSheet from "../components/TurnoSheet";
@@ -46,7 +47,7 @@ function buildMonthGrid(dateStr, settimanaInizio) {
 }
 
 export default function CalendarioPage() {
-  const { workspace, member, bumpRefresh, isReader, showToast } = useOutletContext();
+  const { workspace, member, refreshKey, bumpRefresh, isReader, showToast } = useOutletContext();
   const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(todayLocal());
   const [filtroPersona, setFiltroPersona] = useState("tutti");
@@ -83,7 +84,7 @@ export default function CalendarioPage() {
     });
   }, [workspace, giorniSettimana, meseGrid, vista, moduli.turni, moduli.figli]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refreshKey]);
 
   if (!workspace) return null;
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]));
@@ -105,16 +106,8 @@ export default function CalendarioPage() {
 
   const handleSegnaPagato = async (scadenza) => {
     setPayingId(scadenza.id);
-    const { data: tx, error: txError } = await supabase.from("transactions").insert({
-      workspace_id: workspace.id, member_id: scadenza.member_id || member?.id,
-      date: oggi, mese: oggi.slice(0, 7), tipo: "uscita", importo: scadenza.importo || 0,
-      voce: scadenza.titolo, macro_categoria: scadenza.macro_categoria, micro_categoria: scadenza.micro_categoria,
-      note: "Generata da una scadenza segnata come pagata",
-    }).select().single();
-    if (txError) { setPayingId(null); showToast(txError.message, "error"); return; }
-    await supabase.from("scadenze").update({ stato: "pagato", data_pagamento: oggi, transaction_id: tx.id }).eq("id", scadenza.id);
+    await pagaScadenza({ scadenza, workspace, member, showToast, onVedi: () => navigate("/app/finanza") });
     setPayingId(null);
-    showToast("Pagamento registrato in Finanza");
     load();
     bumpRefresh?.();
   };

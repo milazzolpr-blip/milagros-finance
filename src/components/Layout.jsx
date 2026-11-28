@@ -18,8 +18,10 @@ import OnboardingTour from "./OnboardingTour";
 import NotificationsSheet from "./NotificationsSheet";
 import { generateDueRecurring } from "../lib/generateRecurring";
 import { checkUpcomingReminders } from "../lib/checkUpcomingReminders";
+import { checkBudgetAlerts } from "../lib/checkBudgetAlerts";
 import { useToast } from "../contexts/ToastContext";
 import { supabase } from "../lib/supabase";
+import { EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -56,6 +58,13 @@ export default function Layout() {
 
   useEffect(() => { loadUnreadCount(); }, [loadUnreadCount, refreshKey]);
 
+  // Ricarica tutte le pagine quando qualcosa cambia fuori dal loro controllo (es. "Annulla" su un'eliminazione).
+  useEffect(() => {
+    const ricarica = () => setRefreshKey((k) => k + 1);
+    window.addEventListener(EVENTO_DATI_CAMBIATI, ricarica);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, ricarica);
+  }, []);
+
   useEffect(() => {
     if (!workspace || tourChecked.current === workspace.id) return;
     tourChecked.current = workspace.id;
@@ -89,8 +98,11 @@ export default function Layout() {
   useEffect(() => {
     if (!workspace || !user || remindersChecked.current === workspace.id) return;
     remindersChecked.current = workspace.id;
-    checkUpcomingReminders(workspace.id, user.id).then((count) => {
-      if (count > 0) loadUnreadCount();
+    Promise.all([
+      checkUpcomingReminders(workspace.id, user.id),
+      checkBudgetAlerts(workspace.id, user.id).then((a) => a.length).catch(() => 0), // anche spese inserite da altri membri
+    ]).then(([promemoria, budget]) => {
+      if (promemoria + budget > 0) loadUnreadCount();
     });
   }, [workspace, user]); // eslint-disable-line
 

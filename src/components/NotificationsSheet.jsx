@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet } from "lucide-react";
+import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet, PiggyBank } from "lucide-react";
 import { C } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
 
-const ICONE = { scadenza: Receipt, turno: Clock, evento: CalendarPlus, figlio: Baby, richiesta_admin: ShieldAlert, transazione: Wallet };
-const COLORI = { scadenza: C.amber, turno: C.sky, evento: C.violet, figlio: C.orange, richiesta_admin: C.purple, transazione: C.green };
+const ICONE = { scadenza: Receipt, turno: Clock, evento: CalendarPlus, figlio: Baby, richiesta_admin: ShieldAlert, transazione: Wallet, budget: PiggyBank };
+const COLORI = { scadenza: C.amber, turno: C.sky, evento: C.violet, figlio: C.orange, richiesta_admin: C.purple, transazione: C.green, budget: C.red };
 
 export default function NotificationsSheet({ userId, onClose, onChanged }) {
   const navigate = useNavigate();

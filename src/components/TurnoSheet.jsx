@@ -3,6 +3,7 @@ import { Clock, Building2, Home as HomeIcon, CalendarDays, ChevronLeft, ChevronR
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
+import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { dateRange } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { useToast } from "../contexts/ToastContext";
@@ -163,10 +164,9 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setDeleting(true);
     setError("");
-    const { error: delError } = await supabase.from("turni_assegnati").delete().eq("id", existing.id);
+    const { error: delError } = await deleteWithUndo({ table: "turni_assegnati", id: existing.id, showToast, messaggio: "Turno eliminato" });
     setDeleting(false);
     if (delError) { setError(delError.message); return; }
-    showToast("Turno eliminato");
     onDeleted ? onDeleted() : onSaved();
   };
 

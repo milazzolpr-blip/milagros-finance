@@ -3,6 +3,7 @@ import { useOutletContext, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, CheckCircle2, Circle, AlertTriangle } from "lucide-react";
 import { C, euroPlain, todayLocal } from "../theme";
 import { supabase } from "../lib/supabase";
+import { pagaScadenza } from "../lib/pagaScadenza";
 import ScadenzaSheet from "../components/ScadenzaSheet";
 
 function dataLabel(dateStr) {
@@ -13,7 +14,7 @@ function dataLabel(dateStr) {
 }
 
 export default function ScadenzePage({ inline }) {
-  const { workspace, member, bumpRefresh, isReader, showToast } = useOutletContext();
+  const { workspace, member, refreshKey, bumpRefresh, isReader, showToast } = useOutletContext();
   const navigate = useNavigate();
   const [scadenze, setScadenze] = useState([]);
   const [members, setMembers] = useState([]);
@@ -36,7 +37,7 @@ export default function ScadenzePage({ inline }) {
     });
   }, [workspace]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refreshKey]);
 
   if (!workspace) return null;
 
@@ -51,39 +52,8 @@ export default function ScadenzePage({ inline }) {
 
   const handleSegnaPagato = async (scadenza) => {
     setPayingId(scadenza.id);
-
-    const { data: tx, error: txError } = await supabase.from("transactions").insert({
-      workspace_id: workspace.id,
-      member_id: scadenza.member_id || member?.id,
-      date: oggi,
-      mese: oggi.slice(0, 7),
-      tipo: "uscita",
-      importo: scadenza.importo || 0,
-      voce: scadenza.titolo,
-      macro_categoria: scadenza.macro_categoria,
-      micro_categoria: scadenza.micro_categoria,
-      note: "Generata da una scadenza segnata come pagata",
-    }).select().single();
-
-    if (txError) {
-      setPayingId(null);
-      showToast("Errore nel creare la transazione: " + txError.message, "error");
-      return;
-    }
-
-    const { error: updError } = await supabase.from("scadenze").update({
-      stato: "pagato",
-      data_pagamento: oggi,
-      transaction_id: tx.id,
-    }).eq("id", scadenza.id);
-
+    await pagaScadenza({ scadenza, workspace, member, showToast, onVedi: () => navigate("/app/finanza") });
     setPayingId(null);
-    if (updError) {
-      showToast("La transazione è stata creata, ma il collegamento con la scadenza è fallito: " + updError.message, "error");
-      load();
-      return;
-    }
-    showToast("Pagamento registrato in Finanza");
     load();
     bumpRefresh?.();
   };

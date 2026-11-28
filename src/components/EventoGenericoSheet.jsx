@@ -3,6 +3,7 @@ import { CalendarDays, Clock, MapPin } from "lucide-react";
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
+import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { useToast } from "../contexts/ToastContext";
 import { useAuth } from "../contexts/AuthContext";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
@@ -64,9 +65,8 @@ export default function EventoGenericoSheet({ workspace, existing, defaultDate, 
 
   const handleDelete = async () => {
     if (!confirmDelete) { setConfirmDelete(true); return; }
-    const { error: delError } = await supabase.from("eventi_generici").delete().eq("id", existing.id);
+    const { error: delError } = await deleteWithUndo({ table: "eventi_generici", id: existing.id, showToast, messaggio: "Appuntamento eliminato" });
     if (delError) { setError(delError.message); return; }
-    showToast("Appuntamento eliminato");
     onDeleted ? onDeleted() : onSaved();
   };
 

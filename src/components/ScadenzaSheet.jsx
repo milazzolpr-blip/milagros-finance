@@ -3,6 +3,7 @@ import { ChevronRight, X, CalendarDays, Trash2 } from "lucide-react";
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
+import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { useToast } from "../contexts/ToastContext";
 
 export default function ScadenzaSheet({ workspace, existing, defaultDate, onClose, onSaved, onDeleted }) {
@@ -92,10 +93,9 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setDeleting(true);
     setError("");
-    const { error: delError } = await supabase.from("scadenze").delete().eq("id", existing.id);
+    const { error: delError } = await deleteWithUndo({ table: "scadenze", id: existing.id, showToast, messaggio: "Scadenza eliminata" });
     setDeleting(false);
     if (delError) { setError(delError.message); return; }
-    showToast("Scadenza eliminata");
     onDeleted ? onDeleted() : onSaved();
   };
 

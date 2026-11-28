@@ -40,7 +40,7 @@ function SectionCard({ icon: Icon, iconColor, eyebrow, title, subtitle, empty, o
 }
 
 export default function DashboardPage() {
-  const { workspace, member } = useOutletContext();
+  const { workspace, member, refreshKey } = useOutletContext();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [nastroOggi, setNastroOggi] = useState([]);
@@ -83,7 +83,7 @@ export default function DashboardPage() {
     ]);
     setListeAnteprima(data || []);
     setArticoliDaFare(count || 0);
-  }, [workspace]);
+  }, [workspace, refreshKey]);
 
   const toggleAnteprimaArticolo = async (id) => {
     setListeAnteprima((prev) => prev.filter((a) => a.id !== id));
@@ -196,7 +196,7 @@ export default function DashboardPage() {
     }
     load();
     return () => { cancelled = true; };
-  }, [workspace, member]); // eslint-disable-line
+  }, [workspace, member, refreshKey]); // eslint-disable-line
 
   // ---------- La settimana a colpo d'occhio: finestra indipendente, navigabile avanti/indietro ----------
   useEffect(() => {
@@ -236,7 +236,7 @@ export default function DashboardPage() {
     }
     caricaSettimana();
     return () => { cancelled = true; };
-  }, [settimanaAncora, workspace, member]); // eslint-disable-line
+  }, [settimanaAncora, workspace, member, refreshKey]); // eslint-disable-line
 
   const settimanaPrecedente = () => { setGiornoAnteprima(null); setSettimanaAncora((a) => addGiorni(a, -7)); };
   const settimanaSuccessiva = () => { setGiornoAnteprima(null); setSettimanaAncora((a) => addGiorni(a, 7)); };
