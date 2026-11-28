@@ -1,3 +1,4 @@
+import { normalizzaMetodo } from "./metodiPagamento";
 import * as XLSX from "xlsx";
 
 const NOMI_MESI = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
@@ -80,7 +81,7 @@ export function parseFinanzaExcel(arrayBuffer, { categoryMicroToMacro, memberNam
         voce: row[6] || "(senza descrizione)",
         micro_categoria: micro,
         macro_categoria: macro,
-        modalita: row[8] || null,
+        modalita: normalizzaMetodo(row[8]),
         foglio: sheetName.trim(),
       });
       contatore++;

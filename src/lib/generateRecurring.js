@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { todayLocal, parseISODate, addDaysISO, clampedDate } from "./date";
+import { normalizzaMetodo } from "./metodiPagamento";
 
 // Limite di sicurezza: quante occorrenze arretrate generare al massimo in un colpo solo
 // per ogni ricorrenza (circa 2 anni di settimanali, 10 anni di mensili).
@@ -96,7 +97,7 @@ export async function generateDueRecurring(workspaceId) {
       voce: r.nome,
       macro_categoria: r.macro_categoria,
       micro_categoria: r.micro_categoria || null,
-      modalita: r.modalita || null,
+      modalita: normalizzaMetodo(r.modalita),
       note: "Generata automaticamente da spesa ricorrente",
     }));
 

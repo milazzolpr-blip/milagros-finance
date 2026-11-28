@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowDownRight, ChevronRight, X, Camera, Banknote, Credit
 import { C, todayLocal } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
+import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
 import { currentMonthLocal } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
@@ -10,14 +11,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { Sheet } from "./ui";
 
-const METODI = [
-  { key: "Cash", label: "Cash", icon: Banknote },
-  { key: "Bancomat", label: "Bancomat", icon: CreditCard },
-  { key: "Bonifico", label: "Bonifico", icon: Repeat },
-  { key: "PayPal", label: "PayPal", icon: Wallet },
-  { key: "G Pay", label: "G Pay", icon: Smartphone },
-  { key: "C/C", label: "C/C", icon: Landmark },
-];
+const ICONE_METODO = { Contanti: Banknote, Bancomat: CreditCard, Bonifico: Repeat, PayPal: Wallet, "Google Pay": Smartphone, "Conto Corrente": Landmark };
+const METODI = METODI_PAGAMENTO.map((m) => ({ ...m, icon: ICONE_METODO[m.key] }));
 const FALLBACK_COLOR = C.purple;
 
 /**
@@ -48,7 +43,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
   const [categoriaQuery, setCategoriaQuery] = useState("");
   const [categoriaOpen, setCategoriaOpen] = useState(false);
   const [expandedMacro, setExpandedMacro] = useState(null);
-  const [metodo, setMetodo] = useState(existing?.modalita || null);
+  const [metodo, setMetodo] = useState(normalizzaMetodo(existing?.modalita));
   const [capitoloId, setCapitoloId] = useState(existing?.capitolo_id || null);
   const [usaCapitolo, setUsaCapitolo] = useState(!!existing?.capitolo_id);
   const [data, setData] = useState(existing?.date || defaultDate || todayLocal());
@@ -102,7 +97,7 @@ export default function TransactionModal({ workspace, member, existing, defaultD
         if (t.voce) {
           const chiave = t.voce.trim().toLowerCase();
           if (chiave && !vociVisteMap.has(chiave)) {
-            vociVisteMap.set(chiave, { voce: t.voce.trim(), macro: t.macro_categoria, micro: t.micro_categoria || null, modalita: t.modalita || null });
+            vociVisteMap.set(chiave, { voce: t.voce.trim(), macro: t.macro_categoria, micro: t.micro_categoria || null, modalita: normalizzaMetodo(t.modalita) });
           }
         }
       });
