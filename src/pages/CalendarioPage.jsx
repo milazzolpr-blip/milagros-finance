@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { C, euroPlain, todayLocal, tint } from "../theme";
-import { PillTabs } from "../components/ui";
+import { Sheet } from "../components/ui";
+import { PageTitle, SectionHeader, Segmented, Chips, ListGroup, ListRow, Button, Hint } from "../components/ds";
+import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { supabase } from "../lib/supabase";
-import { toISODate } from "../lib/date";
+import { toISODate, dataBreve } from "../lib/date";
 import { pagaScadenza } from "../lib/pagaScadenza";
 import ScadenzaSheet from "../components/ScadenzaSheet";
 import EventoGenericoSheet from "../components/EventoGenericoSheet";
@@ -117,168 +119,137 @@ export default function CalendarioPage() {
   const ICONE_TIPO = { scadenza: Receipt, turno: Clock, figlio: Baby, evento: CalendarPlus };
   const COLORI_TIPO = { scadenza: C.amber, turno: C.sky, figlio: C.orange, evento: C.violet };
 
+  // Spostamento per mesi veri (non di 28 giorni): si va al primo del mese precedente/successivo,
+  // oppure a oggi se è il mese corrente.
+  const spostaMese = (delta) => {
+    const d = new Date(selectedDate + "T00:00:00");
+    const target = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+    const isMeseOggi = target.getFullYear() === new Date().getFullYear() && target.getMonth() === new Date().getMonth();
+    setSelectedDate(isMeseOggi ? oggi : toISO(target));
+  };
+  const spostaSettimana = (delta) => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), 7 * delta)));
+  const titoloGiorno = selectedDate === oggi ? "Oggi" : `${GIORNI_FULL[dSel.getDay()]} ${dSel.getDate()} ${MESI[dSel.getMonth() + 1].toLowerCase()}`;
+  const tipiPresenti = [...new Set([...dati.scadenze.length ? ["scadenza"] : [], ...dati.turni.length ? ["turno"] : [], ...dati.attivita.length ? ["figlio"] : [], ...dati.eventi.length ? ["evento"] : []])];
+  const NOMI_TIPO = { scadenza: "Scadenze", turno: "Turni", figlio: workspace.nome_modulo_figli || "Figli", evento: "Appuntamenti" };
+
+  const cellaGiorno = (g, { fuoriMese = false, settimana = false } = {}) => {
+    const d = new Date(g + "T00:00:00");
+    const active = g === selectedDate;
+    const isOggi = g === oggi;
+    const tipiDelGiorno = [...new Set(eventiPerGiorno(g).map((e) => e.tipo))];
+    return (
+      <button key={g} onClick={() => setSelectedDate(g)} aria-pressed={active}
+        aria-label={`${GIORNI_FULL[d.getDay()]} ${d.getDate()}${tipiDelGiorno.length ? `, ${tipiDelGiorno.length} tipi di impegni` : ""}`}
+        className="flex flex-col items-center justify-center" style={{
+          flex: settimana ? 1 : undefined, minHeight: settimana ? 68 : 46, gap: 3, borderRadius: 14,
+          backgroundColor: active ? C.purple : "transparent",
+          border: !active && isOggi ? `1.5px solid ${C.purple}` : "1.5px solid transparent",
+          opacity: fuoriMese ? 0.35 : 1,
+        }}>
+        {settimana && <span style={{ fontSize: 11, color: active ? C.onFill : C.muted, fontWeight: 700 }}>{GIORNI_SETTIMANA[d.getDay()]}</span>}
+        <span style={{ fontSize: 16, color: active ? C.onFill : isOggi ? C.purple : C.text, fontWeight: active || isOggi ? 800 : 600 }}>{d.getDate()}</span>
+        <span className="flex" style={{ gap: 2, minHeight: 5 }}>
+          {tipiDelGiorno.slice(0, 4).map((t) => <span key={t} style={{ width: 5, height: 5, borderRadius: 9999, backgroundColor: active ? C.onFill : COLORE_PER_TIPO[t] }} />)}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Calendario</div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="font-bold" style={{ fontSize: 26 }}>{MESI[dSel.getMonth() + 1]} {dSel.getFullYear()}</h1>
-        {moduli.scadenzePagamenti !== false && (
-          <button onClick={() => navigate("/app/scadenze")} className="text-xs font-medium" style={{ color: C.amber, background: "none", border: "none" }}>Tutte le scadenze</button>
-        )}
-      </div>
-
-      <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16, marginBottom: 16 }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">{selectedDate === oggi ? "Oggi" : "Giorno selezionato"}</div>
-            <div className="font-bold" style={{ fontSize: 18, color: C.text, marginTop: 2 }}>{GIORNI_FULL[dSel.getDay()]} {dSel.getDate()} {MESI[dSel.getMonth() + 1]}</div>
-            <div className="text-xs mt-1" style={{ color: C.muted }}>{eventiOggi.length} {eventiOggi.length === 1 ? "impegno" : "impegni"}</div>
-          </div>
-          {!isReader && (
-            <button onClick={() => setAddMenuDate(selectedDate)} aria-label="Aggiungi per questo giorno" style={{ width: 36, height: 36, borderRadius: 9999, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none" }}>
-              <Plus size={17} color={C.onFill} />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="font-semibold mb-3" style={{ fontSize: 14, color: C.text }}>
-        Attività previste per {selectedDate === oggi ? "oggi" : "questo giorno"} ({GIORNI_FULL[dSel.getDay()]} {dSel.getDate()} {MESI[dSel.getMonth() + 1]} {dSel.getFullYear()})
-      </div>
-
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>}
-      {!loading && eventiOggi.length === 0 && (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "24px 0" }}>Nessun impegno per questo giorno.</div>
-      )}
-
-      <div className="space-y-2.5" style={{ marginBottom: 20 }}>
-        {eventiOggi.map(({ tipo, ora, item }) => {
-          const Icon = ICONE_TIPO[tipo];
-          const color = COLORI_TIPO[tipo];
-          const isPaying = payingId === item.id;
-
-          let titolo, sottotitolo;
-          if (tipo === "scadenza") {
-            titolo = item.titolo;
-            sottotitolo = [memberById[item.member_id]?.display_name, item.importo != null ? euroPlain(item.importo) : null].filter(Boolean).join(" · ");
-          } else if (tipo === "turno") {
-            titolo = item.modalita === "ferie" ? "Ferie" : `Turno ${item.ora_inizio?.slice(0, 5)}–${item.ora_fine?.slice(0, 5)}`;
-            sottotitolo = [memberById[item.member_id]?.display_name, item.modalita === "smart" ? "Smart working" : item.modalita === "ferie" ? null : item.aziende?.nome].filter(Boolean).join(" · ");
-          } else if (tipo === "figlio") {
-            titolo = item.titolo;
-            sottotitolo = [item.entita_familiari?.nome, item.luogo].filter(Boolean).join(" · ");
-          } else {
-            titolo = item.titolo;
-            const nomiPersone = (item.member_ids || []).map((id) => memberById[id]?.display_name).filter(Boolean).join(", ");
-            sottotitolo = [nomiPersone, item.luogo].filter(Boolean).join(" · ");
-          }
-
-          return (
-            <div key={`${tipo}-${item.id}`} className="flex items-center gap-3" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12 }}>
-              {tipo === "scadenza" ? (
-                <button onClick={() => !isReader && item.stato === "da_pagare" && handleSegnaPagato(item)} disabled={isReader || item.stato !== "da_pagare" || isPaying} aria-label="Segna pagato" style={{ background: "none", border: "none", flexShrink: 0 }}>
-                  {item.stato === "pagato" ? <CheckCircle2 size={20} style={{ color: C.green }} /> : <Circle size={20} style={{ color: C.amber }} />}
-                </button>
-              ) : (
-                <div style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: `${tint(color, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Icon size={15} style={{ color }} />
-                </div>
-              )}
-              <button onClick={() => setApertura({ tipo, item })} className="flex-1 text-left" style={{ background: "none", border: "none", minWidth: 0 }}>
-                <div className="text-sm font-medium truncate" style={{ color: C.text }}>{titolo}</div>
-                {sottotitolo && <div className="text-xs truncate" style={{ color: C.muted }}>{sottotitolo}</div>}
-              </button>
-              {ora && <span className="text-xs flex-shrink-0" style={{ color: C.muted, fontFamily: "var(--font-num)" }}>{ora}</span>}
-            </div>
-          );
-        })}
-      </div>
+      <PageTitle subtitle="Calendario" title={`${MESI[dSel.getMonth() + 1]} ${dSel.getFullYear()}`}
+        action={selectedDate !== oggi ? <Button size="sm" onClick={() => setSelectedDate(oggi)}>Oggi</Button> : null} />
 
       {members.length > 1 && (
-        <PillTabs
-          options={[{ key: "tutti", label: "Tutta la famiglia" }, ...members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore }))]}
-          value={filtroPersona} onChange={setFiltroPersona}
-        />
+        <Chips style={{ marginBottom: 12 }} value={filtroPersona} onChange={(k) => setFiltroPersona(k || "tutti")}
+          options={[{ key: "tutti", label: "Tutti" }, ...members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || C.purple, dot: true }))]} />
       )}
 
-      <div className="flex gap-2 mb-3">
-        {[{ k: "settimana", l: "Settimana" }, { k: "mese", l: "Mese" }].map((v) => {
-          const active = vista === v.k;
-          return (
-            <button key={v.k} onClick={() => setVista(v.k)} className="font-medium" style={{
-              padding: "6px 14px", borderRadius: 9999, fontSize: 12,
-              backgroundColor: active ? C.violet : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.violet : C.border}`,
-            }}>{v.l}</button>
-          );
-        })}
-      </div>
+      <Segmented value={vista} onChange={setVista} options={[{ key: "settimana", label: "Settimana" }, { key: "mese", label: "Mese" }]} />
 
-      {vista === "settimana" ? (
-        <div className="flex items-center gap-1 mb-4">
-          <button onClick={() => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), -7)))} style={{ background: "none", border: "none", padding: 4, flexShrink: 0 }}>
-            <ChevronLeft size={16} style={{ color: C.muted }} />
+      <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 24, padding: 8, marginBottom: 8 }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
+          <button onClick={() => (vista === "mese" ? spostaMese(-1) : spostaSettimana(-1))} aria-label={vista === "mese" ? "Mese precedente" : "Settimana precedente"}
+            style={{ width: 44, height: 44, borderRadius: 9999, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <ChevronLeft size={20} style={{ color: C.text }} />
           </button>
-          {giorniSettimana.map((g) => {
-            const d = new Date(g + "T00:00:00");
-            const active = g === selectedDate;
-            const isOggi = g === oggi;
-            const tipiDelGiorno = [...new Set(eventiPerGiorno(g).map((e) => e.tipo))];
-            return (
-              <button key={g} onClick={() => setSelectedDate(g)} className="flex-1 flex flex-col items-center gap-1" style={{
-                padding: "8px 2px", borderRadius: 12,
-                backgroundColor: active ? C.purple : "transparent",
-                border: !active && isOggi ? `1px solid ${C.purple}` : "1px solid transparent",
-              }}>
-                <span style={{ fontSize: 11, color: active ? C.onFill : C.muted, fontWeight: 600 }}>{GIORNI_SETTIMANA[d.getDay()]}</span>
-                <span style={{ fontSize: 14, color: active ? C.onFill : C.text, fontWeight: 700 }}>{d.getDate()}</span>
-                <div className="flex gap-0.5" style={{ minHeight: 4 }}>
-                  {tipiDelGiorno.slice(0, 4).map((t) => <div key={t} style={{ width: 4, height: 4, borderRadius: 9999, backgroundColor: active ? C.onFill : COLORE_PER_TIPO[t] }} />)}
-                </div>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>
+            {vista === "mese" ? `${MESI[dSel.getMonth() + 1]} ${dSel.getFullYear()}` : `Settimana del ${new Date(giorniSettimana[0] + "T00:00:00").getDate()} ${MESI[new Date(giorniSettimana[0] + "T00:00:00").getMonth() + 1].toLowerCase()}`}
+          </span>
+          <button onClick={() => (vista === "mese" ? spostaMese(1) : spostaSettimana(1))} aria-label={vista === "mese" ? "Mese successivo" : "Settimana successiva"}
+            style={{ width: 44, height: 44, borderRadius: 9999, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <ChevronRight size={20} style={{ color: C.text }} />
+          </button>
+        </div>
+        {vista === "settimana" ? (
+          <div className="flex" style={{ gap: 2 }}>{giorniSettimana.map((g) => cellaGiorno(g, { settimana: true }))}</div>
+        ) : (
+          <>
+            <div className="grid grid-cols-7" style={{ marginBottom: 2 }}>
+              {Array.from({ length: 7 }, (_, i) => GIORNI_SETTIMANA[(Number(settimanaInizio) + i) % 7]).map((g, i) => (
+                <div key={i} className="text-center" style={{ fontSize: 12, color: C.muted, fontWeight: 700 }}>{g[0]}</div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7" style={{ gap: 2 }}>
+              {meseGrid.celle.map((g) => cellaGiorno(g, { fuoriMese: new Date(g + "T00:00:00").getMonth() !== meseGrid.meseCorrente }))}
+            </div>
+          </>
+        )}
+      </div>
+      {tipiPresenti.length > 0 && (
+        <div className="flex flex-wrap justify-center" style={{ gap: "4px 14px", fontSize: 12, color: C.muted, marginBottom: 4 }}>
+          {tipiPresenti.map((t) => (
+            <span key={t} className="flex items-center gap-1.5"><span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: COLORE_PER_TIPO[t] }} />{NOMI_TIPO[t]}</span>
+          ))}
+        </div>
+      )}
+
+      <SectionHeader title={`${titoloGiorno}${eventiOggi.length ? ` · ${eventiOggi.length}` : ""}`} color={C.purple}
+        action={!isReader ? "+ Aggiungi" : null} onAction={() => setAddMenuDate(selectedDate)} />
+
+      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "24px 0" }}>Caricamento…</div>}
+      {!loading && (
+        <ListGroup style={{ marginBottom: 12 }}>
+          {eventiOggi.length === 0 && (
+            <ListRow icon={CalendarPlus} color={C.muted} title="Giornata libera"
+              subtitle={isReader ? "Nessun impegno" : "Tocca per aggiungere un impegno"} onClick={!isReader ? () => setAddMenuDate(selectedDate) : undefined} />
+          )}
+          {eventiOggi.map(({ tipo, ora, item }) => {
+            const color = COLORI_TIPO[tipo];
+            const isPaying = payingId === item.id;
+            let titolo, sottotitolo;
+            if (tipo === "scadenza") {
+              titolo = item.titolo;
+              sottotitolo = [item.stato === "pagato" ? "Pagata" : "Da pagare", memberById[item.member_id]?.display_name].filter(Boolean).join(" · ");
+            } else if (tipo === "turno") {
+              titolo = item.modalita === "ferie" ? "Ferie" : `Turno ${item.ora_inizio?.slice(0, 5)}–${item.ora_fine?.slice(0, 5)}`;
+              sottotitolo = [memberById[item.member_id]?.display_name, item.modalita === "smart" ? "Smart working" : item.modalita === "ferie" ? null : item.aziende?.nome].filter(Boolean).join(" · ");
+            } else if (tipo === "figlio") {
+              titolo = item.titolo;
+              sottotitolo = [item.entita_familiari?.nome, item.luogo].filter(Boolean).join(" · ");
+            } else {
+              titolo = item.titolo;
+              const nomiPersone = (item.member_ids || []).map((id) => memberById[id]?.display_name).filter(Boolean).join(", ");
+              sottotitolo = [nomiPersone, item.luogo].filter(Boolean).join(" · ");
+            }
+            const leading = tipo === "scadenza" ? (
+              <button onClick={() => !isReader && item.stato === "da_pagare" && handleSegnaPagato(item)} disabled={isReader || item.stato !== "da_pagare" || isPaying}
+                aria-label={item.stato === "pagato" ? "Già pagata" : "Segna come pagata"}
+                style={{ width: 40, height: 40, borderRadius: 9999, border: "none", backgroundColor: tint(item.stato === "pagato" ? C.green : C.amber, 0.16), display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                {item.stato === "pagato" ? <CheckCircle2 size={20} style={{ color: C.green }} /> : <Circle size={20} style={{ color: C.amber }} />}
               </button>
+            ) : null;
+            return (
+              <ListRow key={`${tipo}-${item.id}`} leading={leading} icon={tipo === "scadenza" ? null : ICONE_TIPO[tipo]} color={color}
+                title={titolo} subtitle={sottotitolo || undefined}
+                right={tipo === "scadenza" ? (item.importo != null ? euroPlain(item.importo) : null) : (ora || null)}
+                onClick={() => setApertura({ tipo, item })} />
             );
           })}
-          <button onClick={() => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), 7)))} style={{ background: "none", border: "none", padding: 4, flexShrink: 0 }}>
-            <ChevronRight size={16} style={{ color: C.muted }} />
-          </button>
-        </div>
-      ) : (
-        <div className="mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <button onClick={() => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), -28)))} style={{ background: "none", border: "none", padding: 4 }}>
-              <ChevronLeft size={16} style={{ color: C.muted }} />
-            </button>
-            <span className="text-xs font-medium" style={{ color: C.muted }}>{GIORNI_SETTIMANA.length && MESI[new Date(selectedDate + "T00:00:00").getMonth() + 1]}</span>
-            <button onClick={() => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), 28)))} style={{ background: "none", border: "none", padding: 4 }}>
-              <ChevronRight size={16} style={{ color: C.muted }} />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-1 mb-1">
-            {Array.from({ length: 7 }, (_, i) => GIORNI_SETTIMANA[(Number(settimanaInizio) + i) % 7]).map((g, i) => (
-              <div key={i} className="text-center" style={{ fontSize: 11, color: C.muted, fontWeight: 600 }}>{g[0]}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {meseGrid.celle.map((g) => {
-              const d = new Date(g + "T00:00:00");
-              const active = g === selectedDate;
-              const isOggi = g === oggi;
-              const fuoriMese = d.getMonth() !== meseGrid.meseCorrente;
-              const tipiDelGiorno = [...new Set(eventiPerGiorno(g).map((e) => e.tipo))];
-              return (
-                <button key={g} onClick={() => setSelectedDate(g)} className="flex flex-col items-center justify-center gap-0.5" style={{
-                  aspectRatio: "1", borderRadius: 9,
-                  backgroundColor: active ? C.purple : "transparent",
-                  border: !active && isOggi ? `1px solid ${C.purple}` : "1px solid transparent",
-                  opacity: fuoriMese ? 0.35 : 1,
-                }}>
-                  <span style={{ fontSize: 11, color: active ? C.onFill : C.text, fontWeight: isOggi ? 700 : 500 }}>{d.getDate()}</span>
-                  <div className="flex gap-0.5" style={{ minHeight: 3.5 }}>
-                    {tipiDelGiorno.slice(0, 3).map((t) => <div key={t} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: active ? C.onFill : COLORE_PER_TIPO[t] }} />)}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        </ListGroup>
+      )}
+      {!isReader && eventiOggi.some((e) => e.tipo === "scadenza" && e.item.stato === "da_pagare") && (
+        <Hint style={{ textAlign: "center" }}>Tocca il cerchio di una scadenza per segnarla pagata: la spesa viene registrata in Finanza.</Hint>
       )}
 
       {apertura?.tipo === "scadenza" && (
@@ -291,26 +262,24 @@ export default function CalendarioPage() {
         <TurnoSheet workspace={workspace} member={member} existing={apertura.item} onClose={() => setApertura(null)} onSaved={handleSheetSaved} onDeleted={handleSheetSaved} />
       )}
       {apertura?.tipo === "turno" && isReader && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 56 }} onClick={() => setApertura(null)}>
-          <div style={{ width: "100%", maxWidth: 384, backgroundColor: C.panel2, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }} onClick={(e) => e.stopPropagation()}>
-            <div className="text-sm" style={{ color: C.text }}>
-              {apertura.item.modalita === "ferie" ? "Ferie" : `Turno ${apertura.item.ora_inizio?.slice(0, 5)}–${apertura.item.ora_fine?.slice(0, 5)}`}, {memberById[apertura.item.member_id]?.display_name}
-            </div>
-          </div>
-        </div>
+        <Sheet title="Turno" onClose={() => setApertura(null)} zIndex={56}>
+          <ListRow icon={Clock} color={C.sky}
+            title={apertura.item.modalita === "ferie" ? "Ferie" : `${apertura.item.ora_inizio?.slice(0, 5)}–${apertura.item.ora_fine?.slice(0, 5)}`}
+            subtitle={[memberById[apertura.item.member_id]?.display_name, apertura.item.aziende?.nome].filter(Boolean).join(" · ")} />
+        </Sheet>
       )}
       {apertura?.tipo === "figlio" && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 56 }} onClick={() => setApertura(null)}>
-          <div style={{ width: "100%", maxWidth: 384, backgroundColor: C.panel2, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }} onClick={(e) => e.stopPropagation()}>
-            <div className="text-sm mb-1" style={{ color: C.text }}>{apertura.item.titolo}</div>
-            <div className="text-xs mb-3" style={{ color: C.muted }}>{apertura.item.entita_familiari?.nome}{apertura.item.luogo ? ` · ${apertura.item.luogo}` : ""}</div>
-            {!isReader && (
-              <button onClick={async () => { const { error } = await supabase.from("entita_attivita").delete().eq("id", apertura.item.id); if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; } showToast("Attività eliminata"); setApertura(null); load(); }} className="w-full font-medium" style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: "transparent", color: C.red, border: `1px solid ${C.red}` }}>
-                Elimina
-              </button>
-            )}
-          </div>
-        </div>
+        <Sheet title={apertura.item.titolo} onClose={() => setApertura(null)} zIndex={56}>
+          <ListRow icon={Baby} color={C.orange} title={apertura.item.entita_familiari?.nome || "Attività"}
+            subtitle={[dataBreve(apertura.item.data), apertura.item.ora?.slice(0, 5), apertura.item.luogo].filter(Boolean).join(" · ")} />
+          {!isReader && (
+            <Button full variant="danger" icon={Trash2} style={{ marginTop: 12 }} onClick={async () => {
+              const { error } = await deleteWithUndo({ table: "entita_attivita", id: apertura.item.id, showToast, messaggio: "Attività eliminata" });
+              if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+              setApertura(null); load();
+            }}>Elimina attività</Button>
+          )}
+        </Sheet>
       )}
       {addMenuDate && !nuovoTipo && (
         <AddMenuSheet
