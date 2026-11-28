@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronRight, X, CalendarDays, Trash2 } from "lucide-react";
-import { C, todayLocal } from "../theme";
+import { C, todayLocal, tint } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
@@ -107,7 +107,7 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
       <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "14px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ fontSize: 20, color: C.muted }}>€</span>
         <input type="number" value={importo} onChange={(e) => setImporto(e.target.value)} placeholder="0,00 (opzionale)"
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 18, color: C.text, width: "100%", fontFamily: "monospace" }} />
+          style={{ background: "transparent", border: "none", outline: "none", fontSize: 18, color: C.text, width: "100%", fontFamily: "var(--font-num)" }} />
       </div>
 
       <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Assegnata a</div>
@@ -117,7 +117,7 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
           return (
             <button key={m.id} onClick={() => setPersonaId(m.id)} className="font-medium" style={{
               padding: "9px 14px", borderRadius: 12, fontSize: 13,
-              backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}`,
+              backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}`,
             }}>{m.display_name}</button>
           );
         })}
@@ -127,7 +127,7 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
       <div style={{ position: "relative", marginBottom: 16 }}>
         {categoriaSel ? (
           <button onClick={() => { setCategoriaSel(null); setCategoriaQuery(""); setCategoriaOpen(true); }} className="w-full flex items-center justify-between"
-            style={{ backgroundColor: `${categoriaSel.color}22`, border: `1px solid ${categoriaSel.color}`, borderRadius: 12, padding: "12px 14px" }}>
+            style={{ backgroundColor: `${tint(categoriaSel.color, 0.13)}`, border: `1px solid ${categoriaSel.color}`, borderRadius: 12, padding: "12px 14px" }}>
             <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 500, color: categoriaSel.color }}>
               <span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: categoriaSel.color }} />
               {categoriaSel.micro ? `${categoriaSel.macro} · ${categoriaSel.micro}` : categoriaSel.macro}
@@ -193,7 +193,7 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
           return (
             <button key={r.k} onClick={() => setRicorrenza(r.k)} className="flex-1 font-medium" style={{
               padding: "9px 0", borderRadius: 10, fontSize: 12,
-              backgroundColor: active ? C.purple : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
+              backgroundColor: active ? C.purple : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
             }}>{r.l}</button>
           );
         })}
@@ -201,7 +201,7 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
 
       {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
       <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? "#0a0b0f" : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
+        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
         {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : "Crea scadenza"}
       </button>
 
@@ -214,7 +214,7 @@ export default function ScadenzaSheet({ workspace, existing, defaultDate, onClos
           )}
           <button onClick={handleDelete} disabled={deleting} className="w-full flex items-center justify-center gap-2 font-medium" style={{
             padding: "12px 0", borderRadius: 14, fontSize: 13, marginTop: 12,
-            backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? "#0a0b0f" : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}`,
+            backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? C.onFill : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}`,
           }}>
             <Trash2 size={14} />
             {deleting ? "Eliminazione..." : confirmDelete ? "Conferma eliminazione" : "Elimina scadenza"}

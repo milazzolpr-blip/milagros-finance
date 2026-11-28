@@ -82,7 +82,7 @@ export default function ScadenzePage({ inline }) {
           return (
             <button key={f.k} onClick={() => setFiltro(f.k)} className="font-medium" style={{
               padding: "7px 14px", borderRadius: 10, fontSize: 12,
-              backgroundColor: active ? C.amber : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.amber : C.border}`,
+              backgroundColor: active ? C.amber : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.amber : C.border}`,
             }}>{f.l}</button>
           );
         })}
@@ -113,7 +113,7 @@ export default function ScadenzePage({ inline }) {
                 </div>
               </button>
               {s.importo != null && (
-                <div className="text-sm flex-shrink-0" style={{ color: s.stato === "pagato" ? C.green : C.text, fontFamily: "monospace" }}>
+                <div className="text-sm flex-shrink-0" style={{ color: s.stato === "pagato" ? C.green : C.text, fontFamily: "var(--font-num)" }}>
                   {euroPlain(s.importo)}
                 </div>
               )}

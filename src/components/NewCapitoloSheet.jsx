@@ -75,7 +75,7 @@ export default function NewCapitoloSheet({ workspaceId, onClose, onCreated }) {
         className="w-full font-semibold"
         style={{
           padding: "14px 0", borderRadius: 14, fontSize: 14,
-          backgroundColor: valido ? C.purple : C.panel, color: valido ? "#0a0b0f" : C.muted,
+          backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted,
           opacity: (valido && !saving) ? 1 : 0.6,
         }}
       >

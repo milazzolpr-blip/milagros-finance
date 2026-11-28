@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ArrowDownRight, ChevronRight, X, Camera, Banknote, CreditCard, Repeat, Wallet, Smartphone, Landmark, CalendarDays, Trash2, Paperclip } from "lucide-react";
-import { C, todayLocal } from "../theme";
+import { C, todayLocal, tint } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
@@ -306,7 +306,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
           const color = t === "uscita" ? C.red : C.green;
           return (
             <button key={t} onClick={() => setTipo(t)} className="flex-1 flex items-center justify-center gap-1.5 font-medium capitalize"
-              style={{ padding: "10px 0", borderRadius: 12, fontSize: 13, backgroundColor: active ? `${color}22` : "transparent", color: active ? color : C.muted, border: `1px solid ${active ? color : C.border}` }}>
+              style={{ padding: "10px 0", borderRadius: 12, fontSize: 13, backgroundColor: active ? `${tint(color, 0.13)}` : "transparent", color: active ? color : C.muted, border: `1px solid ${active ? color : C.border}` }}>
               {t === "uscita" ? <ArrowDownRight size={14} /> : <ArrowUpRight size={14} />}{t}
             </button>
           );
@@ -317,7 +317,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
         <span style={{ fontSize: 22, color: C.muted }}>€</span>
         <input type="text" inputMode="decimal" autoFocus={!isEdit && !readOnly} aria-label="Importo"
           value={importo} onChange={(e) => setImporto(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0,00"
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 26, color: C.text, width: "100%", fontFamily: "monospace" }} />
+          style={{ background: "transparent", border: "none", outline: "none", fontSize: 26, color: C.text, width: "100%", fontFamily: "var(--font-num)" }} />
       </div>
 
       <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Inserisci a nome di</div>
@@ -329,7 +329,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
           return (
             <button key={m.id} onClick={() => setPersonaId(m.id)} className="font-medium" style={{
               padding: "10px 16px", borderRadius: 12, fontSize: 13,
-              backgroundColor: active ? color : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? color : C.border}`,
+              backgroundColor: active ? color : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? color : C.border}`,
             }}>
               {m.display_name}
             </button>
@@ -366,7 +366,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       <div style={{ position: "relative", marginBottom: 16 }}>
         {categoriaSel ? (
           <button onClick={() => { setCategoriaSel(null); setCategoriaQuery(""); setCategoriaOpen(true); }} className="w-full flex items-center justify-between"
-            style={{ backgroundColor: `${categoriaSel.color}22`, border: `1px solid ${categoriaSel.color}`, borderRadius: 12, padding: "12px 14px" }}>
+            style={{ backgroundColor: `${tint(categoriaSel.color, 0.13)}`, border: `1px solid ${categoriaSel.color}`, borderRadius: 12, padding: "12px 14px" }}>
             <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 500, color: categoriaSel.color }}>
               <span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: categoriaSel.color }} />
               {categoriaSel.micro ? `${categoriaSel.macro} · ${categoriaSel.micro}` : categoriaSel.macro}
@@ -390,7 +390,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
                           key={`${p.macro}|${p.micro}`}
                           onMouseDown={(e) => { e.preventDefault(); setCategoriaSel(p); setCategoriaOpen(false); }}
                           className="font-medium"
-                          style={{ padding: "8px 12px", borderRadius: 9999, fontSize: 13, backgroundColor: `${p.color}22`, color: p.color, border: `1px solid ${p.color}` }}
+                          style={{ padding: "8px 12px", borderRadius: 9999, fontSize: 13, backgroundColor: `${tint(p.color, 0.13)}`, color: p.color, border: `1px solid ${p.color}` }}
                         >
                           {p.micro || p.macro}
                         </button>
@@ -488,7 +488,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
 
       {!readOnly && (
         <button onClick={handleSave} disabled={!importoValido || saving} className="w-full font-semibold"
-          style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: importoValido ? C.purple : C.panel, color: importoValido ? "#0a0b0f" : C.muted, opacity: (importoValido && !saving) ? 1 : 0.6, marginBottom: isEdit ? 10 : 0 }}>
+          style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: importoValido ? C.purple : C.panel, color: importoValido ? C.onFill : C.muted, opacity: (importoValido && !saving) ? 1 : 0.6, marginBottom: isEdit ? 10 : 0 }}>
           {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : "Salva transazione"}
         </button>
       )}
@@ -503,7 +503,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
 
       {!readOnly && isEdit && (
         <button onClick={handleDelete} disabled={deleting} className="w-full flex items-center justify-center gap-2 font-medium"
-          style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? "#0a0b0f" : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}` }}>
+          style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? C.onFill : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}` }}>
           <Trash2 size={14} />
           {deleting ? "Eliminazione..." : confirmDelete ? "Conferma eliminazione" : "Elimina transazione"}
         </button>

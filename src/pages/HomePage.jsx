@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, AlertTriangle, Receipt, CalendarCheck } from "lucide-react";
-import { C, euro, euroPlain, todayLocal, meseLabelFull } from "../theme";
+import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
 import { Card, SectionLabel } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -9,6 +9,7 @@ import { currentMonthLocal, addMonthsToMonth } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
+import { calcolaCapacita } from "../lib/capacitaGiornaliera";
 
 const currentMonthStr = () => currentMonthLocal();
 const prevMonthStr = () => addMonthsToMonth(currentMonthLocal(), -1);
@@ -35,9 +36,9 @@ function RiepilogoCard({ onClick }) {
 
 function MetricaPill({ label, value, color }) {
   return (
-    <div style={{ flex: 1, backgroundColor: `${color}14`, border: `1px solid ${color}33`, borderRadius: 10, padding: "8px 10px" }}>
+    <div style={{ flex: 1, backgroundColor: `${tint(color, 0.08)}`, border: `1px solid ${tint(color, 0.20)}`, borderRadius: 10, padding: "8px 10px" }}>
       <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 14, fontWeight: 700, color, fontFamily: "monospace" }}>{value}</div>
+      <div style={{ fontSize: 14, fontWeight: 700, color, fontFamily: "var(--font-num)" }}>{value}</div>
     </div>
   );
 }
@@ -46,7 +47,7 @@ function RigaRapporto({ label, value }) {
   return (
     <div className="flex items-center justify-between">
       <span className="text-xs" style={{ color: C.muted }}>{label}</span>
-      <span className="text-xs font-medium" style={{ color: positivo ? C.green : C.red, fontFamily: "monospace" }}>
+      <span className="text-xs font-medium" style={{ color: positivo ? C.green : C.red, fontFamily: "var(--font-num)" }}>
         {euro(value)}
       </span>
     </div>
@@ -208,11 +209,8 @@ export default function HomePage() {
   // Numero principale: quanto si può spendere al giorno da oggi a fine mese.
   // Base = media giornaliera storica delle entrate fisse (stipendi ecc.) × giorni del mese,
   // così non dipende da quando arriva lo stipendio. Se non ci sono entrate "standard", usa tutte le entrate.
-  const baseGiornaliera = capacitaStandardComplessiva > 0 ? capacitaStandardComplessiva : capacitaComplessiva;
-  const budgetMese = baseGiornaliera * giorniNelMese;
-  const giorniRimanenti = giorniNelMese - Number(todayLocal().slice(8, 10)) + 1;
-  const residuoMese = budgetMese - speseMese;
-  const perGiornoDaQui = giorniRimanenti > 0 ? residuoMese / giorniRimanenti : 0;
+  // Stesso calcolo del quadrante in Home (lib/capacitaGiornaliera.js), così i numeri coincidono.
+  const { baseGiornaliera, budgetMese, giorniRimanenti, residuoMese, perGiornoDaQui } = calcolaCapacita(allTransactions, todayLocal());
 
   const handleEditDone = () => {
     setEditing(null);
@@ -234,10 +232,10 @@ export default function HomePage() {
             </div>
             <div className="font-bold mb-3" style={{ fontSize: 32, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(saldoComplessivo)}</div>
             <div className="flex gap-2">
-              <div className="flex items-center gap-1" style={{ backgroundColor: C.greenSoft, color: C.green, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "monospace" }}>
+              <div className="flex items-center gap-1" style={{ backgroundColor: C.greenSoft, color: C.green, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
                 <ArrowUpRight size={12} /> {euroPlain(entrateComplessive)}
               </div>
-              <div className="flex items-center gap-1" style={{ backgroundColor: C.redSoft, color: C.red, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "monospace" }}>
+              <div className="flex items-center gap-1" style={{ backgroundColor: C.redSoft, color: C.red, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
                 <ArrowDownRight size={12} /> {euroPlain(speseComplessive)}
               </div>
             </div>
@@ -248,10 +246,10 @@ export default function HomePage() {
               </div>
               <div className="font-bold mb-3" style={{ fontSize: 24, color: saldo >= 0 ? C.green : C.red }}>{euro(saldo)}</div>
               <div className="flex gap-2 mb-2">
-                <div className="flex items-center gap-1" style={{ backgroundColor: C.greenSoft, color: C.green, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "monospace" }}>
+                <div className="flex items-center gap-1" style={{ backgroundColor: C.greenSoft, color: C.green, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
                   <ArrowUpRight size={12} /> {euroPlain(entrate)}
                 </div>
-                <div className="flex items-center gap-1" style={{ backgroundColor: C.redSoft, color: C.red, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "monospace" }}>
+                <div className="flex items-center gap-1" style={{ backgroundColor: C.redSoft, color: C.red, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontFamily: "var(--font-num)" }}>
                   <ArrowDownRight size={12} /> {euroPlain(spese)}
                 </div>
               </div>
@@ -276,24 +274,24 @@ export default function HomePage() {
               {perPersonaMese.righe.map((r) => (
                 <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
                   <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "monospace", fontWeight: 600 }}>{euroPlain(r.spese)}</span>
+                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.spese)}</span>
                 </div>
               ))}
               <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
                 <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(perPersonaMese.totaleSpese)}</span>
+                <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaMese.totaleSpese)}</span>
               </div>
             </Card>
             <Card eyebrow="Spese complessive per persona">
               {perPersonaComplessivo.righe.map((r) => (
                 <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
                   <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "monospace", fontWeight: 600 }}>{euroPlain(r.spese)}</span>
+                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.spese)}</span>
                 </div>
               ))}
               <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
                 <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(perPersonaComplessivo.totaleSpese)}</span>
+                <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaComplessivo.totaleSpese)}</span>
               </div>
             </Card>
           </div>
@@ -304,24 +302,24 @@ export default function HomePage() {
               {perPersonaMese.righe.map((r) => (
                 <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
                   <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "monospace", fontWeight: 600 }}>{euroPlain(r.entrate)}</span>
+                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.entrate)}</span>
                 </div>
               ))}
               <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
                 <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.green, fontFamily: "monospace" }}>{euroPlain(perPersonaMese.totaleEntrate)}</span>
+                <span style={{ color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaMese.totaleEntrate)}</span>
               </div>
             </Card>
             <Card eyebrow="Entrate complessive per persona">
               {perPersonaComplessivo.righe.map((r) => (
                 <div key={r.nome} className="flex justify-between text-xs mb-2" style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 8 }}>
                   <span style={{ color: C.text }}>{r.nome}</span>
-                  <span style={{ color: r.colore, fontFamily: "monospace", fontWeight: 600 }}>{euroPlain(r.entrate)}</span>
+                  <span style={{ color: r.colore, fontFamily: "var(--font-num)", fontWeight: 600 }}>{euroPlain(r.entrate)}</span>
                 </div>
               ))}
               <div className="flex justify-between text-xs font-semibold" style={{ marginTop: 4 }}>
                 <span style={{ color: C.text }}>Totale</span>
-                <span style={{ color: C.green, fontFamily: "monospace" }}>{euroPlain(perPersonaComplessivo.totaleEntrate)}</span>
+                <span style={{ color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(perPersonaComplessivo.totaleEntrate)}</span>
               </div>
             </Card>
           </div>
@@ -348,7 +346,7 @@ export default function HomePage() {
                             <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
                               <div style={{ height: "100%", width: `${budget ? Math.min(budgetPct, 100) : (amount / maxTop3Mese) * 100}%`, backgroundColor: overLimite ? C.red : overSoglia ? C.amber : coloreCategoria[name], borderRadius: 4 }} />
                             </div>
-                            <span className="text-xs flex-shrink-0" style={{ color: coloreCategoria[name], fontFamily: "monospace" }}>{euroPlain(amount)}</span>
+                            <span className="text-xs flex-shrink-0" style={{ color: coloreCategoria[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
                           </div>
                         </div>
                       );
@@ -364,7 +362,7 @@ export default function HomePage() {
                           <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
                             <div style={{ height: "100%", width: `${(amount / maxTop3Complessivo) * 100}%`, backgroundColor: coloreCategoria[name], borderRadius: 4 }} />
                           </div>
-                          <span className="text-xs flex-shrink-0" style={{ color: coloreCategoria[name], fontFamily: "monospace" }}>{euroPlain(amount)}</span>
+                          <span className="text-xs flex-shrink-0" style={{ color: coloreCategoria[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
                         </div>
                       </div>
                     ))}
@@ -385,7 +383,7 @@ export default function HomePage() {
                             <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
                               <div style={{ height: "100%", width: `${(amount / maxModalitaMese) * 100}%`, backgroundColor: coloreModalita[name], borderRadius: 4 }} />
                             </div>
-                            <span className="text-xs flex-shrink-0" style={{ color: coloreModalita[name], fontFamily: "monospace" }}>{euroPlain(amount)}</span>
+                            <span className="text-xs flex-shrink-0" style={{ color: coloreModalita[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
                           </div>
                         </div>
                       ))}
@@ -400,7 +398,7 @@ export default function HomePage() {
                             <div style={{ flex: 1, height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
                               <div style={{ height: "100%", width: `${(amount / maxModalitaComplessivo) * 100}%`, backgroundColor: coloreModalita[name], borderRadius: 4 }} />
                             </div>
-                            <span className="text-xs flex-shrink-0" style={{ color: coloreModalita[name], fontFamily: "monospace" }}>{euroPlain(amount)}</span>
+                            <span className="text-xs flex-shrink-0" style={{ color: coloreModalita[name], fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
                           </div>
                         </div>
                       ))}
@@ -420,7 +418,7 @@ export default function HomePage() {
                 <div style={{ fontSize: 13, color: C.muted }}>
                   {perGiornoDaQui >= 0 ? "Da oggi a fine mese puoi spendere" : "Questo mese sei oltre la media delle entrate di"}
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 700, fontFamily: "monospace", color: perGiornoDaQui >= 0 ? C.green : C.red, margin: "2px 0 4px" }}>
+                <div style={{ fontSize: 30, fontWeight: 700, fontFamily: "var(--font-num)", color: perGiornoDaQui >= 0 ? C.green : C.red, margin: "2px 0 4px" }}>
                   {perGiornoDaQui >= 0 ? `${euroPlain(perGiornoDaQui)} al giorno` : euroPlain(residuoMese)}
                 </div>
                 <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
@@ -486,7 +484,7 @@ export default function HomePage() {
                       <div className="text-sm truncate" style={{ color: C.text }}>{t.voce}</div>
                       <div className="text-xs truncate" style={{ color: C.muted }}>{t.macro_categoria || "Senza categoria"} · {t.date}</div>
                     </div>
-                    <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "monospace", flexShrink: 0 }}>
+                    <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>
                       {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
                     </div>
                   </button>
@@ -499,7 +497,7 @@ export default function HomePage() {
             <Receipt size={16} style={{ color: C.amber }} />
             <span className="text-sm font-medium flex-1" style={{ color: C.text }}>Scadenze & Adempimenti</span>
             {scadenzeDaPagare > 0 && (
-              <span style={{ backgroundColor: `${C.amber}22`, color: C.amber, borderRadius: 9999, padding: "2px 8px", fontSize: 11, fontWeight: 600 }}>{scadenzeDaPagare}</span>
+              <span style={{ backgroundColor: `${tint(C.amber, 0.13)}`, color: C.amber, borderRadius: 9999, padding: "2px 8px", fontSize: 11, fontWeight: 600 }}>{scadenzeDaPagare}</span>
             )}
             <ChevronRight size={14} style={{ color: C.muted }} />
           </button>

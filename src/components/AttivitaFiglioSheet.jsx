@@ -126,7 +126,7 @@ export default function AttivitaFiglioSheet({ workspace, defaultDate, onClose, o
         {entita.map((e) => {
           const active = entitaId === e.id;
           return (
-            <button key={e.id} onClick={() => setEntitaId(e.id)} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (e.colore || C.orange) : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? (e.colore || C.orange) : C.border}` }}>
+            <button key={e.id} onClick={() => setEntitaId(e.id)} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (e.colore || C.orange) : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? (e.colore || C.orange) : C.border}` }}>
               {e.icona || "👤"} {e.nome}
             </button>
           );
@@ -151,7 +151,7 @@ export default function AttivitaFiglioSheet({ workspace, defaultDate, onClose, o
         <div className="flex gap-2 mb-4">
           <input value={nuovoSuggerimento} onChange={(e) => setNuovoSuggerimento(e.target.value)} placeholder="Nuovo suggerimento (es. Dentista)" onKeyDown={(e) => e.key === "Enter" && handleAggiungiSuggerimento()}
             style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 12, color: C.text, outline: "none" }} />
-          <button onClick={handleAggiungiSuggerimento} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, border: "none", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Plus size={16} color="#0a0b0f" /></button>
+          <button onClick={handleAggiungiSuggerimento} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, border: "none", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Plus size={16} color={C.onFill} /></button>
         </div>
       )}
 
@@ -172,13 +172,13 @@ export default function AttivitaFiglioSheet({ workspace, defaultDate, onClose, o
       <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Chi accompagna (puoi sceglierne più di uno)</div>
       <div className="flex gap-2 mb-3" style={{ flexWrap: "wrap" }}>
         {members.map((m) => (
-          <button key={m.id} onClick={() => toggleAccompagna(m.id)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: accompagnaIds.includes(m.id) ? (m.colore || C.purple) : C.panel, color: accompagnaIds.includes(m.id) ? "#0a0b0f" : C.muted, border: `1px solid ${accompagnaIds.includes(m.id) ? (m.colore || C.purple) : C.border}` }}>{m.display_name}</button>
+          <button key={m.id} onClick={() => toggleAccompagna(m.id)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: accompagnaIds.includes(m.id) ? (m.colore || C.purple) : C.panel, color: accompagnaIds.includes(m.id) ? C.onFill : C.muted, border: `1px solid ${accompagnaIds.includes(m.id) ? (m.colore || C.purple) : C.border}` }}>{m.display_name}</button>
         ))}
       </div>
       <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Chi riprende (puoi sceglierne più di uno)</div>
       <div className="flex gap-2 mb-4" style={{ flexWrap: "wrap" }}>
         {members.map((m) => (
-          <button key={m.id} onClick={() => toggleRiprende(m.id)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: riprendeIds.includes(m.id) ? (m.colore || C.purple) : C.panel, color: riprendeIds.includes(m.id) ? "#0a0b0f" : C.muted, border: `1px solid ${riprendeIds.includes(m.id) ? (m.colore || C.purple) : C.border}` }}>{m.display_name}</button>
+          <button key={m.id} onClick={() => toggleRiprende(m.id)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: riprendeIds.includes(m.id) ? (m.colore || C.purple) : C.panel, color: riprendeIds.includes(m.id) ? C.onFill : C.muted, border: `1px solid ${riprendeIds.includes(m.id) ? (m.colore || C.purple) : C.border}` }}>{m.display_name}</button>
         ))}
       </div>
 
@@ -196,7 +196,7 @@ export default function AttivitaFiglioSheet({ workspace, defaultDate, onClose, o
 
       {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
       <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? "#0a0b0f" : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
+        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
         {saving ? (uploading ? "Caricamento allegato..." : "Salvataggio...") : "Salva attività"}
       </button>
     </Sheet>

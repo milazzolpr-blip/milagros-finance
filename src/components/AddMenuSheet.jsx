@@ -1,6 +1,6 @@
 import React from "react";
 import { Wallet, Receipt, Clock, CalendarPlus, Baby, ListPlus } from "lucide-react";
-import { C } from "../theme";
+import { C, tint } from "../theme";
 import { Sheet } from "./ui";
 
 export default function AddMenuSheet({ moduli, onClose, onSelect }) {
@@ -18,7 +18,7 @@ export default function AddMenuSheet({ moduli, onClose, onSelect }) {
       <div className="space-y-2">
         {opzioni.map((o) => (
           <button key={o.key} onClick={() => onSelect(o.key)} className="w-full flex items-center gap-3" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, textAlign: "left" }}>
-            <div style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: `${o.color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <div style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: `${tint(o.color, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <o.Icon size={17} style={{ color: o.color }} />
             </div>
             <div>

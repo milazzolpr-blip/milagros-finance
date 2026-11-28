@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Home, CalendarDays, Wallet, Receipt, Clock, Baby, ListChecks, Plus, X } from "lucide-react";
-import { C } from "../theme";
+import { C, tint } from "../theme";
 
 function buildSteps(moduli, nomeFigli) {
   const steps = [
@@ -32,7 +32,7 @@ export default function OnboardingTour({ moduli, nomeFigli, onFinish }) {
           <X size={16} style={{ color: C.muted }} />
         </button>
 
-        <div style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: `${step.colore}22`, display: "flex", alignItems: "center", justifyContent: "center", margin: "8px auto 16px" }}>
+        <div style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: `${tint(step.colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", margin: "8px auto 16px" }}>
           <step.Icon size={26} style={{ color: step.colore }} />
         </div>
         <div className="font-bold" style={{ fontSize: 18, color: C.text, marginBottom: 8 }}>{step.titolo}</div>
@@ -44,7 +44,7 @@ export default function OnboardingTour({ moduli, nomeFigli, onFinish }) {
           ))}
         </div>
 
-        <button onClick={() => (ultimo ? chiudi() : setI(i + 1))} className="w-full font-semibold" style={{ padding: "13px 0", borderRadius: 12, fontSize: 14, backgroundColor: step.colore, color: "#0a0b0f", border: "none", marginBottom: 12 }}>
+        <button onClick={() => (ultimo ? chiudi() : setI(i + 1))} className="w-full font-semibold" style={{ padding: "13px 0", borderRadius: 12, fontSize: 14, backgroundColor: step.colore, color: C.onFill, border: "none", marginBottom: 12 }}>
           {ultimo ? "Iniziamo" : "Avanti"}
         </button>
 

@@ -68,7 +68,7 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
               <div className="text-sm truncate" style={{ color: C.text }}>{t.voce}</div>
               <div className="text-xs truncate" style={{ color: C.muted }}>{t.macro_categoria}{t.micro_categoria ? ` · ${t.micro_categoria}` : ""} · {t.date}</div>
             </div>
-            <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "monospace", flexShrink: 0 }}>
+            <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>
               {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
             </div>
           </button>

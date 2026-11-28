@@ -92,7 +92,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
           <div className="flex items-center justify-between">
             <div>
               <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">Totale filtrato</div>
-              <div className="font-bold" style={{ fontSize: 26, color: totaleFiltrato >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(totaleFiltrato)}</div>
+              <div className="font-bold" style={{ fontSize: 26, color: totaleFiltrato >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(totaleFiltrato)}</div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">Transazioni</div>
@@ -113,7 +113,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
             return (
               <button key={v.k} onClick={() => setVista(v.k)} className="font-medium" style={{
                 padding: "7px 14px", borderRadius: 10, fontSize: 12,
-                backgroundColor: active ? C.violet : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.violet : C.border}`,
+                backgroundColor: active ? C.violet : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.violet : C.border}`,
               }}>{v.l}</button>
             );
           })}
@@ -129,7 +129,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
               <div key={c.name} className="mb-3">
                 <button onClick={() => setMacroEspansa(espansa ? null : c.name)} className="w-full flex items-center gap-3" style={{ background: "none", border: "none", padding: 0, textAlign: "left" }}>
                   <div className="flex-1" style={{ minWidth: 0 }}>
-                    <div className="flex justify-between text-xs mb-1"><span className="font-medium" style={{ color: C.text }}>{c.name}</span><span style={{ color: c.color, fontFamily: "monospace" }}>{euroPlain(c.amount)}</span></div>
+                    <div className="flex justify-between text-xs mb-1"><span className="font-medium" style={{ color: C.text }}>{c.name}</span><span style={{ color: c.color, fontFamily: "var(--font-num)" }}>{euroPlain(c.amount)}</span></div>
                     <div style={{ height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}><div style={{ height: "100%", width: `${Math.min(c.pct * 2, 100)}%`, backgroundColor: c.color, borderRadius: 4 }} /></div>
                   </div>
                   <span className="text-xs" style={{ color: C.muted, flexShrink: 0 }}>{c.pct.toFixed(0)}%</span>
@@ -139,7 +139,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
                     {c.micro.map((m) => (
                       <div key={m.name} className="flex items-center justify-between mb-1.5">
                         <span className="text-xs" style={{ color: C.muted }}>{m.name}</span>
-                        <span className="text-xs" style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(m.amount)}</span>
+                        <span className="text-xs" style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(m.amount)}</span>
                       </div>
                     ))}
                   </div>
@@ -157,7 +157,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
             <div key={m.name} className="mb-3">
               <div className="flex justify-between text-xs mb-1">
                 <span className="font-medium" style={{ color: C.text }}>{m.name}</span>
-                <span style={{ color: m.color, fontFamily: "monospace" }}>{euroPlain(m.totale)}</span>
+                <span style={{ color: m.color, fontFamily: "var(--font-num)" }}>{euroPlain(m.totale)}</span>
               </div>
               <div style={{ height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden", marginBottom: 4 }}>
                 <div style={{ height: "100%", width: `${Math.min(m.pct * 2, 100)}%`, backgroundColor: m.color, borderRadius: 4 }} />
@@ -182,7 +182,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
                 <div className="font-medium" style={{ fontSize: 13, color: C.text }}>{giornoLabel(day)}</div>
                 <div style={{ fontSize: 11, color: C.muted, marginTop: 1 }}>{items.length} {items.length === 1 ? "transazione" : "transazioni"}</div>
               </div>
-              <div className="font-bold" style={{ fontSize: 18, color: dayTotal >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(dayTotal)}</div>
+              <div className="font-bold" style={{ fontSize: 18, color: dayTotal >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(dayTotal)}</div>
             </div>
             <div className="space-y-3.5">
               {items.map((t) => {
@@ -199,7 +199,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
                       </div>
                     </div>
                     <div className="flex flex-col items-end" style={{ flexShrink: 0 }}>
-                      <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "monospace" }}>
+                      <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)" }}>
                         {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
                       </div>
                       {t.modalita && (

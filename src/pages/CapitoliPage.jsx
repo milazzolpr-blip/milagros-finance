@@ -59,7 +59,7 @@ export default function CapitoliPage() {
             {(c.data_inizio || c.data_fine) && <div className="text-xs" style={{ color: C.muted }}>{c.data_inizio} – {c.data_fine}</div>}
           </div>
           <div style={{ textAlign: "right", flexShrink: 0 }}>
-            <div className="font-semibold text-sm" style={{ color: c._totale >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(c._totale)}</div>
+            <div className="font-semibold text-sm" style={{ color: c._totale >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(c._totale)}</div>
             <div className="text-xs" style={{ color: C.muted }}>{c._count} {c._count === 1 ? "voce" : "voci"}</div>
           </div>
         </button>

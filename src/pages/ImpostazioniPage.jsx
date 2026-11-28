@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { LogOut, Sun, Moon, Palette, RefreshCw, Plus } from "lucide-react";
-import { C, applyTheme } from "../theme";
+import { C, applyTheme, tint } from "../theme";
 import { Card } from "../components/ui";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
@@ -29,7 +29,7 @@ function Toggle({ on, onClick, label, disabled }) {
   return (
     <button onClick={onClick} disabled={disabled} aria-label={label} role="switch" aria-checked={on}
       style={{ width: 36, height: 20, borderRadius: 9999, backgroundColor: on ? C.purple : C.border, position: "relative", flexShrink: 0, border: "none", transition: "background-color 0.15s", opacity: disabled ? 0.5 : 1 }}>
-      <div style={{ width: 16, height: 16, borderRadius: 9999, backgroundColor: "#0a0b0f", position: "absolute", top: 2, left: on ? 18 : 2, transition: "left 0.15s" }} />
+      <div style={{ width: 16, height: 16, borderRadius: 9999, backgroundColor: C.onFill, position: "absolute", top: 2, left: on ? 18 : 2, transition: "left 0.15s" }} />
     </button>
   );
 }
@@ -151,7 +151,7 @@ function ProfiloTab({ member, user, signOut, workspace, isAdmin, apriSwitcherWor
     <>
       <Card eyebrow="Connesso come" style={{ marginBottom: 10 }}>
         <div className="flex items-center gap-3">
-          <button onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar} style={{ width: 52, height: 52, borderRadius: 9999, backgroundColor: coloreMembro, display: "flex", alignItems: "center", justifyContent: "center", color: "#0a0b0f", fontWeight: 700, fontSize: 18, flexShrink: 0, border: "none", overflow: "hidden", position: "relative" }}>
+          <button onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar} style={{ width: 52, height: 52, borderRadius: 9999, backgroundColor: coloreMembro, display: "flex", alignItems: "center", justifyContent: "center", color: C.onFill, fontWeight: 700, fontSize: 18, flexShrink: 0, border: "none", overflow: "hidden", position: "relative" }}>
             {avatarUrl ? <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (member?.display_name || user?.email || "?")[0].toUpperCase()}
             {uploadingAvatar && <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}><span style={{ fontSize: 11, color: "white" }}>...</span></div>}
           </button>
@@ -191,7 +191,7 @@ function ProfiloTab({ member, user, signOut, workspace, isAdmin, apriSwitcherWor
           style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 8, boxSizing: "border-box" }} />
         <input type="password" value={confermaPassword} onChange={(e) => setConfermaPassword(e.target.value)} placeholder="Conferma nuova password"
           style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
-        <button onClick={handleCambiaPassword} disabled={savingPassword || !nuovaPassword} className="w-full font-semibold text-xs" style={{ padding: "11px 0", borderRadius: 10, backgroundColor: C.purple, color: "#0a0b0f", border: "none", opacity: (savingPassword || !nuovaPassword) ? 0.6 : 1 }}>
+        <button onClick={handleCambiaPassword} disabled={savingPassword || !nuovaPassword} className="w-full font-semibold text-xs" style={{ padding: "11px 0", borderRadius: 10, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: (savingPassword || !nuovaPassword) ? 0.6 : 1 }}>
           {savingPassword ? "Salvataggio..." : "Aggiorna password"}
         </button>
       </Card>
@@ -315,7 +315,7 @@ function WorkspaceGeneraleTab({ workspace, isAdmin, member }) {
           <div className="text-xs mb-3" style={{ color: C.muted }}>Se non ti serve chiamarlo "Figli" (es. solo animali), rinominalo come preferisci.</div>
           <div className="flex gap-2">
             <input value={nomeModuloFigli} onChange={(e) => setNomeModuloFigli(e.target.value)} style={{ flex: 1, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: C.text, outline: "none" }} />
-            <button onClick={salvaNomeFigli} disabled={savingNome} className="text-xs font-medium" style={{ padding: "9px 14px", borderRadius: 10, backgroundColor: nomeSalvato ? C.green : C.purple, color: "#0a0b0f", border: "none", opacity: savingNome ? 0.6 : 1, minWidth: 70 }}>
+            <button onClick={salvaNomeFigli} disabled={savingNome} className="text-xs font-medium" style={{ padding: "9px 14px", borderRadius: 10, backgroundColor: nomeSalvato ? C.green : C.purple, color: C.onFill, border: "none", opacity: savingNome ? 0.6 : 1, minWidth: 70 }}>
               {savingNome ? "..." : nomeSalvato ? "✓ Salvato" : "Salva"}
             </button>
           </div>
@@ -328,7 +328,7 @@ function WorkspaceGeneraleTab({ workspace, isAdmin, member }) {
           {GIORNI.map((g) => (
             <button key={g.v} onClick={() => isAdmin && cambiaSettimanaInizio(g.v)} disabled={!isAdmin} className="flex-1 font-medium" style={{
               padding: "9px 0", borderRadius: 10, fontSize: 12,
-              backgroundColor: settimanaInizio === g.v ? C.violet : C.panel2, color: settimanaInizio === g.v ? "#0a0b0f" : C.muted, border: `1px solid ${settimanaInizio === g.v ? C.violet : C.border}`,
+              backgroundColor: settimanaInizio === g.v ? C.violet : C.panel2, color: settimanaInizio === g.v ? C.onFill : C.muted, border: `1px solid ${settimanaInizio === g.v ? C.violet : C.border}`,
             }}>{g.l}</button>
           ))}
         </div>
@@ -341,7 +341,7 @@ function WorkspaceGeneraleTab({ workspace, isAdmin, member }) {
             <div className="text-xs" style={{ color: C.muted, marginTop: 2 }}>Se disattivato, in Home vedrai solo i tuoi impegni, scadenze, appuntamenti e attività — non quelli degli altri membri del workspace.</div>
           </div>
           <button onClick={toggleNastroMostraAltri} style={{ width: 40, height: 22, borderRadius: 9999, backgroundColor: nastroMostraAltri ? C.purple : C.border, position: "relative", border: "none", flexShrink: 0 }}>
-            <div style={{ width: 18, height: 18, borderRadius: 9999, backgroundColor: "#0a0b0f", position: "absolute", top: 2, left: nastroMostraAltri ? 20 : 2, transition: "left 0.15s" }} />
+            <div style={{ width: 18, height: 18, borderRadius: 9999, backgroundColor: C.onFill, position: "absolute", top: 2, left: nastroMostraAltri ? 20 : 2, transition: "left 0.15s" }} />
           </button>
         </div>
       </Card>
@@ -356,7 +356,7 @@ function WorkspaceGeneraleTab({ workspace, isAdmin, member }) {
                 <div key={m.id} className="flex items-center justify-between">
                   <span className="text-sm" style={{ color: C.text }}>{m.display_name}</span>
                   <button onClick={() => toggleTurnoVisibile(m.id)} style={{ width: 40, height: 22, borderRadius: 9999, backgroundColor: attivo ? C.purple : C.border, position: "relative", border: "none", flexShrink: 0 }}>
-                    <div style={{ width: 18, height: 18, borderRadius: 9999, backgroundColor: "#0a0b0f", position: "absolute", top: 2, left: attivo ? 20 : 2, transition: "left 0.15s" }} />
+                    <div style={{ width: 18, height: 18, borderRadius: 9999, backgroundColor: C.onFill, position: "absolute", top: 2, left: attivo ? 20 : 2, transition: "left 0.15s" }} />
                   </button>
                 </div>
               );
@@ -387,7 +387,7 @@ function SincronizzazioneEsterna({ workspace, member }) {
           <div className="text-sm" style={{ color: C.text }}>Google Calendar</div>
           <div className="text-xs" style={{ color: C.muted }}>Importa i tuoi appuntamenti (una tantum)</div>
         </div>
-        <button onClick={() => setShowImportGoogle(true)} className="text-xs font-semibold" style={{ padding: "7px 14px", borderRadius: 9999, backgroundColor: C.purple, color: "#0a0b0f", border: "none" }}>
+        <button onClick={() => setShowImportGoogle(true)} className="text-xs font-semibold" style={{ padding: "7px 14px", borderRadius: 9999, backgroundColor: C.purple, color: C.onFill, border: "none" }}>
           Importa
         </button>
       </div>
@@ -396,7 +396,7 @@ function SincronizzazioneEsterna({ workspace, member }) {
       <div className="space-y-2">
         {servizi.map((s) => (
           <div key={s.key} className="flex items-center gap-3">
-            <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${s.colore}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${tint(s.colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <RefreshCw size={13} style={{ color: s.colore }} />
             </div>
             <span className="text-sm flex-1" style={{ color: C.text }}>{s.nome}</span>

@@ -1,3 +1,6 @@
+// Colori dell'app: tutti variabili CSS definite in index.css (tema Orbita scuro/chiaro).
+// Per una versione trasparente di un colore usa tint(colore, 0.15), che funziona sia con
+// variabili sia con colori esadecimali (es. il colore di un membro).
 export const C = {
   bg: "var(--bg)",
   panel: "var(--panel)",
@@ -5,20 +8,25 @@ export const C = {
   border: "var(--border-c)",
   text: "var(--text-c)",
   muted: "var(--muted-c)",
-  purple: "var(--accent)",
+  purple: "var(--accent)", // colore principale (nome storico: ora è l'arancio solare di Orbita)
   purpleSoft: "var(--accent-soft)",
-  green: "#3ddc97",
-  greenSoft: "rgba(61,220,151,0.14)",
-  red: "#fb7185",
-  redSoft: "rgba(251,113,133,0.14)",
-  violet: "#c084fc",
-  blue: "#60a5fa",
-  amber: "#fbbf24",
-  fuchsia: "#e879f9",
-  slate: "#94a3b8",
-  orange: "#fb923c",
-  sky: "#38bdf8",
+  onFill: "var(--on-fill)", // testo sopra un colore pieno (pulsanti attivi, pillole)
+  green: "var(--c-green)",
+  greenSoft: "var(--c-green-soft)",
+  red: "var(--c-red)",
+  redSoft: "var(--c-red-soft)",
+  violet: "var(--c-violet)",
+  blue: "var(--c-blue)",
+  amber: "var(--c-amber)",
+  fuchsia: "var(--c-fuchsia)",
+  slate: "var(--c-slate)",
+  orange: "var(--c-orange)",
+  sky: "var(--c-sky)",
 };
+
+export function tint(colore, alpha) {
+  return `color-mix(in srgb, ${colore} ${Math.round(alpha * 100)}%, transparent)`;
+}
 
 export function euro(n) {
   const sign = n < 0 ? "-" : "+";
@@ -54,6 +62,8 @@ export function hexToRgba(hex, alpha) {
 }
 export function applyTheme(tema, coloreCustom) {
   document.documentElement.setAttribute("data-theme", tema === "personalizzato" ? "scuro" : tema);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", tema === "chiaro" ? "#F3F1FF" : "#15123A");
   if (tema === "personalizzato" && coloreCustom) {
     document.documentElement.style.setProperty("--accent", coloreCustom);
     document.documentElement.style.setProperty("--accent-soft", hexToRgba(coloreCustom, 0.14));

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Plus, MapPin, CheckSquare, Square, Trash2 } from "lucide-react";
-import { C, todayLocal } from "../theme";
+import { C, todayLocal, tint } from "../theme";
 import { PillTabs, Card, Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
@@ -126,7 +126,7 @@ function FigliTab({ workspace, isReader }) {
         <div className="space-y-3">
           {attivita.map((a) => (
             <div key={a.id} className="flex items-center gap-3">
-              <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${C.orange}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 14 }}>{a.entita_familiari?.icona || "👤"}</div>
+              <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${tint(C.orange, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 14 }}>{a.entita_familiari?.icona || "👤"}</div>
               <div className="flex-1" style={{ minWidth: 0 }}>
                 <div className="text-sm truncate" style={{ color: C.text }}>{a.titolo}</div>
                 <div className="text-xs truncate" style={{ color: C.muted }}>{a.entita_familiari?.nome} · {a.data}{a.ora ? ` · ${a.ora.slice(0, 5)}` : ""}</div>
@@ -150,12 +150,12 @@ function FigliTab({ workspace, isReader }) {
                 style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
               <div className="flex gap-2 mb-3" style={{ flexWrap: "wrap" }}>
                 {TIPI_ENTITA.map((t) => (
-                  <button key={t.key} onClick={() => setTipoEntita(t.key)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: tipoEntita === t.key ? C.orange : C.panel2, color: tipoEntita === t.key ? "#0a0b0f" : C.muted, border: `1px solid ${tipoEntita === t.key ? C.orange : C.border}` }}>
+                  <button key={t.key} onClick={() => setTipoEntita(t.key)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: tipoEntita === t.key ? C.orange : C.panel2, color: tipoEntita === t.key ? C.onFill : C.muted, border: `1px solid ${tipoEntita === t.key ? C.orange : C.border}` }}>
                     {t.icona} {t.label}
                   </button>
                 ))}
               </div>
-              <button onClick={handleCreaEntita} disabled={saving || !nomeEntita.trim()} className="w-full font-semibold" style={{ padding: "10px 0", borderRadius: 10, fontSize: 13, backgroundColor: C.purple, color: "#0a0b0f", border: "none", opacity: saving ? 0.6 : 1 }}>
+              <button onClick={handleCreaEntita} disabled={saving || !nomeEntita.trim()} className="w-full font-semibold" style={{ padding: "10px 0", borderRadius: 10, fontSize: 13, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: saving ? 0.6 : 1 }}>
                 {saving ? "Creazione..." : "Aggiungi"}
               </button>
             </Card>
@@ -228,7 +228,7 @@ function ListeTab({ workspace, member, isReader }) {
           <Card>
             <input value={nomeLista} onChange={(e) => setNomeLista(e.target.value)} placeholder="Nome lista (es. Spesa settimanale)" autoFocus
               style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
-            <button onClick={handleCrea} className="w-full font-semibold" style={{ padding: "10px 0", borderRadius: 10, fontSize: 13, backgroundColor: C.purple, color: "#0a0b0f", border: "none" }}>Crea lista</button>
+            <button onClick={handleCrea} className="w-full font-semibold" style={{ padding: "10px 0", borderRadius: 10, fontSize: 13, backgroundColor: C.purple, color: C.onFill, border: "none" }}>Crea lista</button>
           </Card>
         ) : (
           <button onClick={() => setShowNuova(true)} className="w-full flex items-center justify-center gap-2" style={{ border: `1px dashed ${C.border}`, borderRadius: 16, padding: 14, color: C.muted, background: "none" }}>
@@ -289,7 +289,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
         <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.greenSoft, border: `1px solid ${C.green}`, borderRadius: 12, padding: "10px 12px" }}>
           <span style={{ flex: 1, fontSize: 13, color: C.text }}>Lista completata! Vuoi registrare la spesa?</span>
           <button onClick={() => setRegistraSpesa(true)} className="font-semibold"
-            style={{ minHeight: 40, padding: "0 14px", borderRadius: 9, border: "none", backgroundColor: C.green, color: "#0a0b0f", fontSize: 13, flexShrink: 0 }}>
+            style={{ minHeight: 40, padding: "0 14px", borderRadius: 9, border: "none", backgroundColor: C.green, color: C.onFill, fontSize: 13, flexShrink: 0 }}>
             Registra spesa
           </button>
         </div>
@@ -325,7 +325,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
             style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
           <button onClick={handleAdd} disabled={!testo.trim()} className="w-full flex items-center justify-center gap-2 font-semibold" style={{
             padding: "12px 0", borderRadius: 10, fontSize: 13, border: "none",
-            backgroundColor: testo.trim() ? C.purple : C.panel2, color: testo.trim() ? "#0a0b0f" : C.muted,
+            backgroundColor: testo.trim() ? C.purple : C.panel2, color: testo.trim() ? C.onFill : C.muted,
           }}>
             <Plus size={15} /> Aggiungi elemento
           </button>

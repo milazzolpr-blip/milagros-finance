@@ -89,7 +89,7 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
             <div className="flex items-center justify-between">
               <div>
                 <div style={{ fontSize: 11, color: C.muted }} className="uppercase">Totale</div>
-                <div className="font-bold" style={{ fontSize: 22, color: totale >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(totale)}</div>
+                <div className="font-bold" style={{ fontSize: 22, color: totale >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(totale)}</div>
               </div>
               <div style={{ textAlign: "right" }}>
                 <div style={{ fontSize: 11, color: C.muted }} className="uppercase">Voci</div>
@@ -112,12 +112,12 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
                 <div className="flex gap-2" style={{ flexWrap: "wrap" }}>
                   <button onClick={() => setFiltroCategoria("tutte")} className="font-medium" style={{
                     padding: "6px 12px", borderRadius: 9999, fontSize: 11,
-                    backgroundColor: filtroCategoria === "tutte" ? C.violet : C.panel, color: filtroCategoria === "tutte" ? "#0a0b0f" : C.muted, border: `1px solid ${filtroCategoria === "tutte" ? C.violet : C.border}`,
+                    backgroundColor: filtroCategoria === "tutte" ? C.violet : C.panel, color: filtroCategoria === "tutte" ? C.onFill : C.muted, border: `1px solid ${filtroCategoria === "tutte" ? C.violet : C.border}`,
                   }}>Tutte le categorie</button>
                   {categorieDisponibili.map((cat) => (
                     <button key={cat} onClick={() => setFiltroCategoria(cat)} className="font-medium" style={{
                       padding: "6px 12px", borderRadius: 9999, fontSize: 11,
-                      backgroundColor: filtroCategoria === cat ? C.violet : C.panel, color: filtroCategoria === cat ? "#0a0b0f" : C.muted, border: `1px solid ${filtroCategoria === cat ? C.violet : C.border}`,
+                      backgroundColor: filtroCategoria === cat ? C.violet : C.panel, color: filtroCategoria === cat ? C.onFill : C.muted, border: `1px solid ${filtroCategoria === cat ? C.violet : C.border}`,
                     }}>{cat}</button>
                   ))}
                 </div>
@@ -153,7 +153,7 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
                       {isDup && <span style={{ color: C.amber }}> · possibile doppione</span>}
                     </div>
                   </div>
-                  <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "monospace", flexShrink: 0 }}>
+                  <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>
                     {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
                   </div>
                 </button>

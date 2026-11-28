@@ -190,7 +190,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
         {members.map((m) => {
           const active = personaId === m.id;
           return (
-            <button key={m.id} onClick={() => setPersonaId(m.id)} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}` }}>
+            <button key={m.id} onClick={() => setPersonaId(m.id)} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}` }}>
               {m.display_name}
             </button>
           );
@@ -211,7 +211,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
               return (
                 <button key={m.k} onClick={() => setModalitaSelezione(m.k)} className="flex-1 font-medium" style={{
                   padding: "8px 0", borderRadius: 10, fontSize: 12,
-                  backgroundColor: active ? C.sky : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.sky : C.border}`,
+                  backgroundColor: active ? C.sky : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.sky : C.border}`,
                 }}>{m.l}</button>
               );
             })}
@@ -257,7 +257,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
                   return (
                     <button key={iso} onClick={() => toggleGiorno(iso)} style={{
                       aspectRatio: "1", borderRadius: 8, fontSize: 11, fontWeight: selezionato ? 700 : 500,
-                      backgroundColor: selezionato ? C.sky : C.panel, color: selezionato ? "#0a0b0f" : C.text, border: `1px solid ${selezionato ? C.sky : C.border}`,
+                      backgroundColor: selezionato ? C.sky : C.panel, color: selezionato ? C.onFill : C.text, border: `1px solid ${selezionato ? C.sky : C.border}`,
                     }}>{giorno}</button>
                   );
                 })}
@@ -298,7 +298,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
           {aziende.length > 0 && (
             <div className="flex gap-2 mb-2" style={{ flexWrap: "wrap" }}>
               {aziende.map((a) => (
-                <button key={a.id} onClick={() => { setAziendaId(a.id); setNuovaAzienda(""); }} className="font-medium" style={{ padding: "6px 12px", borderRadius: 9999, fontSize: 12, backgroundColor: aziendaId === a.id ? C.sky : C.panel, color: aziendaId === a.id ? "#0a0b0f" : C.muted, border: `1px solid ${aziendaId === a.id ? C.sky : C.border}` }}>
+                <button key={a.id} onClick={() => { setAziendaId(a.id); setNuovaAzienda(""); }} className="font-medium" style={{ padding: "6px 12px", borderRadius: 9999, fontSize: 12, backgroundColor: aziendaId === a.id ? C.sky : C.panel, color: aziendaId === a.id ? C.onFill : C.muted, border: `1px solid ${aziendaId === a.id ? C.sky : C.border}` }}>
                   {a.nome}
                 </button>
               ))}
@@ -320,14 +320,14 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
 
       {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
       <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? "#0a0b0f" : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
+        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
         {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : `Salva turno${numeroGiorni > 1 ? ` (${numeroGiorni} giorni)` : ""}`}
       </button>
 
       {isEdit && (
         <button onClick={handleDelete} disabled={deleting} className="w-full flex items-center justify-center gap-2 font-medium" style={{
           padding: "12px 0", borderRadius: 14, fontSize: 13, marginTop: 12,
-          backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? "#0a0b0f" : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}`,
+          backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? C.onFill : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}`,
         }}>
           <Trash2 size={14} />
           {deleting ? "Eliminazione..." : confirmDelete ? "Conferma eliminazione" : "Elimina turno"}

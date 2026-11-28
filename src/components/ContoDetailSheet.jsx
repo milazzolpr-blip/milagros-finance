@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { C, euroPlain, todayLocal } from "../theme";
+import { C, euroPlain, todayLocal, tint } from "../theme";
 import { Sheet, Card } from "./ui";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
@@ -54,7 +54,7 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
 
       <Card style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">Saldo attuale</div>
-        <div className="font-bold" style={{ fontSize: 26, color: C.green, fontFamily: "monospace", marginBottom: conto.target_amount ? 10 : 0 }}>{euroPlain(saldo)}</div>
+        <div className="font-bold" style={{ fontSize: 26, color: C.green, fontFamily: "var(--font-num)", marginBottom: conto.target_amount ? 10 : 0 }}>{euroPlain(saldo)}</div>
         {conto.target_amount && (
           <>
             <div style={{ height: 6, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden", marginBottom: 6 }}>
@@ -77,7 +77,7 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
               const color = t === "deposito" ? C.green : C.red;
               return (
                 <button key={t} onClick={() => setTipo(t)} className="flex-1 flex items-center justify-center gap-1.5 font-medium capitalize"
-                  style={{ padding: "10px 0", borderRadius: 12, fontSize: 13, backgroundColor: active ? `${color}22` : "transparent", color: active ? color : C.muted, border: `1px solid ${active ? color : C.border}` }}>
+                  style={{ padding: "10px 0", borderRadius: 12, fontSize: 13, backgroundColor: active ? `${tint(color, 0.13)}` : "transparent", color: active ? color : C.muted, border: `1px solid ${active ? color : C.border}` }}>
                   {t === "deposito" ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{t}
                 </button>
               );
@@ -90,7 +90,7 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
               style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 10px", fontSize: 13, color: C.text, outline: "none" }} />
           </div>
           {error && <div className="text-xs mb-2" style={{ color: C.red }}>{error}</div>}
-          <button onClick={handleAdd} disabled={saving} className="w-full font-semibold" style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: "#0a0b0f", opacity: saving ? 0.6 : 1, marginBottom: 20, border: "none" }}>
+          <button onClick={handleAdd} disabled={saving} className="w-full font-semibold" style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: C.onFill, opacity: saving ? 0.6 : 1, marginBottom: 20, border: "none" }}>
             {saving ? "Salvataggio..." : "Aggiungi"}
           </button>
         </>
@@ -106,7 +106,7 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
               <div className="text-sm" style={{ color: C.text }}>{m.note || (m.tipo === "deposito" ? "Deposito" : "Prelievo")}</div>
               <div className="text-xs" style={{ color: C.muted }}>{m.date}</div>
             </div>
-            <div className="text-sm" style={{ color: m.tipo === "deposito" ? C.green : C.red, fontFamily: "monospace" }}>
+            <div className="text-sm" style={{ color: m.tipo === "deposito" ? C.green : C.red, fontFamily: "var(--font-num)" }}>
               {m.tipo === "deposito" ? "+" : "-"}{euroPlain(m.importo)}
             </div>
           </div>

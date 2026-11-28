@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { Wallet, ListChecks, ChevronRight, ChevronLeft, Receipt, Clock, Baby, Square, CalendarPlus } from "lucide-react";
-import { C, euro, euroPlain, todayLocal } from "../theme";
+import { C, euro, euroPlain, todayLocal, tint } from "../theme";
 import { SectionLabel } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
+import { calcolaCapacita } from "../lib/capacitaGiornaliera";
+import OrbitaGiorno from "../components/OrbitaGiorno";
 import { currentMonthLocal, addMonthsToMonth, addDaysISO } from "../lib/date";
 
 const MODULO_COLOR = { calendario: C.violet, finanza: C.green, scadenze: C.amber, turni: C.sky, figli: C.orange, liste: C.fuchsia };
@@ -16,7 +18,7 @@ const addGiorni = addDaysISO;
 function MiniCardHeader({ icon: Icon, color, label }) {
   return (
     <div className="flex items-center gap-2 mb-3">
-      <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: `${color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: `${tint(color, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <Icon size={12} style={{ color }} />
       </div>
       <span style={{ fontSize: 11, letterSpacing: "0.05em", color, fontWeight: 700, lineHeight: 1 }} className="uppercase">{label}</span>
@@ -44,6 +46,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [nastroOggi, setNastroOggi] = useState([]);
+  const [capacita, setCapacita] = useState(null);
   const [settimana, setSettimana] = useState([]);
   const [settimanaAncora, setSettimanaAncora] = useState(todayLocal());
   const [caricandoSettimana, setCaricandoSettimana] = useState(false);
@@ -115,7 +118,7 @@ export default function DashboardPage() {
 
             const tuttiConAutore = [
               ...(scadRes.data || []).map((s) => ({ tipo: "scadenze", data: s.data_scadenza, ora: "", titolo: s.titolo, sotto: [membriById[s.member_id]?.display_name, s.importo != null ? euroPlain(s.importo) : null].filter(Boolean).join(" · "), autori: [s.member_id].filter(Boolean) })),
-              ...(turniRes.data || []).map((t) => ({ tipo: "turni", data: t.data, ora: t.ora_inizio?.slice(0, 5) || "", titolo: t.modalita === "ferie" ? "Ferie" : `Turno ${t.ora_inizio?.slice(0, 5)}–${t.ora_fine?.slice(0, 5)}`, sotto: [membriById[t.member_id]?.display_name, t.modalita === "smart" ? "Smart working" : t.modalita === "ferie" ? null : t.aziende?.nome].filter(Boolean).join(" · "), autori: [t.member_id].filter(Boolean) })),
+              ...(turniRes.data || []).map((t) => ({ tipo: "turni", data: t.data, ora: t.ora_inizio?.slice(0, 5) || "", oraFine: t.ora_fine?.slice(0, 5) || "", titolo: t.modalita === "ferie" ? "Ferie" : `Turno ${t.ora_inizio?.slice(0, 5)}–${t.ora_fine?.slice(0, 5)}`, sotto: [membriById[t.member_id]?.display_name, t.modalita === "smart" ? "Smart working" : t.modalita === "ferie" ? null : t.aziende?.nome].filter(Boolean).join(" · "), autori: [t.member_id].filter(Boolean) })),
               ...(eventiRes.data || []).map((e) => ({ tipo: "calendario", data: e.data, ora: e.ora_inizio?.slice(0, 5) || "", titolo: e.titolo, sotto: (e.member_ids || []).map((id) => membriById[id]?.display_name).filter(Boolean).join(", "), autori: e.member_ids || [] })),
               ...(attRes.data || []).map((a) => ({ tipo: "figli", data: a.data, ora: a.ora?.slice(0, 5) || "", titolo: a.titolo, sotto: a.entita_familiari?.nome || "", autori: [...(a.chi_accompagna_ids || []), ...(a.chi_riprende_ids || [])] })),
             ];
@@ -159,6 +162,7 @@ export default function DashboardPage() {
             const entrateTutte = txTutte.filter((t) => t.tipo === "entrata").reduce((s, t) => s + Number(t.importo), 0);
             const speseTutte = txTutte.filter((t) => t.tipo === "uscita").reduce((s, t) => s + Number(t.importo), 0);
             setSaldoComplessivo(entrateTutte - speseTutte);
+            setCapacita(calcolaCapacita(txTutte, oggi));
           })
         );
       }
@@ -218,7 +222,7 @@ export default function DashboardPage() {
       const membriById = Object.fromEntries((memRes.data || []).map((m) => [m.id, m]));
       const tuttiConAutore = [
         ...(scadRes.data || []).map((s) => ({ tipo: "scadenze", data: s.data_scadenza, ora: "", titolo: s.titolo, sotto: [membriById[s.member_id]?.display_name, s.importo != null ? euroPlain(s.importo) : null].filter(Boolean).join(" · "), autori: [s.member_id].filter(Boolean) })),
-        ...(turniRes.data || []).map((t) => ({ tipo: "turni", data: t.data, ora: t.ora_inizio?.slice(0, 5) || "", titolo: t.modalita === "ferie" ? "Ferie" : `Turno ${t.ora_inizio?.slice(0, 5)}–${t.ora_fine?.slice(0, 5)}`, sotto: [membriById[t.member_id]?.display_name, t.modalita === "smart" ? "Smart working" : t.modalita === "ferie" ? null : t.aziende?.nome].filter(Boolean).join(" · "), autori: [t.member_id].filter(Boolean) })),
+        ...(turniRes.data || []).map((t) => ({ tipo: "turni", data: t.data, ora: t.ora_inizio?.slice(0, 5) || "", oraFine: t.ora_fine?.slice(0, 5) || "", titolo: t.modalita === "ferie" ? "Ferie" : `Turno ${t.ora_inizio?.slice(0, 5)}–${t.ora_fine?.slice(0, 5)}`, sotto: [membriById[t.member_id]?.display_name, t.modalita === "smart" ? "Smart working" : t.modalita === "ferie" ? null : t.aziende?.nome].filter(Boolean).join(" · "), autori: [t.member_id].filter(Boolean) })),
         ...(eventiRes.data || []).map((e) => ({ tipo: "calendario", data: e.data, ora: e.ora_inizio?.slice(0, 5) || "", titolo: e.titolo, sotto: (e.member_ids || []).map((id) => membriById[id]?.display_name).filter(Boolean).join(", "), autori: e.member_ids || [] })),
         ...(attRes.data || []).map((a) => ({ tipo: "figli", data: a.data, ora: a.ora?.slice(0, 5) || "", titolo: a.titolo, sotto: a.entita_familiari?.nome || "", autori: [...(a.chi_accompagna_ids || []), ...(a.chi_riprende_ids || [])] })),
       ];
@@ -246,33 +250,48 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div className="text-sm mb-1" style={{ color: C.muted }}>
+      <div style={{ fontSize: 14, color: C.muted, fontWeight: 500 }}>Ciao{member?.display_name ? ` ${member.display_name}` : ""}, oggi è</div>
+      <h1 style={{ fontSize: 26, fontWeight: 700, margin: "2px 0 0", textTransform: "capitalize" }}>
         {new Date(oggi + "T00:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}
-      </div>
-      <h1 className="font-bold mb-4" style={{ fontSize: 25 }}>Ciao{member?.display_name ? ` ${member.display_name}` : ""}</h1>
+      </h1>
 
       {loading ? (
         <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>
       ) : (
         <>
-          {moduli.calendario !== false && nastroOggi.length > 0 && (
-            <>
-              <SectionLabel color={C.violet}>Il nastro del giorno</SectionLabel>
-              <div className="flex gap-2.5" style={{ overflowX: "auto", paddingBottom: 4, marginBottom: 18 }}>
-                {nastroOggi.map((item, i) => {
-                  const colore = MODULO_COLOR[item.tipo];
-                  const Icon = MODULO_ICON[item.tipo];
-                  const dest = item.tipo === "finanza" ? "/app/finanza" : item.tipo === "figli" ? "/app/attivita" : "/app/calendario";
-                  return (
-                    <button key={i} onClick={() => navigate(dest)} style={{ flexShrink: 0, minWidth: 108, backgroundColor: C.panel, border: `1px solid ${colore}44`, borderRadius: 16, padding: "12px 14px", textAlign: "left" }}>
-                      <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: `${colore}22`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8 }}><Icon size={12} style={{ color: colore }} /></div>
-                      <div style={{ fontSize: 11, color: colore, fontWeight: 700, marginBottom: 2 }}>{item.ora}</div>
-                      <div style={{ fontSize: 12, color: C.text, lineHeight: 1.3 }} className="truncate">{item.titolo}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+          <OrbitaGiorno
+            impegni={moduli.calendario !== false ? nastroOggi.map((it) => ({ ...it, colore: MODULO_COLOR[it.tipo] })) : []}
+            capacita={moduli.finanza !== false ? capacita : null}
+            onCentro={() => navigate("/app/finanza")}
+          />
+
+          {moduli.calendario !== false && (
+            <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "6px 6px", marginBottom: 8 }}>
+              {nastroOggi.length === 0 && (
+                <div style={{ padding: "14px 12px", fontSize: 14, color: C.muted }}>
+                  Giornata libera: nessun impegno oggi. Usa il <strong style={{ color: C.purple }}>+</strong> per aggiungerne uno.
+                </div>
+              )}
+              {nastroOggi.map((item, i) => {
+                const colore = MODULO_COLOR[item.tipo];
+                const Icon = MODULO_ICON[item.tipo];
+                const dest = item.tipo === "finanza" ? "/app/finanza" : item.tipo === "figli" ? "/app/attivita" : item.tipo === "scadenze" ? "/app/scadenze" : "/app/calendario";
+                return (
+                  <button key={i} onClick={() => navigate(dest)} className="w-full flex items-center gap-3 text-left"
+                    style={{ minHeight: 56, padding: "8px 10px", borderRadius: 16, border: "none", background: "none" }}>
+                    <span style={{ width: 46, flexShrink: 0, fontSize: 14, fontWeight: 700, color: item.ora ? C.text : C.muted }}>{item.ora || "Oggi"}</span>
+                    <span style={{ width: 34, height: 34, borderRadius: 9999, backgroundColor: tint(colore, 0.16), display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <Icon size={16} style={{ color: colore }} />
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="block truncate" style={{ fontSize: 15, fontWeight: 600, color: C.text }}>{item.titolo}</span>
+                      {item.sotto && <span className="block truncate" style={{ fontSize: 13, color: C.muted }}>{item.sotto}</span>}
+                    </span>
+                    <ChevronRight size={16} style={{ color: C.muted, flexShrink: 0 }} />
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           {moduli.calendario !== false && (
@@ -296,10 +315,10 @@ export default function DashboardPage() {
                       const isAperto = g.data === giornoAnteprima;
                       return (
                         <button key={g.data} onClick={() => setGiornoAnteprima(isAperto ? null : g.data)} className="flex flex-col items-center gap-1" style={{ padding: "2px 4px", borderRadius: 10, border: "none", backgroundColor: isAperto ? C.purple : isOggi ? C.purpleSoft : "transparent" }}>
-                          <span style={{ fontSize: 11, color: isAperto ? "#0a0b0f" : isOggi ? C.purple : C.muted, fontWeight: 700 }}>{["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"][d.getDay()]}</span>
-                          <span style={{ fontSize: 12.5, color: isAperto ? "#0a0b0f" : isOggi ? C.purple : C.text, fontWeight: isOggi || isAperto ? 800 : 500 }}>{d.getDate()}</span>
+                          <span style={{ fontSize: 11, color: isAperto ? C.onFill : isOggi ? C.purple : C.muted, fontWeight: 700 }}>{["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"][d.getDay()]}</span>
+                          <span style={{ fontSize: 12.5, color: isAperto ? C.onFill : isOggi ? C.purple : C.text, fontWeight: isOggi || isAperto ? 800 : 500 }}>{d.getDate()}</span>
                           <div className="flex gap-0.5" style={{ minHeight: 4 }}>
-                            {g.tipi.slice(0, 3).map((t, i) => <div key={i} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: isAperto ? "#0a0b0f" : MODULO_COLOR[t] }} />)}
+                            {g.tipi.slice(0, 3).map((t, i) => <div key={i} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: isAperto ? C.onFill : MODULO_COLOR[t] }} />)}
                           </div>
                         </button>
                       );
@@ -329,9 +348,9 @@ export default function DashboardPage() {
                           const colore = MODULO_COLOR[e.tipo];
                           return (
                             <div key={i} className="flex items-center gap-2.5">
-                              <div style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: `${colore}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon size={11} style={{ color: colore }} /></div>
+                              <div style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: `${tint(colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon size={11} style={{ color: colore }} /></div>
                               <span className="text-xs" style={{ color: C.text, flex: 1 }} title={e.titolo}>{e.titolo}</span>
-                              {e.ora && <span className="text-xs" style={{ color: C.muted, fontFamily: "monospace", flexShrink: 0 }}>{e.ora}</span>}
+                              {e.ora && <span className="text-xs" style={{ color: C.muted, fontFamily: "var(--font-num)", flexShrink: 0 }}>{e.ora}</span>}
                             </div>
                           );
                         })}
@@ -351,7 +370,7 @@ export default function DashboardPage() {
                 <MiniCardHeader icon={Wallet} color={C.green} label="Saldi" />
 
                 <div style={{ fontSize: 11, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Mese</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: saldoMese >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(saldoMese)}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: saldoMese >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(saldoMese)}</div>
                 {deltaSaldo !== null && (
                   <div className="text-xs" style={{ color: C.muted, marginTop: 3 }}>{euro(deltaSaldo)} vs scorso</div>
                 )}
@@ -359,7 +378,7 @@ export default function DashboardPage() {
                 {saldoComplessivo !== null && (
                   <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
                     <div style={{ fontSize: 11, letterSpacing: "0.05em", color: C.muted, fontWeight: 700, marginBottom: 3 }} className="uppercase">Complessivo</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: saldoComplessivo >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(saldoComplessivo)}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: saldoComplessivo >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(saldoComplessivo)}</div>
                   </div>
                 )}
               </button>
@@ -379,7 +398,7 @@ export default function DashboardPage() {
                           <span className="text-sm font-medium truncate" style={{ color: C.text }}>{p.nome}</span>
                         </div>
                         {p.turno ? (
-                          <div className="text-sm font-bold" style={{ color: p.turno.modalita === "ferie" ? C.amber : C.text, fontFamily: "monospace" }}>
+                          <div className="text-sm font-bold" style={{ color: p.turno.modalita === "ferie" ? C.amber : C.text, fontFamily: "var(--font-num)" }}>
                             {p.turno.modalita === "ferie" ? "Ferie" : `${p.turno.ora_inizio?.slice(0, 5)} – ${p.turno.ora_fine?.slice(0, 5)}`}
                           </div>
                         ) : (

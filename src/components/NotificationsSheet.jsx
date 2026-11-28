@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet, PiggyBank } from "lucide-react";
-import { C } from "../theme";
+import { C, tint } from "../theme";
 import { Sheet } from "./ui";
 import { supabase } from "../lib/supabase";
 
@@ -66,7 +66,7 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
             <button key={n.id} onClick={() => handleTap(n)} className="w-full flex items-start gap-3 text-left" style={{
               backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: 10,
             }}>
-              <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${colore}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${tint(colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 <Icon size={14} style={{ color: colore }} />
               </div>
               <div className="flex-1" style={{ minWidth: 0 }}>

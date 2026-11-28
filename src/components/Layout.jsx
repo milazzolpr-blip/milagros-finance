@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { C } from "../theme";
-import { Header, BottomNav, FAB } from "./ui";
+import { Header, BottomNav } from "./ui";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { useAuth } from "../contexts/AuthContext";
 import TransactionModal from "./TransactionModal";
@@ -113,8 +113,8 @@ export default function Layout() {
   }
 
   return (
-    <div style={{ backgroundColor: C.bg, minHeight: "100vh", width: "100%", fontFamily: "system-ui, -apple-system, sans-serif" }}>
-      <div style={{ maxWidth: 384, margin: "0 auto", padding: "24px 16px 96px", color: C.text }}>
+    <div style={{ minHeight: "100vh", width: "100%" }}>
+      <div style={{ maxWidth: 420, margin: "0 auto", padding: "calc(16px + env(safe-area-inset-top)) 16px 120px", color: C.text }}>
         <Header
           onSearch={() => setShowSearch(true)}
           onWorkspaceClick={() => setShowSwitcher(true)}
@@ -126,14 +126,11 @@ export default function Layout() {
         <Outlet context={{ workspace, member, refreshKey, bumpRefresh, isReader, restartTour, showToast, apriSwitcherWorkspace: () => setShowSwitcher(true) }} />
       </div>
 
-      {!isReader && (
-        <FAB
-          onClick={() => setShowAddMenu(true)}
-          onLongPress={moduli?.finanza !== false ? () => { setShowAddMenu(false); setActiveSheet("transazione"); } : undefined}
-        />
-      )}
-
-      <BottomNav moduli={moduli} />
+      <BottomNav
+        moduli={moduli}
+        onAdd={isReader ? null : () => setShowAddMenu(true)}
+        onAddLong={!isReader && moduli?.finanza !== false ? () => { setShowAddMenu(false); setActiveSheet("transazione"); } : undefined}
+      />
 
       {showAddMenu && (
         <AddMenuSheet moduli={moduli} onClose={() => setShowAddMenu(false)} onSelect={(key) => {

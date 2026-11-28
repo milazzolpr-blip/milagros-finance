@@ -54,7 +54,7 @@ function NewContoSheet({ workspace, onClose, onCreated }) {
       </div>
       {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
       <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? "#0a0b0f" : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
+        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
         {saving ? "Creazione..." : "Crea obiettivo"}
       </button>
     </Sheet>
@@ -119,7 +119,7 @@ export default function RisparmiPage() {
                 <div className="font-medium text-sm" style={{ color: C.text }}>{c.nome}</div>
                 {c.target_amount && <div className="text-xs" style={{ color: C.muted }}>Obiettivo {euroPlain(c.target_amount)}</div>}
               </div>
-              <div className="font-semibold text-sm" style={{ color: C.green, fontFamily: "monospace", flexShrink: 0 }}>{euroPlain(saldo)}</div>
+              <div className="font-semibold text-sm" style={{ color: C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>{euroPlain(saldo)}</div>
             </div>
             {pct !== null && (
               <div style={{ height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>

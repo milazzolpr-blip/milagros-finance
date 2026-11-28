@@ -97,7 +97,7 @@ export default function EventoGenericoSheet({ workspace, existing, defaultDate, 
         {members.map((m) => {
           const active = personaIds.includes(m.id);
           return (
-            <button key={m.id} onClick={() => setPersonaIds((prev) => (prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]))} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}` }}>
+            <button key={m.id} onClick={() => setPersonaIds((prev) => (prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]))} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}` }}>
               {m.display_name}
             </button>
           );
@@ -115,11 +115,11 @@ export default function EventoGenericoSheet({ workspace, existing, defaultDate, 
 
       {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
       <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? "#0a0b0f" : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none", marginBottom: isEdit ? 10 : 0 }}>
+        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none", marginBottom: isEdit ? 10 : 0 }}>
         {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : "Salva — confluisce nel Calendario"}
       </button>
       {isEdit && (
-        <button onClick={handleDelete} className="w-full font-medium" style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? "#0a0b0f" : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}` }}>
+        <button onClick={handleDelete} className="w-full font-medium" style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? C.onFill : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}` }}>
           {confirmDelete ? "Conferma eliminazione" : "Elimina"}
         </button>
       )}

@@ -86,7 +86,7 @@ export default function MembriTab({ workspace, currentUserId }) {
         <div className="space-y-3">
           {members.map((m) => (
             <div key={m.id} className="flex items-center gap-3">
-              <div style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: m.colore || C.purple, display: "flex", alignItems: "center", justifyContent: "center", color: "#0a0b0f", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+              <div style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: m.colore || C.purple, display: "flex", alignItems: "center", justifyContent: "center", color: C.onFill, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
                 {m.display_name?.[0]?.toUpperCase() || "?"}
               </div>
               <div className="flex-1" style={{ minWidth: 0 }}>
@@ -118,7 +118,7 @@ export default function MembriTab({ workspace, currentUserId }) {
               <div key={inv.id} className="flex items-center gap-2">
                 <div className="flex-1 flex items-center gap-2" style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 12px" }}>
                   <Ticket size={13} style={{ color: C.green, flexShrink: 0 }} />
-                  <span style={{ fontFamily: "monospace", fontSize: 14, letterSpacing: "0.1em", color: C.text }}>{inv.code}</span>
+                  <span style={{ fontFamily: "var(--font-num)", fontSize: 14, letterSpacing: "0.1em", color: C.text }}>{inv.code}</span>
                   <span className="text-xs" style={{ color: C.muted, marginLeft: "auto" }}>{inv.uses_count} usi</span>
                 </div>
                 <button onClick={() => handleCopy(inv.code)} aria-label="Copia codice" title="Copia" style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: C.panel2, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -133,7 +133,7 @@ export default function MembriTab({ workspace, currentUserId }) {
         )}
 
         <button onClick={handleGenerateInvite} disabled={generating} className="w-full flex items-center justify-center gap-2 font-medium"
-          style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: "#0a0b0f", border: "none", opacity: generating ? 0.6 : 1 }}>
+          style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: generating ? 0.6 : 1 }}>
           <Ticket size={14} /> {generating ? "Generazione..." : "Genera nuovo codice"}
         </button>
       </Card>

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, Tooltip, XAxis } from "recharts";
-import { C, euro, euroPlain, pct } from "../theme";
+import { C, euro, euroPlain, pct, tint } from "../theme";
 import { Card, PillTabs, BilancioRow } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -181,12 +181,12 @@ export default function StoricoPage() {
                 <Card key={a.anno} style={{ marginBottom: 8 }}>
                   <div className="flex justify-between items-center mb-2">
                     <span className="font-bold" style={{ fontSize: 16, color: C.text }}>{a.anno}</span>
-                    <span className="font-semibold" style={{ fontSize: 14, color: a.netto >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(a.netto)}</span>
+                    <span className="font-semibold" style={{ fontSize: 14, color: a.netto >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(a.netto)}</span>
                   </div>
                   <div className="flex justify-between text-xs" style={{ color: C.muted }}>
-                    <span>Entrate <span style={{ color: C.green, fontFamily: "monospace" }}>{euroPlain(a.entrate)}</span></span>
-                    <span>Uscite <span style={{ color: C.red, fontFamily: "monospace" }}>{euroPlain(a.uscite ?? a.spese)}</span></span>
-                    <span>Media/mese <span style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(a.mediaMese)}</span></span>
+                    <span>Entrate <span style={{ color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(a.entrate)}</span></span>
+                    <span>Uscite <span style={{ color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(a.uscite ?? a.spese)}</span></span>
+                    <span>Media/mese <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(a.mediaMese)}</span></span>
                   </div>
                 </Card>
               ))}
@@ -205,8 +205,8 @@ export default function StoricoPage() {
               return (
                 <div style={{ backgroundColor: C.panel3 || C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 12px" }}>
                   <div className="text-xs font-semibold mb-1" style={{ color: C.text }}>{d.mese}</div>
-                  <div className="text-xs" style={{ color: d.saldo >= 0 ? C.green : C.red, fontFamily: "monospace" }}>Saldo: {euro(d.saldo)}</div>
-                  <div className="text-xs" style={{ color: C.muted, fontFamily: "monospace" }}>Entrate {euroPlain(d.entrate)} · Uscite {euroPlain(d.spese)}</div>
+                  <div className="text-xs" style={{ color: d.saldo >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>Saldo: {euro(d.saldo)}</div>
+                  <div className="text-xs" style={{ color: C.muted, fontFamily: "var(--font-num)" }}>Entrate {euroPlain(d.entrate)} · Uscite {euroPlain(d.spese)}</div>
                 </div>
               );
             };
@@ -227,9 +227,9 @@ export default function StoricoPage() {
                     </ResponsiveContainer>
                   </div>
                   <div className="flex justify-between mt-3 pt-3" style={{ borderTop: `1px solid ${C.border}` }}>
-                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Media/mese</div><div className="text-xs font-semibold" style={{ color: mediaSaldo >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(mediaSaldo)}</div></div>
-                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Mese migliore</div><div className="text-xs font-semibold" style={{ color: C.green, fontFamily: "monospace" }}>{migliore.mese} · {euroPlain(migliore.saldo)}</div></div>
-                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Mese peggiore</div><div className="text-xs font-semibold" style={{ color: C.red, fontFamily: "monospace" }}>{peggiore.mese} · {euroPlain(peggiore.saldo)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Media/mese</div><div className="text-xs font-semibold" style={{ color: mediaSaldo >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(mediaSaldo)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Mese migliore</div><div className="text-xs font-semibold" style={{ color: C.green, fontFamily: "var(--font-num)" }}>{migliore.mese} · {euroPlain(migliore.saldo)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Mese peggiore</div><div className="text-xs font-semibold" style={{ color: C.red, fontFamily: "var(--font-num)" }}>{peggiore.mese} · {euroPlain(peggiore.saldo)}</div></div>
                   </div>
                 </Card>
                 <Card eyebrow="Ranking categorie (uscite)">
@@ -263,9 +263,9 @@ export default function StoricoPage() {
                 return (
                   <div key={c.name} className="mb-3">
                     <button onClick={() => setMacroEspansa(espansa ? null : c.name)} className="w-full flex items-center gap-3" style={{ background: "none", border: "none", padding: 0, textAlign: "left" }}>
-                      <div style={{ width: 24, height: 24, borderRadius: 9999, backgroundColor: `${c.color}22`, color: c.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{c.rank}</div>
+                      <div style={{ width: 24, height: 24, borderRadius: 9999, backgroundColor: `${tint(c.color, 0.13)}`, color: c.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{c.rank}</div>
                       <div className="flex-1" style={{ minWidth: 0 }}>
-                        <div className="flex justify-between text-xs mb-1"><span className="font-medium" style={{ color: C.text }}>{c.name}</span><span style={{ color: c.color, fontFamily: "monospace" }}>{euroPlain(c.amount)}</span></div>
+                        <div className="flex justify-between text-xs mb-1"><span className="font-medium" style={{ color: C.text }}>{c.name}</span><span style={{ color: c.color, fontFamily: "var(--font-num)" }}>{euroPlain(c.amount)}</span></div>
                         <div style={{ height: 4, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}><div style={{ height: "100%", width: `${Math.min(c.pct * 2, 100)}%`, backgroundColor: c.color, borderRadius: 4 }} /></div>
                       </div>
                       <span className="text-xs" style={{ color: C.muted, flexShrink: 0 }}>{c.pct.toFixed(1)}%</span>
@@ -277,7 +277,7 @@ export default function StoricoPage() {
                           <div key={m.name} className="flex items-center justify-between mb-2">
                             <span className="text-xs" style={{ color: C.muted }}>{m.name}</span>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs" style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(m.amount)}</span>
+                              <span className="text-xs" style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(m.amount)}</span>
                               <span className="text-xs" style={{ color: C.faint, minWidth: 36, textAlign: "right" }}>{m.pct.toFixed(0)}%</span>
                             </div>
                           </div>
@@ -299,11 +299,11 @@ export default function StoricoPage() {
               {dettaglioMembro.map((d) => (
                 <Card key={d.id} eyebrow={d.nome} style={{ marginBottom: 10 }}>
                   <div className="flex justify-between mb-2">
-                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Spesa media/mese</div><div className="text-sm font-semibold" style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(d.mediaMensileSpesa)}</div></div>
+                    <div><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Spesa media/mese</div><div className="text-sm font-semibold" style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(d.mediaMensileSpesa)}</div></div>
                     <div style={{ textAlign: "right" }}><div style={{ fontSize: 11, color: C.muted }} className="uppercase">Transazioni</div><div className="text-sm font-semibold" style={{ color: C.text }}>{d.numeroTransazioni}</div></div>
                   </div>
                   {d.categoriaTop && (
-                    <div className="text-xs" style={{ color: C.muted }}>Categoria principale: <span style={{ color: C.text }}>{d.categoriaTop.nome}</span> <span style={{ fontFamily: "monospace" }}>({euroPlain(d.categoriaTop.importo)})</span></div>
+                    <div className="text-xs" style={{ color: C.muted }}>Categoria principale: <span style={{ color: C.text }}>{d.categoriaTop.nome}</span> <span style={{ fontFamily: "var(--font-num)" }}>({euroPlain(d.categoriaTop.importo)})</span></div>
                   )}
                 </Card>
               ))}
@@ -320,9 +320,9 @@ export default function StoricoPage() {
                 return (
                   <div key={m.mese} className="grid" style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr", gap: 4, padding: "6px 0", borderTop: `1px solid ${C.border}`, fontSize: 11 }}>
                     <span style={{ color: C.text }}>{meseLabel(m.mese)}</span>
-                    <span style={{ textAlign: "right", color: C.green, fontFamily: "monospace" }}>{euroPlain(m.entrate)}</span>
-                    <span style={{ textAlign: "right", color: C.red, fontFamily: "monospace" }}>{euroPlain(m.spese)}</span>
-                    <span style={{ textAlign: "right", color: netto >= 0 ? C.green : C.red, fontFamily: "monospace" }}>{euro(netto)}</span>
+                    <span style={{ textAlign: "right", color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(m.entrate)}</span>
+                    <span style={{ textAlign: "right", color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(m.spese)}</span>
+                    <span style={{ textAlign: "right", color: netto >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(netto)}</span>
                   </div>
                 );
               })}
@@ -353,7 +353,7 @@ export default function StoricoPage() {
                             <div key={r.label} className="flex justify-between items-center mb-2.5">
                               <span className="text-xs" style={{ color: C.muted }}>{r.label}</span>
                               <div className="flex items-center gap-2">
-                                <span className="text-xs font-medium" style={{ color: r.color, fontFamily: "monospace" }}>{euroPlain(r.curr)}</span>
+                                <span className="text-xs font-medium" style={{ color: r.color, fontFamily: "var(--font-num)" }}>{euroPlain(r.curr)}</span>
                                 {change !== null ? (
                                   <span className="flex items-center gap-0.5 text-xs" style={{ color: change < 0 ? C.red : C.green }}>
                                     {change < 0 ? <TrendingDown size={11} /> : <TrendingUp size={11} />}{pct(change)}
@@ -372,7 +372,7 @@ export default function StoricoPage() {
                             <div key={name} className="flex justify-between items-center mb-2">
                               <span className="text-xs" style={{ color: C.text }}>{name}</span>
                               <div className="flex items-center gap-2">
-                                <span className="text-xs" style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(amount)}</span>
+                                <span className="text-xs" style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(amount)}</span>
                                 {change !== null ? <span className="text-xs" style={{ color: change < 0 ? C.green : C.red }}>{pct(change)}</span> : <span className="text-xs" style={{ color: C.muted }}>nuova</span>}
                               </div>
                             </div>
@@ -398,7 +398,7 @@ export default function StoricoPage() {
                         <div key={r.label} className="flex justify-between items-center mb-2.5">
                           <span className="text-xs" style={{ color: C.muted }}>{r.label}</span>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium" style={{ color: r.color, fontFamily: "monospace" }}>{euroPlain(r.curr)}</span>
+                            <span className="text-xs font-medium" style={{ color: r.color, fontFamily: "var(--font-num)" }}>{euroPlain(r.curr)}</span>
                             <span className="flex items-center gap-0.5 text-xs" style={{ color: r.curr - r.prev >= 0 ? C.green : C.red }}>
                               {r.curr - r.prev >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}{euro(r.curr - r.prev)}
                             </span>

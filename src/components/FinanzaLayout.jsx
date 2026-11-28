@@ -7,7 +7,7 @@ const SUB_NAV = [
   { path: "/app/finanza/mesi", label: "Mesi" },
   { path: "/app/finanza/capitoli", label: "Capitoli" },
   { path: "/app/finanza/storico", label: "Storico" },
-  { path: "/app/finanza/categorie", label: "Categorie e abbonamenti" },
+  { path: "/app/finanza/categorie", label: "Categorie" },
 ];
 
 export default function FinanzaLayout() {
@@ -17,14 +17,13 @@ export default function FinanzaLayout() {
 
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Finanza</div>
-      <div style={{ display: "flex", backgroundColor: C.panel, borderRadius: 12, padding: 3, overflowX: "auto", marginBottom: 20 }}>
+      <div style={{ display: "flex", gap: 4, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 9999, padding: 4, overflowX: "auto", marginBottom: 20, scrollbarWidth: "none" }}>
         {SUB_NAV.map((item) => {
           const active = item.path === "/app/finanza" ? location.pathname === item.path : location.pathname.startsWith(item.path);
           return (
             <button key={item.path} onClick={() => navigate(item.path)} className="font-semibold" style={{
-              flex: "1 0 auto", padding: "8px 12px", borderRadius: 9, fontSize: 12, whiteSpace: "nowrap", border: "none", transition: "background-color 0.18s",
-              backgroundColor: active ? C.green : "transparent", color: active ? "#0a0b0f" : C.muted,
+              flex: "1 0 auto", minHeight: 38, padding: "0 14px", borderRadius: 9999, fontSize: 13, whiteSpace: "nowrap", border: "none",
+              backgroundColor: active ? C.purple : "transparent", color: active ? C.onFill : C.muted,
             }}>{item.label}</button>
           );
         })}

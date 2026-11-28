@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Home, Ticket } from "lucide-react";
-import { C } from "../theme";
+import { C, tint } from "../theme";
 import { supabase } from "../lib/supabase";
 
 const SCOPI = [
@@ -63,7 +63,7 @@ export default function OnboardingScreen({ createWorkspace, reload, switchWorksp
               </div>
             </button>
             <button onClick={() => setMode("invito")} className="w-full flex items-center gap-3" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16, textAlign: "left" }}>
-              <div style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${C.green}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ticket size={18} style={{ color: C.green }} /></div>
+              <div style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${tint(C.green, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ticket size={18} style={{ color: C.green }} /></div>
               <div>
                 <div className="text-sm font-medium" style={{ color: C.text }}>Ho un codice invito</div>
                 <div className="text-xs" style={{ color: C.muted }}>Qualcuno ti ha invitato nel suo workspace</div>
@@ -82,14 +82,14 @@ export default function OnboardingScreen({ createWorkspace, reload, switchWorksp
                 return (
                   <button key={s.key} onClick={() => setScopo(s.key)} className="font-medium" style={{
                     padding: "8px 14px", borderRadius: 10, fontSize: 12,
-                    backgroundColor: active ? C.purple : C.panel2, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
+                    backgroundColor: active ? C.purple : C.panel2, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
                   }}>{s.label}</button>
                 );
               })}
             </div>
             {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
             <button onClick={handleCreate} disabled={!nome.trim() || saving} className="w-full font-semibold"
-              style={{ padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: C.purple, color: "#0a0b0f", fontWeight: 600, fontSize: 14, opacity: saving ? 0.6 : 1 }}>
+              style={{ padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: C.purple, color: C.onFill, fontWeight: 600, fontSize: 14, opacity: saving ? 0.6 : 1 }}>
               {saving ? "Creazione..." : "Crea workspace"}
             </button>
             <button onClick={() => { setMode(null); setError(""); }} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", color: C.muted, fontSize: 12 }}>Indietro</button>
@@ -99,10 +99,10 @@ export default function OnboardingScreen({ createWorkspace, reload, switchWorksp
         {mode === "invito" && (
           <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 20 }}>
             <input value={codice} onChange={(e) => setCodice(e.target.value.toUpperCase())} placeholder="Codice invito"
-              style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 14, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box", letterSpacing: "0.1em", textAlign: "center", fontFamily: "monospace" }} />
+              style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 14, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box", letterSpacing: "0.1em", textAlign: "center", fontFamily: "var(--font-num)" }} />
             {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
             <button onClick={handleRedeem} disabled={!codice.trim() || saving} className="w-full font-semibold"
-              style={{ padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: C.green, color: "#0a0b0f", fontWeight: 600, fontSize: 14, opacity: saving ? 0.6 : 1 }}>
+              style={{ padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: C.green, color: C.onFill, fontWeight: 600, fontSize: 14, opacity: saving ? 0.6 : 1 }}>
               {saving ? "Verifica..." : "Entra nel workspace"}
             </button>
             <button onClick={() => { setMode(null); setError(""); }} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", color: C.muted, fontSize: 12 }}>Indietro</button>

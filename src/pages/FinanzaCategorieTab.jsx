@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Plus, Download, Target, Upload, FileSpreadsheet, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { C, euroPlain, todayLocal } from "../theme";
+import { C, euroPlain, todayLocal, tint } from "../theme";
 import { Card } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { exportTransactionsCsv } from "../lib/exportCsv";
@@ -212,7 +212,7 @@ export default function FinanzaCategorieTab() {
             <input value={nuovaMicro} onChange={(e) => setNuovaMicro(e.target.value)} placeholder="Micro (es. Bar)" style={smallInput} />
             <input value={nuovaMacro} onChange={(e) => setNuovaMacro(e.target.value)} placeholder="Macro (es. Cibo)" style={smallInput} />
             <button onClick={handleAddCategoria} disabled={savingCat} aria-label="Aggiungi categoria" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingCat ? 0.6 : 1 }}>
-              <Plus size={16} color="#0a0b0f" />
+              <Plus size={16} color={C.onFill} />
             </button>
           </div>
         )}
@@ -231,7 +231,7 @@ export default function FinanzaCategorieTab() {
               <div key={macro} className="flex items-center justify-between">
                 <span className="text-sm" style={{ color: C.text }}>{macro}</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs" style={{ color: C.muted, fontFamily: "monospace" }}>{euroPlain(limite)}/mese</span>
+                  <span className="text-xs" style={{ color: C.muted, fontFamily: "var(--font-num)" }}>{euroPlain(limite)}/mese</span>
                   {isAdmin && <button onClick={() => handleRemoveBudget(macro)} className="text-xs" style={{ color: C.red, background: "none", border: "none" }}>rimuovi</button>}
                 </div>
               </div>
@@ -245,7 +245,7 @@ export default function FinanzaCategorieTab() {
             </select>
             <input type="number" value={budgetLimite} onChange={(e) => setBudgetLimite(e.target.value)} placeholder="€ / mese" style={{ ...smallInput, maxWidth: 90 }} />
             <button onClick={handleSetBudget} disabled={savingBudget} aria-label="Imposta budget" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingBudget ? 0.6 : 1 }}>
-              <Target size={14} color="#0a0b0f" />
+              <Target size={14} color={C.onFill} />
             </button>
           </div>
         )}
@@ -255,9 +255,9 @@ export default function FinanzaCategorieTab() {
         <div className="text-xs mb-3" style={{ color: C.muted }}>Al primo accesso all'app dopo la data prevista, la spesa viene registrata da sola (anche quelle arretrate, se l'app non è stata aperta per un po').</div>
         {ricorrenti.map((r) => (
           <div key={r.id} className="flex items-center gap-3 mb-2.5">
-            <div style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: `${C.sky}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 12, color: C.sky, fontWeight: 700 }}>{r.frequenza === "settimanale" ? GIORNI_BREVI[new Date(r.data_inizio + "T00:00:00").getDay()] : r.giorno}</div>
+            <div style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: `${tint(C.sky, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 12, color: C.sky, fontWeight: 700 }}>{r.frequenza === "settimanale" ? GIORNI_BREVI[new Date(r.data_inizio + "T00:00:00").getDay()] : r.giorno}</div>
             <div className="flex-1"><div className="text-sm" style={{ color: C.text }}>{r.nome}</div><div className="text-xs" style={{ color: C.muted }}>{descriviRicorrenza(r)}{r.status !== "active" && " · fermata"}</div></div>
-            <span className="text-xs" style={{ color: C.red, fontFamily: "monospace" }}>{euroPlain(r.importo)}</span>
+            <span className="text-xs" style={{ color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(r.importo)}</span>
           </div>
         ))}
         {ricorrenti.length === 0 && <div className="text-xs mb-3" style={{ color: C.muted }}>Nessuno ancora.</div>}
@@ -283,7 +283,7 @@ export default function FinanzaCategorieTab() {
                 {members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
               </select>
               <button onClick={handleAddRicorrente} disabled={savingRic} aria-label="Aggiungi ricorrente" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none", opacity: savingRic ? 0.6 : 1 }}>
-                <Plus size={16} color="#0a0b0f" />
+                <Plus size={16} color={C.onFill} />
               </button>
             </div>
           </>
@@ -338,7 +338,7 @@ export default function FinanzaCategorieTab() {
 
               <div className="flex gap-2 mt-2">
                 <button onClick={() => setExcelPreview(null)} className="flex-1 font-medium text-xs" style={{ padding: "10px 0", borderRadius: 10, backgroundColor: C.panel, color: C.muted, border: `1px solid ${C.border}` }}>Annulla</button>
-                <button onClick={handleConfirmImport} disabled={importing} className="flex-1 flex items-center justify-center gap-1.5 font-semibold text-xs" style={{ padding: "10px 0", borderRadius: 10, backgroundColor: C.purple, color: "#0a0b0f", border: "none", opacity: importing ? 0.6 : 1 }}>
+                <button onClick={handleConfirmImport} disabled={importing} className="flex-1 flex items-center justify-center gap-1.5 font-semibold text-xs" style={{ padding: "10px 0", borderRadius: 10, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: importing ? 0.6 : 1 }}>
                   <Upload size={13} /> {importing ? "Importazione..." : "Conferma import"}
                 </button>
               </div>

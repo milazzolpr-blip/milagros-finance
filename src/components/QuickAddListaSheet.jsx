@@ -55,7 +55,7 @@ export default function QuickAddListaSheet({ workspace, onClose, onSaved }) {
               return (
                 <button key={l.id} onClick={() => setListaId(l.id)} className="font-medium" style={{
                   padding: "8px 14px", borderRadius: 12, fontSize: 13,
-                  backgroundColor: active ? C.fuchsia : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.fuchsia : C.border}`,
+                  backgroundColor: active ? C.fuchsia : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.fuchsia : C.border}`,
                 }}>{l.nome}</button>
               );
             })}
@@ -68,7 +68,7 @@ export default function QuickAddListaSheet({ workspace, onClose, onSaved }) {
 
           <button onClick={handleSave} disabled={!valido || saving} className="w-full flex items-center justify-center gap-2 font-semibold" style={{
             padding: "13px 0", borderRadius: 12, fontSize: 14, border: "none",
-            backgroundColor: valido ? C.purple : C.panel2, color: valido ? "#0a0b0f" : C.muted, opacity: saving ? 0.6 : 1,
+            backgroundColor: valido ? C.purple : C.panel2, color: valido ? C.onFill : C.muted, opacity: saving ? 0.6 : 1,
           }}>
             {saving ? "Salvataggio..." : "Aggiungi elemento"}
           </button>

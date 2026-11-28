@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { C, euroPlain, todayLocal } from "../theme";
+import { C, euroPlain, todayLocal, tint } from "../theme";
 import { PillTabs } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { toISODate } from "../lib/date";
@@ -136,7 +136,7 @@ export default function CalendarioPage() {
           </div>
           {!isReader && (
             <button onClick={() => setAddMenuDate(selectedDate)} aria-label="Aggiungi per questo giorno" style={{ width: 36, height: 36, borderRadius: 9999, backgroundColor: C.purple, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "none" }}>
-              <Plus size={17} color="#0a0b0f" />
+              <Plus size={17} color={C.onFill} />
             </button>
           )}
         </div>
@@ -179,7 +179,7 @@ export default function CalendarioPage() {
                   {item.stato === "pagato" ? <CheckCircle2 size={20} style={{ color: C.green }} /> : <Circle size={20} style={{ color: C.amber }} />}
                 </button>
               ) : (
-                <div style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: `${color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <div style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: `${tint(color, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <Icon size={15} style={{ color }} />
                 </div>
               )}
@@ -187,7 +187,7 @@ export default function CalendarioPage() {
                 <div className="text-sm font-medium truncate" style={{ color: C.text }}>{titolo}</div>
                 {sottotitolo && <div className="text-xs truncate" style={{ color: C.muted }}>{sottotitolo}</div>}
               </button>
-              {ora && <span className="text-xs flex-shrink-0" style={{ color: C.muted, fontFamily: "monospace" }}>{ora}</span>}
+              {ora && <span className="text-xs flex-shrink-0" style={{ color: C.muted, fontFamily: "var(--font-num)" }}>{ora}</span>}
             </div>
           );
         })}
@@ -206,7 +206,7 @@ export default function CalendarioPage() {
           return (
             <button key={v.k} onClick={() => setVista(v.k)} className="font-medium" style={{
               padding: "6px 14px", borderRadius: 9999, fontSize: 12,
-              backgroundColor: active ? C.violet : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.violet : C.border}`,
+              backgroundColor: active ? C.violet : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.violet : C.border}`,
             }}>{v.l}</button>
           );
         })}
@@ -228,10 +228,10 @@ export default function CalendarioPage() {
                 backgroundColor: active ? C.purple : "transparent",
                 border: !active && isOggi ? `1px solid ${C.purple}` : "1px solid transparent",
               }}>
-                <span style={{ fontSize: 11, color: active ? "#0a0b0f" : C.muted, fontWeight: 600 }}>{GIORNI_SETTIMANA[d.getDay()]}</span>
-                <span style={{ fontSize: 14, color: active ? "#0a0b0f" : C.text, fontWeight: 700 }}>{d.getDate()}</span>
+                <span style={{ fontSize: 11, color: active ? C.onFill : C.muted, fontWeight: 600 }}>{GIORNI_SETTIMANA[d.getDay()]}</span>
+                <span style={{ fontSize: 14, color: active ? C.onFill : C.text, fontWeight: 700 }}>{d.getDate()}</span>
                 <div className="flex gap-0.5" style={{ minHeight: 4 }}>
-                  {tipiDelGiorno.slice(0, 4).map((t) => <div key={t} style={{ width: 4, height: 4, borderRadius: 9999, backgroundColor: active ? "#0a0b0f" : COLORE_PER_TIPO[t] }} />)}
+                  {tipiDelGiorno.slice(0, 4).map((t) => <div key={t} style={{ width: 4, height: 4, borderRadius: 9999, backgroundColor: active ? C.onFill : COLORE_PER_TIPO[t] }} />)}
                 </div>
               </button>
             );
@@ -270,9 +270,9 @@ export default function CalendarioPage() {
                   border: !active && isOggi ? `1px solid ${C.purple}` : "1px solid transparent",
                   opacity: fuoriMese ? 0.35 : 1,
                 }}>
-                  <span style={{ fontSize: 11, color: active ? "#0a0b0f" : C.text, fontWeight: isOggi ? 700 : 500 }}>{d.getDate()}</span>
+                  <span style={{ fontSize: 11, color: active ? C.onFill : C.text, fontWeight: isOggi ? 700 : 500 }}>{d.getDate()}</span>
                   <div className="flex gap-0.5" style={{ minHeight: 3.5 }}>
-                    {tipiDelGiorno.slice(0, 3).map((t) => <div key={t} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: active ? "#0a0b0f" : COLORE_PER_TIPO[t] }} />)}
+                    {tipiDelGiorno.slice(0, 3).map((t) => <div key={t} style={{ width: 3.5, height: 3.5, borderRadius: 9999, backgroundColor: active ? C.onFill : COLORE_PER_TIPO[t] }} />)}
                   </div>
                 </button>
               );

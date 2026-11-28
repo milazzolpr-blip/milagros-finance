@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { C, euro, euroPlain, meseLabelFull, todayLocal } from "../theme";
+import { C, euro, euroPlain, meseLabelFull, todayLocal, tint } from "../theme";
 import { CalendarCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -10,9 +10,9 @@ import { meseDaProporre } from "../lib/riepilogoMese";
 
 function StatPill({ label, value, color }) {
   return (
-    <div style={{ flex: 1, backgroundColor: `${color}14`, border: `1px solid ${color}33`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
+    <div style={{ flex: 1, backgroundColor: `${tint(color, 0.08)}`, border: `1px solid ${tint(color, 0.20)}`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
       <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 600, marginBottom: 3 }} className="uppercase">{label}</div>
-      <div style={{ fontSize: 12, fontWeight: 600, color, fontFamily: "monospace" }}>{value}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color, fontFamily: "var(--font-num)" }}>{value}</div>
     </div>
   );
 }
@@ -98,7 +98,7 @@ export default function MesiPage() {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="font-semibold" style={{ fontSize: 16, color: C.text }}>{meseLabelFull(m.mese)}</span>
-              <span className="font-semibold" style={{ fontSize: 16, color: positivo ? C.green : C.red, fontFamily: "monospace" }}>{euro(netto)}</span>
+              <span className="font-semibold" style={{ fontSize: 16, color: positivo ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(netto)}</span>
             </div>
 
             <div className="flex gap-2 mb-3">
@@ -115,7 +115,7 @@ export default function MesiPage() {
                   return (
                     <span key={mem.id}>
                       <span style={{ color: mem.colore || C.purple, fontWeight: 500 }}>{mem.display_name}</span>{" "}
-                      <span style={{ fontFamily: "monospace" }}>{euroPlain(dati.spese)}</span>
+                      <span style={{ fontFamily: "var(--font-num)" }}>{euroPlain(dati.spese)}</span>
                       <span style={{ color: C.green, marginLeft: 3 }}>↑{euroPlain(dati.entrate)}</span>
                     </span>
                   );

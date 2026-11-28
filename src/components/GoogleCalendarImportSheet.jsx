@@ -176,7 +176,7 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
             </div>
           </div>
           {errore && <div className="text-xs mb-3" style={{ color: C.red }}>{errore}</div>}
-          <button onClick={handleConnetti} className="w-full flex items-center justify-center gap-2 font-semibold" style={{ padding: "13px 0", borderRadius: 12, fontSize: 14, backgroundColor: C.purple, color: "#0a0b0f", border: "none" }}>
+          <button onClick={handleConnetti} className="w-full flex items-center justify-center gap-2 font-semibold" style={{ padding: "13px 0", borderRadius: 12, fontSize: 14, backgroundColor: C.purple, color: C.onFill, border: "none" }}>
             <CalendarDays size={15} /> Connetti Google Calendar
           </button>
         </>
@@ -224,7 +224,7 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
                   </div>
                   {puoEssereConvertitoInTurno && (
                     <button onClick={() => toggleTipo(e.id)} className="text-xs font-medium flex-shrink-0" style={{
-                      padding: "5px 10px", borderRadius: 9999, backgroundColor: e.tipo === "turno" ? C.sky : C.panel2, color: e.tipo === "turno" ? "#0a0b0f" : C.muted, border: `1px solid ${e.tipo === "turno" ? C.sky : C.border}`,
+                      padding: "5px 10px", borderRadius: 9999, backgroundColor: e.tipo === "turno" ? C.sky : C.panel2, color: e.tipo === "turno" ? C.onFill : C.muted, border: `1px solid ${e.tipo === "turno" ? C.sky : C.border}`,
                     }}>{e.tipo === "turno" ? "Turno" : "Appuntamento"}</button>
                   )}
                 </div>
@@ -233,7 +233,7 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
           </div>
 
           {eventi.length > 0 && (
-            <button onClick={handleImporta} disabled={fase === "importazione"} className="w-full flex items-center justify-center gap-2 font-semibold" style={{ padding: "13px 0", borderRadius: 12, fontSize: 14, backgroundColor: C.purple, color: "#0a0b0f", border: "none", opacity: fase === "importazione" ? 0.6 : 1 }}>
+            <button onClick={handleImporta} disabled={fase === "importazione"} className="w-full flex items-center justify-center gap-2 font-semibold" style={{ padding: "13px 0", borderRadius: 12, fontSize: 14, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: fase === "importazione" ? 0.6 : 1 }}>
               <Check size={15} /> Importa {Object.values(selezionati).filter(Boolean).length} selezionati
             </button>
           )}

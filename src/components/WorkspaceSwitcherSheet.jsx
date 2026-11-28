@@ -49,7 +49,7 @@ export default function WorkspaceSwitcherSheet({ workspaces, currentWorkspaceId,
             return (
               <button key={s.key} onClick={() => setScopo(s.key)} className="font-medium" style={{
                 padding: "8px 14px", borderRadius: 10, fontSize: 12,
-                backgroundColor: active ? C.purple : C.panel, color: active ? "#0a0b0f" : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
+                backgroundColor: active ? C.purple : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
               }}>
                 {s.label}
               </button>
@@ -58,7 +58,7 @@ export default function WorkspaceSwitcherSheet({ workspaces, currentWorkspaceId,
         </div>
         {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
         <button onClick={handleCreate} disabled={!nome.trim() || saving} className="w-full font-semibold"
-          style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: nome.trim() ? C.purple : C.panel, color: nome.trim() ? "#0a0b0f" : C.muted, opacity: saving ? 0.6 : 1, border: "none" }}>
+          style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: nome.trim() ? C.purple : C.panel, color: nome.trim() ? C.onFill : C.muted, opacity: saving ? 0.6 : 1, border: "none" }}>
           {saving ? "Creazione..." : "Crea workspace"}
         </button>
       </Sheet>

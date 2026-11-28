@@ -98,7 +98,7 @@ export default function LoginPage() {
             disabled={loading}
             style={{
               width: "100%", padding: "13px 0", borderRadius: 12, border: "none",
-              backgroundColor: C.purple, color: "#0a0b0f", fontWeight: 600, fontSize: 14,
+              backgroundColor: C.purple, color: C.onFill, fontWeight: 600, fontSize: 14,
               opacity: loading ? 0.6 : 1, cursor: loading ? "default" : "pointer",
             }}
           >

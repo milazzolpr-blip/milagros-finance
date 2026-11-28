@@ -19,7 +19,7 @@ function Riga({ sinistra, destra, colore }) {
   return (
     <div className="flex items-center justify-between" style={{ padding: "6px 0", fontSize: 14 }}>
       <span style={{ color: C.text, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sinistra}</span>
-      <span style={{ color: colore || C.text, fontFamily: "monospace", flexShrink: 0, marginLeft: 8 }}>{destra}</span>
+      <span style={{ color: colore || C.text, fontFamily: "var(--font-num)", flexShrink: 0, marginLeft: 8 }}>{destra}</span>
     </div>
   );
 }
@@ -93,7 +93,7 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
             <div className="flex items-center justify-center gap-1.5" style={{ fontSize: 13, color: C.muted }}>
               <PiggyBank size={15} /> {r.risparmio >= 0 ? (r.inCorso ? "Messi da parte finora" : "Messi da parte") : "Speso più di quanto entrato"}
             </div>
-            <div className="font-bold" style={{ fontSize: 32, fontFamily: "monospace", color: r.risparmio >= 0 ? C.green : C.red, margin: "4px 0" }}>
+            <div className="font-bold" style={{ fontSize: 32, fontFamily: "var(--font-num)", color: r.risparmio >= 0 ? C.green : C.red, margin: "4px 0" }}>
               {euroPlain(Math.abs(r.risparmio))}
             </div>
             {r.tassoRisparmio != null && r.risparmio >= 0 && (
@@ -109,11 +109,11 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
           <div className="flex gap-2" style={{ marginTop: 8 }}>
             <Box style={{ flex: 1, padding: 12 }}>
               <div style={{ fontSize: 12, color: C.muted }}>Entrate</div>
-              <div className="font-semibold" style={{ fontSize: 16, color: C.green, fontFamily: "monospace" }}>{euroPlain(r.entrate)}</div>
+              <div className="font-semibold" style={{ fontSize: 16, color: C.green, fontFamily: "var(--font-num)" }}>{euroPlain(r.entrate)}</div>
             </Box>
             <Box style={{ flex: 1, padding: 12 }}>
               <div style={{ fontSize: 12, color: C.muted }}>Uscite</div>
-              <div className="font-semibold" style={{ fontSize: 16, color: C.red, fontFamily: "monospace" }}>{euroPlain(r.speso)}</div>
+              <div className="font-semibold" style={{ fontSize: 16, color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(r.speso)}</div>
               {r.deltaSpeso != null && !r.inCorso && (
                 <div style={{ fontSize: 12, color: r.deltaSpeso > 0 ? C.red : C.green }}>
                   {segno(Math.round(r.deltaSpeso))}{Math.abs(Math.round(r.deltaSpeso))}% su {mesePrecLabel}
@@ -150,7 +150,7 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
                 <div key={c.macro} style={{ padding: "6px 0" }}>
                   <div className="flex justify-between" style={{ fontSize: 14 }}>
                     <span style={{ color: C.text }}>{c.macro}</span>
-                    <span style={{ color: C.text, fontFamily: "monospace" }}>{euroPlain(c.importo)} <span style={{ color: C.muted, fontSize: 12 }}>{Math.round(pct)}%</span></span>
+                    <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(c.importo)} <span style={{ color: C.muted, fontSize: 12 }}>{Math.round(pct)}%</span></span>
                   </div>
                   <div style={{ height: 6, borderRadius: 4, backgroundColor: C.panel2, marginTop: 4 }}>
                     <div style={{ height: "100%", width: `${pct}%`, borderRadius: 4, backgroundColor: C.purple }} />
@@ -198,7 +198,7 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
                   <div style={{ fontSize: 14, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.spesaPiuGrande.voce || r.spesaPiuGrande.macro_categoria}</div>
                   <div style={{ fontSize: 12, color: C.muted }}>{r.spesaPiuGrande.macro_categoria} · {r.spesaPiuGrande.date?.split("-").reverse().join("/")}</div>
                 </div>
-                <span style={{ fontSize: 15, color: C.red, fontFamily: "monospace" }}>{euroPlain(Number(r.spesaPiuGrande.importo))}</span>
+                <span style={{ fontSize: 15, color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(Number(r.spesaPiuGrande.importo))}</span>
               </Box>
             </>
           )}
