@@ -1,17 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, CheckCircle2, Circle, AlertTriangle } from "lucide-react";
-import { C, euroPlain, todayLocal } from "../theme";
+import { ArrowLeft, Plus, CheckCircle2, Circle, Receipt } from "lucide-react";
+import { C, euroPlain, todayLocal, tint } from "../theme";
+import { PageTitle, Segmented, Stat, ListGroup, ListRow, Button, EmptyState, Hint } from "../components/ds";
+import { addDaysISO, dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { pagaScadenza } from "../lib/pagaScadenza";
 import ScadenzaSheet from "../components/ScadenzaSheet";
-
-function dataLabel(dateStr) {
-  const GIORNI = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
-  const MESI = ["", "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
-  const d = new Date(dateStr + "T00:00:00");
-  return `${GIORNI[d.getDay()].slice(0, 3)} ${d.getDate()} ${MESI[d.getMonth() + 1]}`;
-}
 
 export default function ScadenzePage({ inline }) {
   const { workspace, member, refreshKey, bumpRefresh, isReader, showToast } = useOutletContext();
@@ -64,72 +59,83 @@ export default function ScadenzePage({ inline }) {
     load();
   };
 
+  const daPagare = scadenze.filter((x) => x.stato === "da_pagare");
+  const totaleDaPagare = daPagare.reduce((t, x) => t + Number(x.importo || 0), 0);
+  const scadute = daPagare.filter((x) => x.data_scadenza < oggi);
+  const fraSette = addDaysISO(oggi, 7);
+  const gruppi = filtro === "pagate"
+    ? [{ titolo: "Pagate", colore: C.green, voci: filtrate.slice().reverse() }]
+    : [
+        { titolo: "Scadute", colore: C.red, voci: filtrate.filter((x) => x.stato === "da_pagare" && x.data_scadenza < oggi) },
+        { titolo: "Entro 7 giorni", colore: C.amber, voci: filtrate.filter((x) => x.stato === "da_pagare" && x.data_scadenza >= oggi && x.data_scadenza <= fraSette) },
+        { titolo: "Più avanti", colore: C.sky, voci: filtrate.filter((x) => x.stato === "da_pagare" && x.data_scadenza > fraSette) },
+        ...(filtro === "tutte" ? [{ titolo: "Pagate", colore: C.green, voci: filtrate.filter((x) => x.stato === "pagato").reverse() }] : []),
+      ];
+
+  const riga = (x) => {
+    const scaduta = x.stato === "da_pagare" && x.data_scadenza < oggi;
+    const person = memberById[x.member_id];
+    const isPaying = payingId === x.id;
+    const giorni = Math.round((new Date(x.data_scadenza + "T00:00:00") - new Date(oggi + "T00:00:00")) / 86400000);
+    const quando = x.stato === "pagato"
+      ? `Pagata ${x.data_pagamento ? dataBreve(x.data_pagamento).toLowerCase() : ""}`
+      : scaduta ? `Scaduta da ${-giorni} ${-giorni === 1 ? "giorno" : "giorni"}` : giorni === 0 ? "Scade oggi" : giorni === 1 ? "Scade domani" : `${dataBreve(x.data_scadenza)} · tra ${giorni} giorni`;
+    return (
+      <ListRow key={x.id} onClick={() => setEditing(x)} chevron={false}
+        leading={
+          <button onClick={(e) => { e.stopPropagation(); if (!isReader && x.stato === "da_pagare") handleSegnaPagato(x); }}
+            disabled={isReader || x.stato !== "da_pagare" || isPaying} aria-label={x.stato === "pagato" ? "Pagata" : `Segna "${x.titolo}" come pagata`}
+            style={{ width: 40, height: 40, borderRadius: 9999, border: "none", backgroundColor: tint(x.stato === "pagato" ? C.green : scaduta ? C.red : C.amber, 0.16), display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            {x.stato === "pagato" ? <CheckCircle2 size={20} style={{ color: C.green }} /> : <Circle size={20} style={{ color: scaduta ? C.red : C.amber }} />}
+          </button>
+        }
+        title={x.titolo}
+        subtitle={[isPaying ? "Registrazione…" : quando, person?.display_name, x.ricorrenza && x.ricorrenza !== "nessuna" ? (x.ricorrenza === "mensile" ? "ogni mese" : "ogni anno") : null].filter(Boolean).join(" · ")}
+        right={x.importo != null ? euroPlain(x.importo) : null} rightColor={x.stato === "pagato" ? C.green : scaduta ? C.red : C.text} />
+    );
+  };
+
   return (
     <div>
       {!inline && (
         <>
-          <button onClick={() => navigate("/app")} className="flex items-center gap-1 text-xs font-medium mb-4" style={{ color: C.muted, background: "none", border: "none" }}>
-            <ArrowLeft size={14} /> Torna alla Home
-          </button>
-          <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Attività</div>
-          <h1 className="font-bold mb-5" style={{ fontSize: 26 }}>Scadenze & Adempimenti</h1>
+          <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={() => navigate(-1)} style={{ marginLeft: -10, marginBottom: 6 }}>Indietro</Button>
+          <PageTitle title="Scadenze" subtitle="Bollette, rate, assicurazioni"
+            action={!isReader ? <Button size="sm" icon={Plus} onClick={() => setShowNuova(true)}>Nuova</Button> : null} />
         </>
       )}
 
-      <div className="flex gap-2 mb-4">
-        {[{ k: "da_pagare", l: "Da pagare" }, { k: "pagate", l: "Pagate" }, { k: "tutte", l: "Tutte" }].map((f) => {
-          const active = filtro === f.k;
-          return (
-            <button key={f.k} onClick={() => setFiltro(f.k)} className="font-medium" style={{
-              padding: "7px 14px", borderRadius: 10, fontSize: 12,
-              backgroundColor: active ? C.amber : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.amber : C.border}`,
-            }}>{f.l}</button>
-          );
-        })}
-      </div>
-
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>}
-      {!loading && filtrate.length === 0 && (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "24px 0" }}>Nessuna scadenza qui.</div>
+      {!loading && scadenze.length > 0 && (
+        <div className="flex" style={{ gap: 8, marginBottom: 14 }}>
+          <Stat label="Da pagare" value={euroPlain(totaleDaPagare)} sub={`${daPagare.length} ${daPagare.length === 1 ? "scadenza" : "scadenze"}`} />
+          <Stat label="Scadute" value={scadute.length} color={scadute.length ? C.red : C.green} sub={scadute.length ? "da sistemare" : "nessuna"} />
+        </div>
       )}
 
-      {filtrate.map((s) => {
-        const scaduta = s.stato === "da_pagare" && s.data_scadenza < oggi;
-        const person = memberById[s.member_id];
-        const isPaying = payingId === s.id;
-        return (
-          <div key={s.id} style={{ backgroundColor: C.panel, border: `1px solid ${scaduta ? C.red : C.border}`, borderRadius: 16, padding: 14, marginBottom: 10 }}>
-            <div className="flex items-start gap-3">
-              <button onClick={() => !isReader && s.stato === "da_pagare" && handleSegnaPagato(s)} disabled={isReader || s.stato !== "da_pagare" || isPaying} aria-label="Segna come pagato" style={{ background: "none", border: "none", marginTop: 1, flexShrink: 0 }}>
-                {s.stato === "pagato" ? <CheckCircle2 size={20} style={{ color: C.green }} /> : <Circle size={20} style={{ color: scaduta ? C.red : C.muted }} />}
-              </button>
-              <button onClick={() => setEditing(s)} className="flex-1 text-left" style={{ background: "none", border: "none", minWidth: 0 }}>
-                <div className="text-sm font-medium truncate" style={{ color: C.text }}>{s.titolo}</div>
-                <div className="text-xs flex items-center gap-1 flex-wrap" style={{ color: C.muted }}>
-                  <span style={{ color: scaduta ? C.red : C.muted }}>{dataLabel(s.data_scadenza)}</span>
-                  {person && <>· <span style={{ color: person.colore || C.purple }}>{person.display_name}</span></>}
-                  {s.macro_categoria && <>· {s.macro_categoria}</>}
-                  {scaduta && <span className="flex items-center gap-0.5" style={{ color: C.red }}><AlertTriangle size={10} /> scaduta</span>}
-                </div>
-              </button>
-              {s.importo != null && (
-                <div className="text-sm flex-shrink-0" style={{ color: s.stato === "pagato" ? C.green : C.text, fontFamily: "var(--font-num)" }}>
-                  {euroPlain(s.importo)}
-                </div>
-              )}
-            </div>
-            {s.stato === "pagato" && s.data_pagamento && (
-              <div className="text-xs mt-2" style={{ color: C.green, paddingLeft: 32 }}>✓ Pagato il {dataLabel(s.data_pagamento)} — registrato in Finanza</div>
-            )}
-            {isPaying && <div className="text-xs mt-2" style={{ color: C.muted, paddingLeft: 32 }}>Registrazione in corso...</div>}
-          </div>
-        );
-      })}
+      <Segmented value={filtro} onChange={setFiltro} options={[{ key: "da_pagare", label: "Da pagare" }, { key: "pagate", label: "Pagate" }, { key: "tutte", label: "Tutte" }]} />
 
-      {!isReader && (
-        <button onClick={() => setShowNuova(true)} className="w-full flex items-center justify-center gap-2" style={{ border: `1px dashed ${C.border}`, borderRadius: 16, padding: 14, color: C.muted, background: "none" }}>
-          <Plus size={16} /><span className="text-sm font-medium">Nuova scadenza</span>
-        </button>
+      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
+      {!loading && filtrate.length === 0 && (
+        <EmptyState icon={filtro === "da_pagare" ? CheckCircle2 : Receipt} color={filtro === "da_pagare" ? C.green : C.amber}
+          title={filtro === "da_pagare" ? "Tutto pagato" : "Nessuna scadenza"}
+          text={filtro === "da_pagare" ? "Non c'è niente in sospeso. Aggiungi bollette e rate per ricevere i promemoria." : "Qui compariranno le scadenze."}
+          action={!isReader && <Button variant="primary" icon={Plus} onClick={() => setShowNuova(true)}>Nuova scadenza</Button>} />
+      )}
+
+      {gruppi.filter((g) => g.voci.length).map((g) => (
+        <div key={g.titolo} style={{ marginBottom: 14 }}>
+          <div className="flex items-center gap-2" style={{ fontSize: 14, fontWeight: 700, color: g.colore, padding: "0 6px 6px" }}>
+            {g.titolo} · {g.voci.length}
+          </div>
+          <ListGroup>{g.voci.map(riga)}</ListGroup>
+        </div>
+      ))}
+
+      {!isReader && filtrate.some((x) => x.stato === "da_pagare") && (
+        <Hint style={{ textAlign: "center" }}>Tocca il cerchio per segnare pagato: la spesa va in Finanza e, se si ripete, viene creata la prossima.</Hint>
+      )}
+      {inline && !isReader && filtrate.length > 0 && (
+        <Button full variant="ghost" icon={Plus} onClick={() => setShowNuova(true)} style={{ marginTop: 8 }}>Nuova scadenza</Button>
       )}
 
       {editing && <ScadenzaSheet workspace={workspace} existing={editing} onClose={() => setEditing(null)} onSaved={handleSaved} onDeleted={handleSaved} />}
