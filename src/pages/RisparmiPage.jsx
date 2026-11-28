@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus } from "lucide-react";
-import { C, euroPlain } from "../theme";
+import { ArrowLeft, Plus, PiggyBank } from "lucide-react";
+import { C, euroPlain, tint, todayLocal } from "../theme";
+import { PageTitle, Button, Stat, Progress, EmptyState, Notice, Field, Label, TextInput, AmountInput } from "../components/ds";
+import { dataBreve } from "../lib/date";
 import { Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
@@ -26,7 +28,7 @@ function NewContoSheet({ workspace, onClose, onCreated }) {
       workspace_id: workspace.id,
       nome: nome.trim(),
       descrizione: descrizione.trim() || null,
-      target_amount: targetAmount ? parseFloat(targetAmount) : null,
+      target_amount: targetAmount ? parseFloat(String(targetAmount).replace(",", ".")) || null : null,
       target_date: targetDate || null,
       colore: C.green,
       icona: "🐷",
@@ -38,29 +40,24 @@ function NewContoSheet({ workspace, onClose, onCreated }) {
   };
 
   return (
-    <Sheet onClose={onClose} title="Nuovo obiettivo di risparmio">
-      <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (es. Vacanza estate, Fondo emergenze)"
-        style={inputStyle} />
-      <input value={descrizione} onChange={(e) => setDescrizione(e.target.value)} placeholder="Descrizione (opzionale)" style={inputStyle} />
-      <div className="flex gap-2 mb-4">
-        <div className="flex-1">
-          <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Obiettivo €</div>
-          <input type="number" value={targetAmount} onChange={(e) => setTargetAmount(e.target.value)} placeholder="es. 2000" style={{ ...inputStyle, marginBottom: 0 }} />
-        </div>
-        <div className="flex-1">
-          <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Entro il</div>
-          <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} style={{ ...inputStyle, marginBottom: 0, colorScheme: "dark" }} />
-        </div>
-      </div>
-      {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
-      <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
-        {saving ? "Creazione..." : "Crea obiettivo"}
-      </button>
+    <Sheet onClose={onClose} title="Nuovo obiettivo">
+      <Field label="Per cosa">
+        <TextInput value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Vacanza d'estate, fondo emergenze" autoFocus />
+      </Field>
+      <Label hint="facoltativo">Quanto vuoi mettere da parte</Label>
+      <AmountInput value={targetAmount} onChange={setTargetAmount} tono="entrata" label="Obiettivo" />
+      <Field label="Entro quando" hint="facoltativo: così ti diciamo quanto mettere da parte al mese">
+        <TextInput type="date" value={targetDate} min={todayLocal()} onChange={(e) => setTargetDate(e.target.value)} />
+      </Field>
+      <Field label="Note" hint="facoltativo">
+        <TextInput value={descrizione} onChange={(e) => setDescrizione(e.target.value)} placeholder="Due settimane in Sardegna" />
+      </Field>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Button variant="primary" full onClick={handleSave} disabled={!valido} loading={saving}>Crea obiettivo</Button>
     </Sheet>
   );
 }
-const inputStyle = { width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" };
+
 
 export default function RisparmiPage() {
   const { workspace, isReader } = useOutletContext();
@@ -95,46 +92,66 @@ export default function RisparmiPage() {
 
   if (!workspace) return null;
 
+  const totaleMessoDaParte = conti.reduce((t, c) => t + (saldi[c.id] || 0), 0);
+
+  // Quanto mettere da parte al mese per arrivare all'obiettivo entro la data.
+  const alMese = (c, saldo) => {
+    if (!c.target_amount || !c.target_date) return null;
+    const manca = Number(c.target_amount) - saldo;
+    if (manca <= 0) return 0;
+    const oggi = new Date(todayLocal() + "T00:00:00");
+    const fine = new Date(c.target_date + "T00:00:00");
+    const mesi = Math.max(1, (fine.getFullYear() - oggi.getFullYear()) * 12 + (fine.getMonth() - oggi.getMonth()) + (fine.getDate() >= oggi.getDate() ? 0 : -1) + 1);
+    return fine < oggi ? -1 : manca / mesi;
+  };
+
   return (
     <div>
-      <button onClick={() => navigate("/app")} className="flex items-center gap-1 text-xs font-medium mb-4" style={{ color: C.muted, background: "none", border: "none" }}>
-        <ArrowLeft size={14} /> Torna alla Home
-      </button>
-      <h1 className="font-bold mb-5" style={{ fontSize: 26 }}>Obiettivi di risparmio</h1>
+      <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={() => navigate(-1)} style={{ marginLeft: -10, marginBottom: 6 }}>Indietro</Button>
+      <PageTitle title="Risparmi" subtitle="Obiettivi per cui mettete da parte"
+        action={!isReader && conti.length > 0 ? <Button size="sm" icon={Plus} onClick={() => setShowNuovo(true)}>Nuovo</Button> : null} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>}
-      {loadError && <div style={{ color: C.red, fontSize: 12, marginBottom: 12 }}>Errore: {loadError}</div>}
+      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
+      {loadError && <Notice tone="danger">Non riesco a caricare gli obiettivi: {loadError}</Notice>}
       {!loading && conti.length === 0 && (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "24px 0" }}>Nessun obiettivo ancora — creane uno per iniziare a mettere da parte qualcosa.</div>
+        <EmptyState icon={PiggyBank} color={C.green} title="Il primo obiettivo"
+          text="Una vacanza, un fondo per le emergenze, un regalo importante: segnate quanto mettete da parte e vedete quanto manca."
+          action={!isReader && <Button variant="primary" icon={Plus} onClick={() => setShowNuovo(true)}>Nuovo obiettivo</Button>} />
       )}
 
-      {conti.map((c) => {
-        const saldo = saldi[c.id] || 0;
-        const pct = c.target_amount ? Math.min((saldo / Number(c.target_amount)) * 100, 100) : null;
-        return (
-          <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, marginBottom: 10 }}>
-            <div className="flex items-center gap-3 mb-2">
-              <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${c.colore || C.green}22`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>{c.icona || "🐷"}</div>
-              <div className="flex-1" style={{ minWidth: 0 }}>
-                <div className="font-medium text-sm" style={{ color: C.text }}>{c.nome}</div>
-                {c.target_amount && <div className="text-xs" style={{ color: C.muted }}>Obiettivo {euroPlain(c.target_amount)}</div>}
-              </div>
-              <div className="font-semibold text-sm" style={{ color: C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>{euroPlain(saldo)}</div>
-            </div>
-            {pct !== null && (
-              <div style={{ height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${pct}%`, backgroundColor: C.green, borderRadius: 4 }} />
-              </div>
-            )}
-          </button>
-        );
-      })}
-
-      {!isReader && (
-        <button onClick={() => setShowNuovo(true)} className="w-full flex items-center justify-center gap-2" style={{ border: `1px dashed ${C.border}`, borderRadius: 16, padding: 14, color: C.muted, background: "none" }}>
-          <Plus size={16} /><span className="text-sm font-medium">Nuovo obiettivo</span>
-        </button>
+      {conti.length > 0 && (
+        <Stat big label="Messi da parte in tutto" value={euroPlain(totaleMessoDaParte)} color={C.green} sub={`${conti.length} ${conti.length === 1 ? "obiettivo" : "obiettivi"}`} style={{ marginBottom: 14 }} />
       )}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {conti.map((c) => {
+          const saldo = saldi[c.id] || 0;
+          const target = c.target_amount ? Number(c.target_amount) : null;
+          const mese = alMese(c, saldo);
+          const raggiunto = target != null && saldo >= target;
+          return (
+            <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left"
+              style={{ backgroundColor: C.panel, border: `1px solid ${raggiunto ? C.green : C.border}`, borderRadius: 22, padding: 16 }}>
+              <div className="flex items-center" style={{ gap: 12, marginBottom: target ? 12 : 0 }}>
+                <div style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: tint(c.colore || C.green, 0.16), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>{c.icona || "🐷"}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="truncate" style={{ fontSize: 16, fontWeight: 700, color: C.text }}>{c.nome}</div>
+                  <div style={{ fontSize: 13, color: C.muted }}>
+                    {raggiunto ? "Obiettivo raggiunto" : target ? `Mancano ${euroPlain(target - saldo)}` : "Senza obiettivo"}{c.target_date ? ` · entro ${dataBreve(c.target_date)}` : ""}
+                  </div>
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: C.green, flexShrink: 0 }}>{euroPlain(saldo)}</div>
+              </div>
+              {target != null && <Progress value={saldo} max={target} color={C.green} height={10} />}
+              {mese != null && !raggiunto && (
+                <div style={{ fontSize: 13, marginTop: 8, color: mese < 0 ? C.red : C.text }}>
+                  {mese < 0 ? "La data è passata: aggiorna l'obiettivo" : <>Per arrivarci: <strong>{euroPlain(mese)} al mese</strong></>}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       {selezionato && <ContoDetailSheet conto={selezionato} workspace={workspace} onClose={() => setSelezionato(null)} onChanged={load} readOnly={isReader} />}
       {showNuovo && <NewContoSheet workspace={workspace} onClose={() => setShowNuovo(false)} onCreated={() => { setShowNuovo(false); load(); }} />}
