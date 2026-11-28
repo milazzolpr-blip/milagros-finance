@@ -48,7 +48,7 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Nome, categoria..."
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 14, color: C.text, width: "100%" }}
+          style={{ background: "transparent", border: "none", outline: "none", fontSize: 16, color: C.text, width: "100%" }}
         />
       </div>
 

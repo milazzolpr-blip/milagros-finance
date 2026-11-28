@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { CalendarDays, Clock, X, Plus, Pencil, FileText, Upload } from "lucide-react";
+import { MapPin, Clock, X, Plus, Pencil, FileText, Upload } from "lucide-react";
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
+import { Field, TextInput, TextArea, Chips, Button, Notice, Hint } from "./ds";
+import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -104,7 +106,7 @@ export default function AttivitaFiglioSheet({ workspace, defaultDate, onClose, o
     notificaAltriMembri({
       workspaceId: workspace.id, escludiUserId: user.id, entityType: "figlio",
       title: `${mioNome} ha aggiunto un'attività per ${entitaSel?.nome || "un membro della famiglia"}`,
-      body: `${titolo.trim()} · ${data}${ora ? ` alle ${ora}` : ""}`,
+      body: `${titolo.trim()} · ${dataBreve(data)}${ora ? ` alle ${ora}` : ""}`,
       navigateTo: "/app/attivita",
     });
     showToast("Attività salvata");
@@ -121,84 +123,63 @@ export default function AttivitaFiglioSheet({ workspace, defaultDate, onClose, o
 
   return (
     <Sheet onClose={onClose} title="Nuova attività">
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Per chi</div>
-      <div className="flex gap-2 mb-4" style={{ flexWrap: "wrap" }}>
-        {entita.map((e) => {
-          const active = entitaId === e.id;
-          return (
-            <button key={e.id} onClick={() => setEntitaId(e.id)} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (e.colore || C.orange) : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? (e.colore || C.orange) : C.border}` }}>
-              {e.icona || "👤"} {e.nome}
-            </button>
-          );
-        })}
-      </div>
+      <Field label="Per chi">
+        <Chips value={entitaId} onChange={(k) => k && setEntitaId(k)} options={entita.map((e) => ({ key: e.id, label: `${e.icona || "👤"} ${e.nome}`, color: e.colore || C.orange }))} />
+      </Field>
 
-      <div className="flex items-center justify-between mb-2">
-        <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600 }} className="uppercase">Suggerimenti</div>
-        <button onClick={() => setModificaSuggerimenti((v) => !v)} className="flex items-center gap-1 text-xs font-medium" style={{ color: modificaSuggerimenti ? C.purple : C.muted, background: "none", border: "none" }}>
-          <Pencil size={11} /> {modificaSuggerimenti ? "Fatto" : "Modifica"}
-        </button>
-      </div>
-      <div className="flex gap-2 mb-3" style={{ flexWrap: "wrap" }}>
-        {suggerimenti.map((s) => (
-          <button key={s.id} onClick={() => (modificaSuggerimenti ? handleEliminaSuggerimento(s.id) : setTitolo(s.nome))} className="flex items-center gap-1 text-xs" style={{ padding: "5px 10px", borderRadius: 9999, backgroundColor: modificaSuggerimenti ? C.redSoft : C.panel2, color: modificaSuggerimenti ? C.red : C.muted, border: `1px solid ${modificaSuggerimenti ? C.red : C.border}` }}>
-            {modificaSuggerimenti && <X size={10} />} {s.nome}
-          </button>
-        ))}
-        {suggerimenti.length === 0 && !modificaSuggerimenti && <span className="text-xs" style={{ color: C.faint, fontStyle: "italic" }}>Nessun suggerimento ancora.</span>}
-      </div>
-      {modificaSuggerimenti && (
-        <div className="flex gap-2 mb-4">
-          <input value={nuovoSuggerimento} onChange={(e) => setNuovoSuggerimento(e.target.value)} placeholder="Nuovo suggerimento (es. Dentista)" onKeyDown={(e) => e.key === "Enter" && handleAggiungiSuggerimento()}
-            style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 12, color: C.text, outline: "none" }} />
-          <button onClick={handleAggiungiSuggerimento} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.purple, border: "none", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Plus size={16} color={C.onFill} /></button>
+      <Field label="Cosa">
+        {(suggerimenti.length > 0 || modificaSuggerimenti) && (
+          <div className="flex flex-wrap items-center" style={{ gap: 8, marginBottom: 10 }}>
+            {suggerimenti.map((x) => (
+              <button key={x.id} type="button" onClick={() => (modificaSuggerimenti ? handleEliminaSuggerimento(x.id) : setTitolo(x.nome))} className="flex items-center gap-1"
+                style={{ minHeight: 40, padding: "0 14px", borderRadius: 9999, fontSize: 14, backgroundColor: modificaSuggerimenti ? C.redSoft : C.panel2, color: modificaSuggerimenti ? C.red : C.text, border: `1px solid ${modificaSuggerimenti ? C.red : C.border}` }}>
+                {modificaSuggerimenti && <X size={14} />} {x.nome}
+              </button>
+            ))}
+            <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setModificaSuggerimenti((v) => !v)}>{modificaSuggerimenti ? "Fatto" : "Modifica"}</Button>
+          </div>
+        )}
+        {modificaSuggerimenti && (
+          <div className="flex" style={{ gap: 8, marginBottom: 10 }}>
+            <TextInput value={nuovoSuggerimento} onChange={(e) => setNuovoSuggerimento(e.target.value)} placeholder="Nuovo suggerimento: Dentista" onKeyDown={(e) => e.key === "Enter" && handleAggiungiSuggerimento()} />
+            <Button icon={Plus} onClick={handleAggiungiSuggerimento} aria-label="Aggiungi suggerimento" style={{ flexShrink: 0, padding: "0 16px" }} />
+          </div>
+        )}
+        <TextInput value={titolo} onChange={(e) => setTitolo(e.target.value)} placeholder="Visita pediatrica, nuoto" />
+      </Field>
+
+      <Field label="Quando" hint={data ? dataBreve(data) : undefined}>
+        <div className="flex" style={{ gap: 8 }}>
+          <TextInput type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} aria-label="Data" />
+          <TextInput type="time" icon={Clock} value={ora} onChange={(e) => setOra(e.target.value)} aria-label="Ora" />
         </div>
-      )}
+      </Field>
 
-      <input value={titolo} onChange={(e) => setTitolo(e.target.value)} placeholder="Cosa (es. Visita pediatrica)"
-        style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" }} />
+      <Field label="Chi accompagna" hint="anche più persone">
+        <Chips multi value={accompagnaIds} onChange={setAccompagnaIds} options={members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || C.purple, dot: true }))} />
+      </Field>
+      <Field label="Chi riprende" hint="anche più persone">
+        <Chips multi value={riprendeIds} onChange={setRiprendeIds} options={members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || C.purple, dot: true }))} />
+      </Field>
+      <Field label="Dove" hint="facoltativo">
+        <TextInput icon={MapPin} value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Palestra comunale" />
+      </Field>
+      <Field label="Note" hint="facoltativo">
+        <TextArea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Portare l'accappatoio" />
+      </Field>
+      <Field label="Allegato" hint="facoltativo">
+        <label className="flex items-center gap-2" style={{ minHeight: 52, backgroundColor: C.panel2, border: `1.5px dashed ${C.border}`, borderRadius: 16, padding: "0 16px", cursor: "pointer" }}>
+          <input type="file" accept=".pdf,image/*" style={{ display: "none" }} onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          {file ? <FileText size={18} style={{ color: C.purple }} /> : <Upload size={18} style={{ color: C.muted }} />}
+          <span style={{ fontSize: 15, color: file ? C.text : C.muted }}>{file ? file.name : "PDF o foto (ricetta, avviso scuola…)"}</span>
+        </label>
+      </Field>
 
-      <div className="flex gap-2 mb-4">
-        <div className="flex-1 flex items-center gap-2" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 12px" }}>
-          <CalendarDays size={14} style={{ color: C.muted }} />
-          <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ background: "transparent", border: "none", outline: "none", fontSize: 12, color: C.text, width: "100%", colorScheme: "dark" }} />
-        </div>
-        <div className="flex-1 flex items-center gap-2" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 12px" }}>
-          <Clock size={14} style={{ color: C.muted }} />
-          <input type="time" value={ora} onChange={(e) => setOra(e.target.value)} style={{ background: "transparent", border: "none", outline: "none", fontSize: 12, color: C.text, width: "100%", colorScheme: "dark" }} />
-        </div>
-      </div>
-
-      <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Chi accompagna (puoi sceglierne più di uno)</div>
-      <div className="flex gap-2 mb-3" style={{ flexWrap: "wrap" }}>
-        {members.map((m) => (
-          <button key={m.id} onClick={() => toggleAccompagna(m.id)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: accompagnaIds.includes(m.id) ? (m.colore || C.purple) : C.panel, color: accompagnaIds.includes(m.id) ? C.onFill : C.muted, border: `1px solid ${accompagnaIds.includes(m.id) ? (m.colore || C.purple) : C.border}` }}>{m.display_name}</button>
-        ))}
-      </div>
-      <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Chi riprende (puoi sceglierne più di uno)</div>
-      <div className="flex gap-2 mb-4" style={{ flexWrap: "wrap" }}>
-        {members.map((m) => (
-          <button key={m.id} onClick={() => toggleRiprende(m.id)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: riprendeIds.includes(m.id) ? (m.colore || C.purple) : C.panel, color: riprendeIds.includes(m.id) ? C.onFill : C.muted, border: `1px solid ${riprendeIds.includes(m.id) ? (m.colore || C.purple) : C.border}` }}>{m.display_name}</button>
-        ))}
-      </div>
-
-      <input value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Luogo (opzionale)"
-        style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" }} />
-
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note aggiuntive (opzionale)" rows={2}
-        style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box", resize: "none", fontFamily: "inherit" }} />
-
-      <label className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.panel, border: `1px dashed ${C.border}`, borderRadius: 12, padding: "12px 14px", cursor: "pointer" }}>
-        <input type="file" accept=".pdf,image/*" style={{ display: "none" }} onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        {file ? <FileText size={15} style={{ color: C.purple }} /> : <Upload size={15} style={{ color: C.muted }} />}
-        <span className="text-xs" style={{ color: file ? C.text : C.muted }}>{file ? file.name : "Allega un file (PDF, immagine...)"}</span>
-      </label>
-
-      {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
-      <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none" }}>
-        {saving ? (uploading ? "Caricamento allegato..." : "Salvataggio...") : "Salva attività"}
-      </button>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Button variant="primary" full onClick={handleSave} disabled={!valido} loading={saving}>
+        {saving ? (uploading ? "Caricamento allegato…" : "Salvataggio…") : "Salva attività"}
+      </Button>
+      {!valido && <Hint style={{ textAlign: "center", marginTop: 8 }}>Scegli per chi e scrivi cosa per salvare.</Hint>}
     </Sheet>
   );
 }

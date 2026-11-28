@@ -91,7 +91,7 @@ const inputStyle = {
   border: `1px solid ${C.border}`,
   borderRadius: 12,
   padding: "12px 14px",
-  fontSize: 13,
+  fontSize: 16,
   color: C.text,
   outline: "none",
   marginBottom: 12,

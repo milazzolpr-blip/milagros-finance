@@ -188,9 +188,9 @@ function ProfiloTab({ member, user, signOut, workspace, isAdmin, apriSwitcherWor
 
       <Card eyebrow="Cambia password" style={{ marginBottom: 10 }}>
         <input type="password" value={nuovaPassword} onChange={(e) => setNuovaPassword(e.target.value)} placeholder="Nuova password"
-          style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 8, boxSizing: "border-box" }} />
+          style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none", marginBottom: 8, boxSizing: "border-box" }} />
         <input type="password" value={confermaPassword} onChange={(e) => setConfermaPassword(e.target.value)} placeholder="Conferma nuova password"
-          style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
+          style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
         <button onClick={handleCambiaPassword} disabled={savingPassword || !nuovaPassword} className="w-full font-semibold text-xs" style={{ padding: "11px 0", borderRadius: 10, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: (savingPassword || !nuovaPassword) ? 0.6 : 1 }}>
           {savingPassword ? "Salvataggio..." : "Aggiorna password"}
         </button>
@@ -314,7 +314,7 @@ function WorkspaceGeneraleTab({ workspace, isAdmin, member }) {
         <Card eyebrow="Rinomina il modulo Figli" style={{ marginBottom: 10 }}>
           <div className="text-xs mb-3" style={{ color: C.muted }}>Se non ti serve chiamarlo "Figli" (es. solo animali), rinominalo come preferisci.</div>
           <div className="flex gap-2">
-            <input value={nomeModuloFigli} onChange={(e) => setNomeModuloFigli(e.target.value)} style={{ flex: 1, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: C.text, outline: "none" }} />
+            <input value={nomeModuloFigli} onChange={(e) => setNomeModuloFigli(e.target.value)} style={{ flex: 1, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none" }} />
             <button onClick={salvaNomeFigli} disabled={savingNome} className="text-xs font-medium" style={{ padding: "9px 14px", borderRadius: 10, backgroundColor: nomeSalvato ? C.green : C.purple, color: C.onFill, border: "none", opacity: savingNome ? 0.6 : 1, minWidth: 70 }}>
               {savingNome ? "..." : nomeSalvato ? "✓ Salvato" : "Salva"}
             </button>

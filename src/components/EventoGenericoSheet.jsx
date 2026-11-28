@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { CalendarDays, Clock, MapPin } from "lucide-react";
+import { Clock, MapPin, Trash2 } from "lucide-react";
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
+import { Field, TextInput, TextArea, Chips, Button, Notice, Hint } from "./ds";
+import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { useToast } from "../contexts/ToastContext";
@@ -72,56 +74,40 @@ export default function EventoGenericoSheet({ workspace, existing, defaultDate, 
 
   return (
     <Sheet onClose={onClose} title={isEdit ? "Modifica appuntamento" : "Nuovo appuntamento"} zIndex={56}>
-      <input value={titolo} onChange={(e) => setTitolo(e.target.value)} placeholder="Cosa (es. Visita dentista)"
-        style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" }} />
-
-      <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 14px" }}>
-        <CalendarDays size={15} style={{ color: C.muted }} />
-        <input type="date" value={data} onChange={(e) => setData(e.target.value)}
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 13, color: C.text, width: "100%", colorScheme: "dark" }} />
-      </div>
-
-      <div className="flex gap-2 mb-4">
-        <div className="flex-1 flex items-center gap-2" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 12px" }}>
-          <Clock size={14} style={{ color: C.muted }} />
-          <input type="time" value={oraInizio} onChange={(e) => setOraInizio(e.target.value)} style={{ background: "transparent", border: "none", outline: "none", fontSize: 12, color: C.text, width: "100%", colorScheme: "dark" }} />
+      <Field label="Cosa">
+        <TextInput value={titolo} onChange={(e) => setTitolo(e.target.value)} placeholder="Visita dal dentista, cena dai nonni" autoFocus={!isEdit} />
+      </Field>
+      <Field label="Quando" hint={data ? dataBreve(data) : undefined}>
+        <TextInput type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} aria-label="Data" />
+      </Field>
+      <Field label="Orario" hint="facoltativo">
+        <div className="flex items-center" style={{ gap: 8 }}>
+          <TextInput type="time" icon={Clock} value={oraInizio} onChange={(e) => setOraInizio(e.target.value)} aria-label="Ora di inizio" />
+          <span style={{ color: C.muted, fontWeight: 700 }}>–</span>
+          <TextInput type="time" icon={Clock} value={oraFine} onChange={(e) => setOraFine(e.target.value)} aria-label="Ora di fine" />
         </div>
-        <div className="flex-1 flex items-center gap-2" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 12px" }}>
-          <Clock size={14} style={{ color: C.muted }} />
-          <input type="time" value={oraFine} onChange={(e) => setOraFine(e.target.value)} style={{ background: "transparent", border: "none", outline: "none", fontSize: 12, color: C.text, width: "100%", colorScheme: "dark" }} />
-        </div>
-      </div>
+        {oraInizio && oraFine && oraFine <= oraInizio && <Hint tone="danger" style={{ marginTop: 6 }}>La fine viene prima dell'inizio.</Hint>}
+      </Field>
+      <Field label="Chi" hint="anche più persone">
+        <Chips multi value={personaIds} onChange={setPersonaIds}
+          options={members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || C.purple, dot: true }))} />
+      </Field>
+      <Field label="Dove" hint="facoltativo">
+        <TextInput icon={MapPin} value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Studio medico, via Roma 1" />
+      </Field>
+      <Field label="Note" hint="facoltativo">
+        <TextArea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Portare la tessera sanitaria" rows={2} />
+      </Field>
 
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Chi (puoi sceglierne più di uno)</div>
-      <div className="flex gap-2 mb-4" style={{ flexWrap: "wrap" }}>
-        {members.map((m) => {
-          const active = personaIds.includes(m.id);
-          return (
-            <button key={m.id} onClick={() => setPersonaIds((prev) => (prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]))} className="font-medium" style={{ padding: "9px 14px", borderRadius: 12, fontSize: 13, backgroundColor: active ? (m.colore || C.purple) : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? (m.colore || C.purple) : C.border}` }}>
-              {m.display_name}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 14px" }}>
-        <MapPin size={14} style={{ color: C.muted, flexShrink: 0 }} />
-        <input value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Luogo (opzionale)"
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 13, color: C.text, width: "100%" }} />
-      </div>
-
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (opzionale)" rows={2}
-        style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 16, boxSizing: "border-box", resize: "none", fontFamily: "inherit" }} />
-
-      {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
-      <button onClick={handleSave} disabled={!valido || saving} className="w-full font-semibold"
-        style={{ padding: "14px 0", borderRadius: 14, fontSize: 14, backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted, opacity: (valido && !saving) ? 1 : 0.6, border: "none", marginBottom: isEdit ? 10 : 0 }}>
-        {saving ? "Salvataggio..." : isEdit ? "Salva modifiche" : "Salva — confluisce nel Calendario"}
-      </button>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Button variant="primary" full onClick={handleSave} disabled={!valido} loading={saving}>
+        {saving ? "Salvataggio…" : isEdit ? "Salva modifiche" : "Salva appuntamento"}
+      </Button>
+      {!valido && <Hint style={{ textAlign: "center", marginTop: 8 }}>Scrivi cosa e scegli il giorno per salvare.</Hint>}
       {isEdit && (
-        <button onClick={handleDelete} className="w-full font-medium" style={{ padding: "12px 0", borderRadius: 14, fontSize: 13, backgroundColor: confirmDelete ? C.red : "transparent", color: confirmDelete ? C.onFill : C.red, border: confirmDelete ? "none" : `1px solid ${C.red}` }}>
-          {confirmDelete ? "Conferma eliminazione" : "Elimina"}
-        </button>
+        <Button full icon={Trash2} variant={confirmDelete ? "danger-solid" : "danger"} onClick={handleDelete} style={{ marginTop: 12 }}>
+          {confirmDelete ? "Conferma eliminazione" : "Elimina appuntamento"}
+        </Button>
       )}
     </Sheet>
   );

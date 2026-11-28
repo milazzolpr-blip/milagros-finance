@@ -40,7 +40,7 @@ export default function WorkspaceSwitcherSheet({ workspaces, currentWorkspaceId,
           value={nome}
           onChange={(e) => setNome(e.target.value)}
           placeholder="Nome (es. La mia attività)"
-          style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" }}
+          style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" }}
         />
         <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Tipo</div>
         <div className="flex flex-wrap gap-2 mb-4">

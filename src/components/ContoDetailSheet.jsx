@@ -85,9 +85,9 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
           </div>
           <div className="flex gap-2 mb-3">
             <input type="number" value={importo} onChange={(e) => setImporto(e.target.value)} placeholder="€"
-              style={{ width: 90, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 10px", fontSize: 13, color: C.text, outline: "none" }} />
+              style={{ width: 90, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 12px", fontSize: 16, color: C.text, outline: "none" }} />
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opzionale)"
-              style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "9px 10px", fontSize: 13, color: C.text, outline: "none" }} />
+              style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 12px", fontSize: 16, color: C.text, outline: "none" }} />
           </div>
           {error && <div className="text-xs mb-2" style={{ color: C.red }}>{error}</div>}
           <button onClick={handleAdd} disabled={saving} className="w-full font-semibold" style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: C.onFill, opacity: saving ? 0.6 : 1, marginBottom: 20, border: "none" }}>

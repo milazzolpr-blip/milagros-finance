@@ -62,9 +62,9 @@ export default function QuickAddListaSheet({ workspace, onClose, onSaved }) {
           </div>
 
           <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Nuovo elemento" onKeyDown={(e) => e.key === "Enter" && handleSave()}
-            style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 8, boxSizing: "border-box" }} />
+            style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none", marginBottom: 8, boxSizing: "border-box" }} />
           <input value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Serve andare in un posto specifico? (opzionale)" onKeyDown={(e) => e.key === "Enter" && handleSave()}
-            style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px", fontSize: 13, color: C.text, outline: "none", marginBottom: 16, boxSizing: "border-box" }} />
+            style={{ width: "100%", backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none", marginBottom: 16, boxSizing: "border-box" }} />
 
           <button onClick={handleSave} disabled={!valido || saving} className="w-full flex items-center justify-center gap-2 font-semibold" style={{
             padding: "13px 0", borderRadius: 12, fontSize: 14, border: "none",

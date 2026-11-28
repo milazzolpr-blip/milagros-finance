@@ -94,7 +94,7 @@ export default function MembriTab({ workspace, currentUserId }) {
                 <div className="text-xs truncate" style={{ color: C.muted }}>{m.user_email || "Invito in sospeso"}</div>
               </div>
               <select value={m.role} onChange={(e) => handleRoleChange(m.id, e.target.value, m.role)}
-                style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 11, color: C.text, outline: "none", flexShrink: 0 }}>
+                style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 10px", fontSize: 16, color: C.text, outline: "none", flexShrink: 0 }}>
                 {RUOLI.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
               </select>
               {m.user_id !== currentUserId && (
