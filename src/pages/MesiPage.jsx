@@ -1,21 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { C, euro, euroPlain, meseLabelFull, todayLocal, tint } from "../theme";
+import { C, euro, euroPlain, meseLabelFull, todayLocal } from "../theme";
+import { PageTitle, Button, Progress, EmptyState } from "../components/ds";
 import { CalendarCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import MeseDetailSheet from "../components/MeseDetailSheet";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
-
-function StatPill({ label, value, color }) {
-  return (
-    <div style={{ flex: 1, backgroundColor: `${tint(color, 0.08)}`, border: `1px solid ${tint(color, 0.20)}`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
-      <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 600, marginBottom: 3 }} className="uppercase">{label}</div>
-      <div style={{ fontSize: 12, fontWeight: 600, color, fontFamily: "var(--font-num)" }}>{value}</div>
-    </div>
-  );
-}
 
 export default function MesiPage() {
   const { workspace, refreshKey, bumpRefresh, isReader } = useOutletContext();
@@ -69,62 +61,54 @@ export default function MesiPage() {
 
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Storico</div>
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="font-bold" style={{ fontSize: 26 }}>Mesi</h1>
-        <button onClick={() => setRiepilogo(meseDaProporre(todayLocal()))} className="flex items-center gap-1.5 font-semibold"
-          style={{ minHeight: 40, padding: "0 14px", borderRadius: 9999, backgroundColor: C.purpleSoft, color: C.purple, border: "none", fontSize: 13 }}>
-          <CalendarCheck size={15} /> Riepilogo
-        </button>
-      </div>
+      <PageTitle title="Mesi" subtitle="Mese per mese, dal più recente"
+        action={<Button size="sm" variant="secondary" icon={CalendarCheck} onClick={() => setRiepilogo(meseDaProporre(todayLocal()))}>Riepilogo</Button>} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>}
+      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
       {!loading && mesi.length === 0 && (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>
-          Nessuna transazione registrata ancora. Una volta importati i dati o aggiunte le prime transazioni, qui vedrai lo storico mese per mese.
-        </div>
+        <EmptyState icon={CalendarCheck} title="Ancora nessun mese" text="Quando registri le prime spese o entrate, qui trovi il bilancio di ogni mese." />
       )}
 
-      {mesi.map((m) => {
-        const netto = m.entrate - m.spese;
-        const positivo = netto >= 0;
-        const borderColor = positivo ? "rgba(61,220,151,0.35)" : "rgba(251,113,133,0.35)";
-        return (
-          <button
-            key={m.mese}
-            onClick={() => setMeseSelezionato(m.mese)}
-            className="w-full text-left"
-            style={{ backgroundColor: C.panel, border: `1px solid ${borderColor}`, borderRadius: 16, padding: 14, marginBottom: 12, display: "block" }}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <span className="font-semibold" style={{ fontSize: 16, color: C.text }}>{meseLabelFull(m.mese)}</span>
-              <span className="font-semibold" style={{ fontSize: 16, color: positivo ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(netto)}</span>
-            </div>
-
-            <div className="flex gap-2 mb-3">
-              <StatPill label="Entrate" value={euroPlain(m.entrate)} color={C.green} />
-              <StatPill label="Spese" value={euroPlain(m.spese)} color={C.red} />
-              <StatPill label="Cumulativo" value={euroPlain(m.cumulativo)} color={C.violet} />
-            </div>
-
-            {members.length > 0 && (
-              <div className="flex flex-wrap gap-x-4 gap-y-1" style={{ fontSize: 11, color: C.muted }}>
-                {members.map((mem) => {
-                  const dati = m.perMembro[mem.id];
-                  if (!dati) return null;
-                  return (
-                    <span key={mem.id}>
-                      <span style={{ color: mem.colore || C.purple, fontWeight: 500 }}>{mem.display_name}</span>{" "}
-                      <span style={{ fontFamily: "var(--font-num)" }}>{euroPlain(dati.spese)}</span>
-                      <span style={{ color: C.green, marginLeft: 3 }}>↑{euroPlain(dati.entrate)}</span>
-                    </span>
-                  );
-                })}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {mesi.map((m) => {
+          const netto = m.entrate - m.spese;
+          const positivo = netto >= 0;
+          const pctSpeso = m.entrate > 0 ? Math.round((m.spese / m.entrate) * 100) : null;
+          return (
+            <button key={m.mese} onClick={() => setMeseSelezionato(m.mese)} className="w-full text-left"
+              style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: 16 }}>
+              <div className="flex items-baseline justify-between" style={{ gap: 8, marginBottom: 10 }}>
+                <span style={{ fontSize: 17, fontWeight: 700, color: C.text }}>{meseLabelFull(m.mese)}</span>
+                <span style={{ fontSize: 19, fontWeight: 800, color: positivo ? C.green : C.red }}>{euro(netto)}</span>
               </div>
-            )}
-          </button>
-        );
-      })}
+              <Progress auto value={m.spese} max={m.entrate || m.spese || 1} height={8} />
+              <div className="flex justify-between" style={{ fontSize: 13, marginTop: 8, gap: 8 }}>
+                <span style={{ color: C.muted }}>
+                  <span style={{ color: C.green, fontWeight: 700 }}>+{euroPlain(m.entrate)}</span>
+                  {"  "}<span style={{ color: C.red, fontWeight: 700 }}>−{euroPlain(m.spese)}</span>
+                </span>
+                <span style={{ color: C.muted }}>{pctSpeso != null ? `speso il ${pctSpeso}%` : "nessuna entrata"}</span>
+              </div>
+              {members.length > 0 && (
+                <div className="flex flex-wrap" style={{ gap: "4px 14px", marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}`, fontSize: 13 }}>
+                  {members.map((mem) => {
+                    const dati = m.perMembro[mem.id];
+                    if (!dati) return null;
+                    return (
+                      <span key={mem.id} className="flex items-center gap-1.5">
+                        <span style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: mem.colore || C.purple }} />
+                        <span style={{ color: C.text, fontWeight: 600 }}>{mem.display_name}</span>
+                        <span style={{ color: C.muted }}>−{euroPlain(dati.spese)}</span>
+                      </span>
+                    );
+                  })}
+                  <span style={{ marginLeft: "auto", color: C.muted }}>da sempre {euro(m.cumulativo)}</span>
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       {riepilogo && <RiepilogoMeseSheet workspace={workspace} meseIniziale={riepilogo} onClose={() => setRiepilogo(null)} />}
 

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { C, euro, euroPlain, meseLabelFull } from "../theme";
-import { Sheet, PillTabs } from "./ui";
+import { C, euro, euroPlain, meseLabelFull, tint } from "../theme";
+import { Sheet } from "./ui";
+import { Chips, Stat, Segmented, ListGroup, ListRow, Progress, EmptyState, Hint } from "./ds";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Search } from "lucide-react";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import TransactionModal from "./TransactionModal";
 
@@ -76,70 +78,60 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
     bumpRefresh?.();
   };
 
+  const entrateFiltrate = filtrate.filter((t) => t.tipo === "entrata").reduce((x, t) => x + Number(t.importo), 0);
+  const usciteFiltrate2 = filtrate.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
+
   return (
     <Sheet onClose={onClose} title={meseLabelFull(mese)}>
       {members.length > 1 && (
-        <PillTabs
-          options={[{ key: "tutti", label: "Tutti" }, ...members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore }))]}
-          value={filtroPersona} onChange={setFiltroPersona}
-        />
+        <Chips style={{ marginBottom: 14 }} value={filtroPersona} onChange={(k) => setFiltroPersona(k || "tutti")}
+          options={[{ key: "tutti", label: "Tutti" }, ...members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || C.purple, dot: true }))]} />
       )}
 
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>}
+      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>}
 
       {!loading && (
-        <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16, marginBottom: 16 }}>
-          <div className="flex items-center justify-between">
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">Totale filtrato</div>
-              <div className="font-bold" style={{ fontSize: 26, color: totaleFiltrato >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(totaleFiltrato)}</div>
-            </div>
-            <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">Transazioni</div>
-              <div className="font-semibold" style={{ fontSize: 18, color: C.text }}>{filtrate.length}</div>
-            </div>
+        <>
+          <div className="flex" style={{ gap: 8, marginBottom: 8 }}>
+            <Stat label="Entrate" value={euroPlain(entrateFiltrate)} color={C.green} />
+            <Stat label="Uscite" value={euroPlain(usciteFiltrate2)} color={C.red} />
           </div>
-        </div>
+          <div className="flex items-center justify-between" style={{ padding: "4px 4px 16px", fontSize: 14 }}>
+            <span style={{ color: C.muted }}>{filtrate.length} movimenti · saldo</span>
+            <span style={{ fontSize: 18, fontWeight: 800, color: totaleFiltrato >= 0 ? C.green : C.red }}>{euro(totaleFiltrato)}</span>
+          </div>
+        </>
       )}
 
       {!loading && giorni.length === 0 && (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "24px 0" }}>Nessuna transazione per questo filtro.</div>
+        <EmptyState icon={Search} title="Nessun movimento" text="Non ci sono movimenti per questo filtro." />
       )}
 
       {!loading && giorni.length > 0 && (
-        <div className="flex gap-2 mb-4">
-          {[{ k: "giorni", l: "Giorno per giorno" }, { k: "categorie", l: "Per categoria" }, { k: "modalita", l: "Per modalità" }].map((v) => {
-            const active = vista === v.k;
-            return (
-              <button key={v.k} onClick={() => setVista(v.k)} className="font-medium" style={{
-                padding: "7px 14px", borderRadius: 10, fontSize: 12,
-                backgroundColor: active ? C.violet : C.panel, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.violet : C.border}`,
-              }}>{v.l}</button>
-            );
-          })}
-        </div>
+        <Segmented value={vista} onChange={setVista} options={[
+          { key: "giorni", label: "Giorni" }, { key: "categorie", label: "Categorie" }, { key: "modalita", label: "Metodi" },
+        ]} />
       )}
 
       {vista === "categorie" && !loading && giorni.length > 0 && (
-        <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16 }}>
-          {categorieOrdinate.length === 0 && <div className="text-xs" style={{ color: C.muted }}>Nessuna uscita categorizzata per questo filtro.</div>}
+        <ListGroup style={{ padding: 10 }}>
+          {categorieOrdinate.length === 0 && <Hint style={{ padding: 8 }}>Nessuna uscita con categoria per questo filtro.</Hint>}
           {categorieOrdinate.map((c) => {
             const espansa = macroEspansa === c.name;
             return (
-              <div key={c.name} className="mb-3">
-                <button onClick={() => setMacroEspansa(espansa ? null : c.name)} className="w-full flex items-center gap-3" style={{ background: "none", border: "none", padding: 0, textAlign: "left" }}>
-                  <div className="flex-1" style={{ minWidth: 0 }}>
-                    <div className="flex justify-between text-xs mb-1"><span className="font-medium" style={{ color: C.text }}>{c.name}</span><span style={{ color: c.color, fontFamily: "var(--font-num)" }}>{euroPlain(c.amount)}</span></div>
-                    <div style={{ height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden" }}><div style={{ height: "100%", width: `${Math.min(c.pct * 2, 100)}%`, backgroundColor: c.color, borderRadius: 4 }} /></div>
-                  </div>
-                  <span className="text-xs" style={{ color: C.muted, flexShrink: 0 }}>{c.pct.toFixed(0)}%</span>
+              <div key={c.name}>
+                <button onClick={() => setMacroEspansa(espansa ? null : c.name)} aria-expanded={espansa} className="w-full text-left"
+                  style={{ background: "none", border: "none", padding: "10px 6px", borderRadius: 14 }}>
+                  <Progress value={c.amount} max={totaleUsciteFiltrate} color={c.color}
+                    label={<span className="flex items-center gap-1">{c.name}<ChevronRight size={14} style={{ color: C.muted, transform: espansa ? "rotate(90deg)" : "none", transition: "transform 0.15s" }} /></span>}
+                    right={`${euroPlain(c.amount)} · ${c.pct.toFixed(0)}%`} />
                 </button>
                 {espansa && (
-                  <div style={{ marginLeft: 12, marginTop: 8, borderLeft: `1px solid ${C.border}`, paddingLeft: 10 }}>
+                  <div style={{ margin: "0 6px 8px 14px", borderLeft: `2px solid ${tint(c.color, 0.45)}`, paddingLeft: 12 }}>
                     {c.micro.map((m) => (
-                      <div key={m.name} className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs" style={{ color: C.muted }}>{m.name}</span>
-                        <span className="text-xs" style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(m.amount)}</span>
+                      <div key={m.name} className="flex items-center justify-between" style={{ minHeight: 36, fontSize: 14 }}>
+                        <span style={{ color: C.muted }}>{m.name}</span>
+                        <span style={{ color: C.text, fontWeight: 600 }}>{euroPlain(m.amount)}</span>
                       </div>
                     ))}
                   </div>
@@ -147,69 +139,46 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
               </div>
             );
           })}
-        </div>
+        </ListGroup>
       )}
 
       {vista === "modalita" && !loading && giorni.length > 0 && (
-        <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16 }}>
-          {modalitaOrdinate.length === 0 && <div className="text-xs" style={{ color: C.muted }}>Nessuna transazione con modalità per questo filtro.</div>}
+        <ListGroup style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
+          {modalitaOrdinate.length === 0 && <Hint>Nessun movimento con metodo di pagamento per questo filtro.</Hint>}
           {modalitaOrdinate.map((m) => (
-            <div key={m.name} className="mb-3">
-              <div className="flex justify-between text-xs mb-1">
-                <span className="font-medium" style={{ color: C.text }}>{m.name}</span>
-                <span style={{ color: m.color, fontFamily: "var(--font-num)" }}>{euroPlain(m.totale)}</span>
-              </div>
-              <div style={{ height: 5, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden", marginBottom: 4 }}>
-                <div style={{ height: "100%", width: `${Math.min(m.pct * 2, 100)}%`, backgroundColor: m.color, borderRadius: 4 }} />
-              </div>
-              <div className="flex gap-3 text-xs" style={{ color: C.muted }}>
+            <div key={m.name}>
+              <Progress value={m.totale} max={totaleModalitaFiltrata} color={m.color} label={m.name} right={`${euroPlain(m.totale)} · ${m.pct.toFixed(0)}%`} />
+              <div className="flex" style={{ gap: 12, fontSize: 13, marginTop: 4 }}>
                 {m.entrate > 0 && <span style={{ color: C.green }}>+{euroPlain(m.entrate)}</span>}
-                {m.uscite > 0 && <span style={{ color: C.red }}>-{euroPlain(m.uscite)}</span>}
-                <span>{m.pct.toFixed(0)}% del totale</span>
+                {m.uscite > 0 && <span style={{ color: C.red }}>−{euroPlain(m.uscite)}</span>}
               </div>
             </div>
           ))}
-        </div>
+        </ListGroup>
       )}
 
       {vista === "giorni" && giorni.map((day) => {
         const items = byDay[day];
-        const dayTotal = items.reduce((s, t) => s + (t.tipo === "uscita" ? -Number(t.importo) : Number(t.importo)), 0);
+        const dayTotal = items.reduce((x, t) => x + (t.tipo === "uscita" ? -Number(t.importo) : Number(t.importo)), 0);
         return (
-          <div key={day} style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginBottom: 12 }}>
-            <div className="flex items-center justify-between" style={{ marginBottom: 12, paddingBottom: 12, borderBottom: `1px solid ${C.border}` }}>
-              <div>
-                <div className="font-medium" style={{ fontSize: 13, color: C.text }}>{giornoLabel(day)}</div>
-                <div style={{ fontSize: 11, color: C.muted, marginTop: 1 }}>{items.length} {items.length === 1 ? "transazione" : "transazioni"}</div>
-              </div>
-              <div className="font-bold" style={{ fontSize: 18, color: dayTotal >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(dayTotal)}</div>
+          <div key={day} style={{ marginBottom: 14 }}>
+            <div className="flex items-baseline justify-between" style={{ padding: "0 6px 6px" }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{giornoLabel(day)}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: dayTotal >= 0 ? C.green : C.red }}>{euro(dayTotal)}</span>
             </div>
-            <div className="space-y-3.5">
+            <ListGroup>
               {items.map((t) => {
                 const member = memberById[t.member_id];
                 return (
-                  <button key={t.id} onClick={() => setEditing(t)} className="w-full flex items-center gap-3" style={{ background: "none", border: "none", textAlign: "left", padding: 0 }}>
-                    <div style={{ width: 34, height: 34, borderRadius: 9999, backgroundColor: C.panel2, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: C.muted, fontSize: 13, fontWeight: 600 }}>
-                      {(t.macro_categoria || "?")[0].toUpperCase()}
-                    </div>
-                    <div className="flex-1" style={{ minWidth: 0 }}>
-                      <div className="text-sm truncate" style={{ color: C.text }}>{t.voce}</div>
-                      <div className="text-xs truncate" style={{ color: C.muted }}>
-                        {member && <span style={{ color: member.colore || C.purple }}>{member.display_name}</span>} · {t.macro_categoria}{t.micro_categoria ? ` · ${t.micro_categoria}` : ""}
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end" style={{ flexShrink: 0 }}>
-                      <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)" }}>
-                        {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
-                      </div>
-                      {t.modalita && (
-                        <div style={{ fontSize: 11, color: C.muted, backgroundColor: C.panel2, borderRadius: 9999, padding: "1px 7px", marginTop: 3, whiteSpace: "nowrap" }}>{t.modalita}</div>
-                      )}
-                    </div>
-                  </button>
+                  <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
+                    icon={t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={t.tipo === "uscita" ? C.red : C.green}
+                    title={t.voce}
+                    subtitle={[member?.display_name, t.micro_categoria || t.macro_categoria].filter(Boolean).join(" · ")}
+                    right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightColor={t.tipo === "uscita" ? C.red : C.green}
+                    rightSub={t.modalita || null} />
                 );
               })}
-            </div>
+            </ListGroup>
           </div>
         );
       })}

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Plus } from "lucide-react";
-import { C, euro } from "../theme";
+import { Plus, FolderOpen } from "lucide-react";
+import { PageTitle, Button, EmptyState } from "../components/ds";
+import { dataBreve } from "../lib/date";
+import { C, euro, tint } from "../theme";
 import { supabase } from "../lib/supabase";
 import CapitoloDetailSheet from "../components/CapitoloDetailSheet";
 import NewCapitoloSheet from "../components/NewCapitoloSheet";
@@ -39,37 +41,44 @@ export default function CapitoliPage() {
 
   if (!workspace) return null;
 
+  const intervallo = (c) => {
+    if (!c.data_inizio && !c.data_fine) return null;
+    if (c.data_inizio && c.data_fine) return `${dataBreve(c.data_inizio)} – ${dataBreve(c.data_fine)}`;
+    return dataBreve(c.data_inizio || c.data_fine);
+  };
+
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Gestione</div>
-      <h1 className="font-bold mb-5" style={{ fontSize: 26 }}>Capitoli di Spesa</h1>
+      <PageTitle title="Capitoli" subtitle="Viaggi, progetti e spese da tenere a parte"
+        action={!isReader && capitoli.length > 0 ? <Button size="sm" icon={Plus} onClick={() => setShowNuovo(true)}>Nuovo</Button> : null} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>}
+      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
       {!loading && capitoli.length === 0 && (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "24px 0" }}>Nessun capitolo ancora. Creane uno per raggruppare le spese di un viaggio o progetto.</div>
+        <EmptyState icon={FolderOpen} title="Crea il primo capitolo"
+          text="Un capitolo raccoglie le spese di un viaggio, un trasloco o un progetto, per vederne il totale a parte."
+          action={!isReader && <Button variant="primary" icon={Plus} onClick={() => setShowNuovo(true)}>Nuovo capitolo</Button>} />
       )}
 
-      {capitoli.map((c) => (
-        <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left flex items-center gap-3"
-          style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, marginBottom: 10 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: (c.colore || C.violet) + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>{c.icona || "📁"}</div>
-          <div className="flex-1" style={{ minWidth: 0 }}>
-            <div className="font-medium text-sm" style={{ color: C.text }}>{c.nome}</div>
-            {c.descrizione && <div className="text-xs truncate" style={{ color: C.muted }}>{c.descrizione}</div>}
-            {(c.data_inizio || c.data_fine) && <div className="text-xs" style={{ color: C.muted }}>{c.data_inizio} – {c.data_fine}</div>}
-          </div>
-          <div style={{ textAlign: "right", flexShrink: 0 }}>
-            <div className="font-semibold text-sm" style={{ color: c._totale >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(c._totale)}</div>
-            <div className="text-xs" style={{ color: C.muted }}>{c._count} {c._count === 1 ? "voce" : "voci"}</div>
-          </div>
-        </button>
-      ))}
-
-      {!isReader && (
-        <button onClick={() => setShowNuovo(true)} className="w-full flex items-center justify-center gap-2" style={{ border: `1px dashed ${C.border}`, borderRadius: 16, padding: 14, color: C.muted, background: "none" }}>
-          <Plus size={16} /><span className="text-sm font-medium">Nuovo capitolo</span>
-        </button>
-      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {capitoli.map((c) => {
+          const col = c.colore || C.violet;
+          return (
+            <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left"
+              style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: 16, display: "flex", gap: 14, alignItems: "center" }}>
+              <div style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: tint(col, 0.16), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0 }}>{c.icona || "📁"}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="truncate" style={{ fontSize: 16, fontWeight: 700, color: C.text }}>{c.nome}</div>
+                {c.descrizione && <div className="truncate" style={{ fontSize: 13, color: C.muted, marginTop: 1 }}>{c.descrizione}</div>}
+                {intervallo(c) && <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>{intervallo(c)}</div>}
+              </div>
+              <div style={{ textAlign: "right", flexShrink: 0 }}>
+                <div style={{ fontSize: 17, fontWeight: 800, color: c._totale >= 0 ? C.green : C.red }}>{euro(c._totale)}</div>
+                <div style={{ fontSize: 12, color: C.muted }}>{c._count} {c._count === 1 ? "movimento" : "movimenti"}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
       {selezionato && (
         <CapitoloDetailSheet capitolo={selezionato} workspace={workspace} members={members} onClose={() => setSelezionato(null)} bumpRefresh={bumpRefresh} readOnly={isReader} />
