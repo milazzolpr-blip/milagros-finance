@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { C, euro, euroPlain, meseLabelFull } from "../theme";
+import { C, euro, euroPlain, meseLabelFull, todayLocal } from "../theme";
+import { CalendarCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import MeseDetailSheet from "../components/MeseDetailSheet";
+import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
+import { meseDaProporre } from "../lib/riepilogoMese";
 
 function StatPill({ label, value, color }) {
   return (
@@ -20,6 +23,7 @@ export default function MesiPage() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [meseSelezionato, setMeseSelezionato] = useState(null);
+  const [riepilogo, setRiepilogo] = useState(null); // mese "YYYY-MM" aperto nel riepilogo
 
   useEffect(() => {
     if (!workspace) return;
@@ -66,7 +70,13 @@ export default function MesiPage() {
   return (
     <div>
       <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">Storico</div>
-      <h1 className="font-bold mb-5" style={{ fontSize: 26 }}>Mesi</h1>
+      <div className="flex items-center justify-between mb-5">
+        <h1 className="font-bold" style={{ fontSize: 26 }}>Mesi</h1>
+        <button onClick={() => setRiepilogo(meseDaProporre(todayLocal()))} className="flex items-center gap-1.5 font-semibold"
+          style={{ minHeight: 40, padding: "0 14px", borderRadius: 9999, backgroundColor: C.purpleSoft, color: C.purple, border: "none", fontSize: 13 }}>
+          <CalendarCheck size={15} /> Riepilogo
+        </button>
+      </div>
 
       {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>}
       {!loading && mesi.length === 0 && (
@@ -115,6 +125,8 @@ export default function MesiPage() {
           </button>
         );
       })}
+
+      {riepilogo && <RiepilogoMeseSheet workspace={workspace} meseIniziale={riepilogo} onClose={() => setRiepilogo(null)} />}
 
       {meseSelezionato && (
         <MeseDetailSheet

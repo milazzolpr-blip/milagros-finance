@@ -1,15 +1,37 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, AlertTriangle, Receipt } from "lucide-react";
-import { C, euro, euroPlain, todayLocal } from "../theme";
+import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, AlertTriangle, Receipt, CalendarCheck } from "lucide-react";
+import { C, euro, euroPlain, todayLocal, meseLabelFull } from "../theme";
 import { Card, SectionLabel } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { currentMonthLocal, addMonthsToMonth } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
+import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
+import { meseDaProporre } from "../lib/riepilogoMese";
 
 const currentMonthStr = () => currentMonthLocal();
 const prevMonthStr = () => addMonthsToMonth(currentMonthLocal(), -1);
+
+function RiepilogoCard({ onClick }) {
+  const mese = meseDaProporre(todayLocal());
+  const chiuso = mese !== todayLocal().slice(0, 7);
+  return (
+    <button onClick={onClick} className="w-full flex items-center gap-3 text-left"
+      style={{ backgroundColor: C.purpleSoft, border: `1px solid ${C.purple}`, borderRadius: 14, padding: 14, marginBottom: 16 }}>
+      <div style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: C.panel, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <CalendarCheck size={18} style={{ color: C.purple }} />
+      </div>
+      <div style={{ flex: 1 }}>
+        <div className="font-semibold" style={{ fontSize: 15, color: C.text }}>
+          {chiuso ? `Il riepilogo di ${meseLabelFull(mese).split(" ")[0].toLowerCase()} è pronto` : `Riepilogo di ${meseLabelFull(mese).split(" ")[0].toLowerCase()}`}
+        </div>
+        <div style={{ fontSize: 13, color: C.muted }}>{chiuso ? "Com'è andato il mese, da guardare insieme" : "Com'è andato il mese finora"}</div>
+      </div>
+      <ChevronRight size={18} style={{ color: C.purple }} />
+    </button>
+  );
+}
 
 function MetricaPill({ label, value, color }) {
   return (
@@ -43,6 +65,7 @@ export default function HomePage() {
   const [editing, setEditing] = useState(null);
   const [scadenzeDaPagare, setScadenzeDaPagare] = useState(0);
   const [dettagliCapacita, setDettagliCapacita] = useState(false);
+  const [riepilogoAperto, setRiepilogoAperto] = useState(false);
 
   useEffect(() => {
     if (!workspace) return;
@@ -199,6 +222,7 @@ export default function HomePage() {
   return (
     <div>
       <h1 className="font-bold mb-4" style={{ fontSize: 26 }}>Dashboard</h1>
+      <RiepilogoCard onClick={() => setRiepilogoAperto(true)} />
 
       {loading ? (
         <div style={{ color: C.muted, fontSize: 13, padding: "40px 0", textAlign: "center" }}>Caricamento...</div>
@@ -488,6 +512,9 @@ export default function HomePage() {
         </>
       )}
 
+      {riepilogoAperto && (
+        <RiepilogoMeseSheet workspace={workspace} meseIniziale={meseDaProporre(todayLocal())} onClose={() => setRiepilogoAperto(false)} />
+      )}
       {editing && (
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={isReader} />
       )}
