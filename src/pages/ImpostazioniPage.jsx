@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { LogOut, Sun, Moon, Palette, RefreshCw, Plus } from "lucide-react";
-import { C, applyTheme, tint } from "../theme";
+import { C, applyTheme } from "../theme";
 import { Card } from "../components/ui";
+import { PageTitle, SectionHeader, ListRow } from "../components/ds";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import MembriTab from "../components/MembriTab";
@@ -10,9 +11,9 @@ import GoogleCalendarImportSheet from "../components/GoogleCalendarImportSheet";
 import { useToast } from "../contexts/ToastContext";
 
 const TEMI = [
-  { key: "scuro", nome: "Scuro", desc: "Sfondo nero, testo bianco ad alto contrasto", Icon: Moon, disponibile: true },
-  { key: "chiaro", nome: "Chiaro", desc: "Sfondo bianco, testo nero ad alto contrasto", Icon: Sun, disponibile: true },
-  { key: "personalizzato", nome: "Personalizzato", desc: "Scegli tu il colore di accento dell'app", Icon: Palette, disponibile: true },
+  { key: "scuro", nome: "Orbita scuro", desc: "Indaco profondo e arancio solare", Icon: Moon, disponibile: true },
+  { key: "chiaro", nome: "Orbita chiaro", desc: "Luminoso, per il giorno", Icon: Sun, disponibile: true },
+  { key: "personalizzato", nome: "Il tuo colore", desc: "Orbita scuro con il colore principale che scegli tu", Icon: Palette, disponibile: true },
 ];
 
 const SWATCH_ACCENTO = ["#8b7cf6", "#3ddc97", "#38bdf8", "#f5b942", "#fb7185", "#e879f9", "#fb923c", "#22d3ee"];
@@ -41,8 +42,7 @@ export default function ImpostazioniPage() {
 
   return (
     <div>
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 4 }} className="uppercase">App</div>
-      <h1 className="font-bold mb-5" style={{ fontSize: 26 }}>Impostazioni</h1>
+      <PageTitle title="Impostazioni" subtitle="Profilo, casa, membri e preferenze" />
 
       <SezioneLabel>Profilo</SezioneLabel>
       <div style={{ marginBottom: 28 }}><ProfiloTab member={member} user={user} signOut={signOut} workspace={workspace} isAdmin={isAdmin} apriSwitcherWorkspace={apriSwitcherWorkspace} /></div>
@@ -72,7 +72,7 @@ export default function ImpostazioniPage() {
 }
 
 function SezioneLabel({ children }) {
-  return <div style={{ fontSize: 11, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, marginBottom: 8, marginTop: 4 }} className="uppercase">{children}</div>;
+  return <SectionHeader title={children} color={C.purple} style={{ margin: "8px 0 12px" }} />;
 }
 
 const RUOLI_INFO = {
@@ -371,43 +371,11 @@ function WorkspaceGeneraleTab({ workspace, isAdmin, member }) {
 }
 
 function SincronizzazioneEsterna({ workspace, member }) {
-  const [messaggio, setMessaggio] = useState("");
   const [showImportGoogle, setShowImportGoogle] = useState(false);
-  const servizi = [
-    { key: "apple", nome: "Apple Calendario", colore: "#8b93a7", requisito: "Apple non offre un'API di sincronizzazione diretta come Google — la strada più realistica è l'export in formato .ics, non un collegamento live." },
-    { key: "outlook", nome: "Microsoft Outlook", colore: "#0078D4", requisito: "Serve registrare l'app su Microsoft Entra ID (Azure) con permessi Calendars.Read prima che questo pulsante possa funzionare davvero." },
-  ];
   return (
-    <Card eyebrow="Sincronizzazione calendari esterni">
-      <div className="flex items-center gap-3 mb-3" style={{ paddingBottom: 12, borderBottom: `1px solid ${C.border}` }}>
-        <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: "#4285F422", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <RefreshCw size={13} style={{ color: "#4285F4" }} />
-        </div>
-        <div className="flex-1">
-          <div className="text-sm" style={{ color: C.text }}>Google Calendar</div>
-          <div className="text-xs" style={{ color: C.muted }}>Importa i tuoi appuntamenti (una tantum)</div>
-        </div>
-        <button onClick={() => setShowImportGoogle(true)} className="text-xs font-semibold" style={{ padding: "7px 14px", borderRadius: 9999, backgroundColor: C.purple, color: C.onFill, border: "none" }}>
-          Importa
-        </button>
-      </div>
-
-      <div className="text-xs mb-3" style={{ color: C.muted }}>Gli altri servizi richiedono ancora una configurazione — tocca "Dettagli" per sapere cosa serve.</div>
-      <div className="space-y-2">
-        {servizi.map((s) => (
-          <div key={s.key} className="flex items-center gap-3">
-            <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${tint(s.colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <RefreshCw size={13} style={{ color: s.colore }} />
-            </div>
-            <span className="text-sm flex-1" style={{ color: C.text }}>{s.nome}</span>
-            <button onClick={() => setMessaggio(messaggio === s.requisito ? "" : s.requisito)} className="text-xs font-medium" style={{ padding: "6px 12px", borderRadius: 9999, backgroundColor: C.panel2, color: C.muted, border: `1px solid ${C.border}` }}>
-              Dettagli
-            </button>
-          </div>
-        ))}
-      </div>
-      {messaggio && <div className="text-xs mt-3" style={{ color: C.amber, backgroundColor: "rgba(251,191,36,0.1)", border: `1px solid ${C.amber}`, borderRadius: 8, padding: "8px 10px" }}>{messaggio}</div>}
-
+    <Card eyebrow="Calendari esterni">
+      <ListRow icon={RefreshCw} color={C.sky} title="Google Calendar" subtitle="Porta qui i tuoi eventi e tienili allineati"
+        onClick={() => setShowImportGoogle(true)} style={{ padding: "6px 0" }} />
       {showImportGoogle && (
         <GoogleCalendarImportSheet workspace={workspace} member={member} onClose={() => setShowImportGoogle(false)} onImported={() => {}} />
       )}
