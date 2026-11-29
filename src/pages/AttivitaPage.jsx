@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Plus, MapPin, CheckSquare, Square, Trash2, ListChecks, ExternalLink, Baby, CalendarPlus } from "lucide-react";
+import { Plus, MapPin, CheckSquare, Square, Trash2, ListChecks, ExternalLink, Baby, CalendarPlus, Pencil } from "lucide-react";
 import { C, todayLocal, tint } from "../theme";
 import { PillTabs, Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
@@ -203,6 +203,11 @@ function ListeTab({ workspace, member, isReader }) {
   }, [workspace.id]);
 
   useEffect(() => { load(); }, [load]);
+  // Ricarica dopo un "Annulla" (es. lista eliminata e ripristinata).
+  useEffect(() => {
+    window.addEventListener(EVENTO_DATI_CAMBIATI, load);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, load);
+  }, [load]);
 
   const handleCrea = async () => {
     if (!nomeLista.trim()) return;
@@ -299,6 +304,41 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   const daFare = articoli.filter((x) => !x.completato);
   const fatti = articoli.filter((x) => x.completato);
 
+  // ---------- Rinomina ed elimina la lista ----------
+  const [nomeLista, setNomeLista] = useState(lista.nome);
+  const [rinomina, setRinomina] = useState(false);
+  const [nuovoNome, setNuovoNome] = useState(lista.nome);
+  const [confermaElimina, setConfermaElimina] = useState(false);
+
+  const salvaNome = async () => {
+    const nome = nuovoNome.trim();
+    if (!nome) return;
+    const { error } = await supabase.from("liste").update({ nome }).eq("id", lista.id);
+    if (error) { showToast("Non riuscito: " + error.message, "error"); return; }
+    setNomeLista(nome);
+    setRinomina(false);
+    showToast("Lista rinominata");
+  };
+
+  const eliminaLista = async () => {
+    if (!confermaElimina) { setConfermaElimina(true); return; }
+    // Gli elementi spariscono insieme alla lista (cascade): li salviamo per poter annullare.
+    const { data: elementi } = await supabase.from("liste_articoli").select("*").eq("lista_id", lista.id);
+    const { data: righe, error } = await supabase.from("liste").delete().eq("id", lista.id).select();
+    if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+    onClose();
+    showToast(`Lista "${nomeLista}" eliminata`, "success", {
+      actionLabel: "Annulla",
+      onAction: async () => {
+        const { error: e1 } = await supabase.from("liste").insert(righe);
+        if (!e1 && elementi?.length) await supabase.from("liste_articoli").insert(elementi);
+        if (e1) { showToast("Ripristino non riuscito: " + e1.message, "error"); return; }
+        showToast("Lista ripristinata");
+        segnalaDatiCambiati();
+      },
+    });
+  };
+
   const svuotaFatti = async () => {
     const ids = fatti.map((x) => x.id);
     const { data: righe, error } = await supabase.from("liste_articoli").delete().in("id", ids).select();
@@ -335,7 +375,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   );
 
   return (
-    <Sheet onClose={onClose} title={lista.nome}>
+    <Sheet onClose={onClose} title={nomeLista}>
       {tuttiPresi && !isReader && workspace && member && !spesaRegistrata && (
         <Notice tone="ok" icon={CheckSquare} action={<Button size="sm" variant="success" onClick={() => setRegistraSpesa(true)}>Registra spesa</Button>}>
           Lista completata! Vuoi registrare la spesa?
@@ -375,6 +415,24 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
           </div>
           <ListGroup>{fatti.map(riga)}</ListGroup>
         </>
+      )}
+
+      {!isReader && (
+        <div style={{ marginTop: 24, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: C.muted, marginBottom: 10 }}>Gestisci la lista</div>
+          {rinomina ? (
+            <div className="flex" style={{ gap: 8, marginBottom: 10 }}>
+              <TextInput value={nuovoNome} onChange={(e) => setNuovoNome(e.target.value)} autoFocus aria-label="Nuovo nome della lista"
+                onKeyDown={(e) => e.key === "Enter" && salvaNome()} />
+              <Button variant="primary" onClick={salvaNome} disabled={!nuovoNome.trim()} style={{ flexShrink: 0 }}>Salva</Button>
+            </div>
+          ) : (
+            <Button full icon={Pencil} onClick={() => { setNuovoNome(nomeLista); setRinomina(true); }} style={{ marginBottom: 10 }}>Rinomina</Button>
+          )}
+          <Button full icon={Trash2} variant={confermaElimina ? "danger-solid" : "danger"} onClick={eliminaLista}>
+            {confermaElimina ? `Conferma: elimina "${nomeLista}"${articoli.length ? ` e ${articoli.length} ${articoli.length === 1 ? "elemento" : "elementi"}` : ""}` : "Elimina lista"}
+          </Button>
+        </div>
       )}
     </Sheet>
   );
