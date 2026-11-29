@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Copy, Ticket, X, UserX } from "lucide-react";
+import { Ticket, X, UserX, Share2, Check } from "lucide-react";
 import { C } from "../theme";
 import { Card } from "./ui";
+import { Avatar, Button, Hint } from "./ds";
 import { supabase } from "../lib/supabase";
 import { generateInviteCode } from "../lib/inviteCode";
 import { useToast } from "../contexts/ToastContext";
@@ -43,7 +44,11 @@ export default function MembriTab({ workspace, currentUserId }) {
     }
   };
 
+  const [daRimuovere, setDaRimuovere] = useState(null);
   const handleRemove = async (memberId) => {
+    // Primo tocco: chiede conferma. Secondo tocco: rimuove.
+    if (daRimuovere !== memberId) { setDaRimuovere(memberId); setTimeout(() => setDaRimuovere((x) => (x === memberId ? null : x)), 4000); return; }
+    setDaRimuovere(null);
     const { error } = await supabase.from("workspace_members").update({ status: "removed" }).eq("id", memberId);
     if (error) { showToast("Rimozione non riuscita: " + error.message, "error"); return; }
     showToast("Membro rimosso");
@@ -78,64 +83,69 @@ export default function MembriTab({ workspace, currentUserId }) {
     setTimeout(() => setCopiedCode(null), 1800);
   };
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>;
+  // Condivide il codice con WhatsApp / Messaggi (menu del telefono); se non disponibile, lo copia.
+  const handleShare = async (code) => {
+    const testo = `Entra nella nostra casa su F.A.M. con questo codice: ${code}`;
+    if (navigator.share) {
+      try { await navigator.share({ text: testo }); return; } catch { /* annullato: si copia */ }
+    }
+    handleCopy(code);
+    showToast("Codice copiato");
+  };
+
+  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
+
+  const bottoneIcona = { width: 44, height: 44, borderRadius: 14, backgroundColor: C.panel2, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
 
   return (
     <>
-      <Card eyebrow="Membri" style={{ marginBottom: 10 }}>
-        <div className="space-y-3">
+      <Card eyebrow={`Membri · ${members.length}`} style={{ marginBottom: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {members.map((m) => (
-            <div key={m.id} className="flex items-center gap-3">
-              <div style={{ width: 32, height: 32, borderRadius: 9999, backgroundColor: m.colore || C.purple, display: "flex", alignItems: "center", justifyContent: "center", color: C.onFill, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
-                {m.display_name?.[0]?.toUpperCase() || "?"}
+            <div key={m.id} className="flex items-center" style={{ gap: 12 }}>
+              <Avatar name={m.display_name} color={m.colore || C.purple} size={40} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="truncate" style={{ fontSize: 15, fontWeight: 700 }}>{m.display_name}{m.user_id === currentUserId && " (tu)"}</div>
+                <div className="truncate" style={{ fontSize: 13, color: C.muted }}>{m.user_email || "Invito in sospeso"}</div>
               </div>
-              <div className="flex-1" style={{ minWidth: 0 }}>
-                <div className="text-sm font-medium truncate" style={{ color: C.text }}>{m.display_name}{m.user_id === currentUserId && " (tu)"}</div>
-                <div className="text-xs truncate" style={{ color: C.muted }}>{m.user_email || "Invito in sospeso"}</div>
-              </div>
-              <select value={m.role} onChange={(e) => handleRoleChange(m.id, e.target.value, m.role)}
-                style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 10px", fontSize: 16, color: C.text, outline: "none", flexShrink: 0 }}>
+              <select value={m.role} onChange={(e) => handleRoleChange(m.id, e.target.value, m.role)} aria-label={`Ruolo di ${m.display_name}`}
+                style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "10px 10px", minHeight: 44, fontSize: 16, color: C.text, outline: "none", flexShrink: 0 }}>
                 {RUOLI.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
               </select>
               {m.user_id !== currentUserId && (
-                <button onClick={() => handleRemove(m.id)} aria-label="Rimuovi membro" title="Rimuovi" style={{ background: "none", border: "none", flexShrink: 0 }}>
-                  <UserX size={15} style={{ color: C.red }} />
-                </button>
+                daRimuovere === m.id
+                  ? <Button size="sm" variant="danger-solid" onClick={() => handleRemove(m.id)}>Conferma</Button>
+                  : <button onClick={() => handleRemove(m.id)} aria-label={`Rimuovi ${m.display_name}`} title="Rimuovi" style={bottoneIcona}>
+                      <UserX size={18} style={{ color: C.red }} />
+                    </button>
               )}
             </div>
           ))}
         </div>
       </Card>
 
-      <Card eyebrow="Inviti">
-        <div className="text-xs mb-3" style={{ color: C.muted }}>
-          Genera un codice e condividilo (WhatsApp, messaggio) — chi lo inserisce entra automaticamente come "Membro" (puoi cambiargli ruolo dopo).
-        </div>
-
+      <Card eyebrow="Invita qualcuno">
+        <Hint style={{ marginBottom: 12 }}>Crea un codice e mandalo: chi lo inserisce entra come "Membro" (puoi cambiare il ruolo dopo).</Hint>
         {invites.length > 0 && (
-          <div className="space-y-2 mb-3">
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
             {invites.map((inv) => (
-              <div key={inv.id} className="flex items-center gap-2">
-                <div className="flex-1 flex items-center gap-2" style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 12px" }}>
-                  <Ticket size={13} style={{ color: C.green, flexShrink: 0 }} />
-                  <span style={{ fontFamily: "var(--font-num)", fontSize: 14, letterSpacing: "0.1em", color: C.text }}>{inv.code}</span>
-                  <span className="text-xs" style={{ color: C.muted, marginLeft: "auto" }}>{inv.uses_count} usi</span>
+              <div key={inv.id} className="flex items-center" style={{ gap: 8 }}>
+                <div className="flex items-center" style={{ flex: 1, minWidth: 0, gap: 8, minHeight: 48, backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "0 14px" }}>
+                  <Ticket size={16} style={{ color: C.green, flexShrink: 0 }} />
+                  <span style={{ fontSize: 17, fontWeight: 800, letterSpacing: "0.12em", color: C.text }}>{inv.code}</span>
+                  <span style={{ fontSize: 12, color: C.muted, marginLeft: "auto" }}>{inv.uses_count} {inv.uses_count === 1 ? "uso" : "usi"}</span>
                 </div>
-                <button onClick={() => handleCopy(inv.code)} aria-label="Copia codice" title="Copia" style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: C.panel2, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Copy size={13} style={{ color: copiedCode === inv.code ? C.green : C.muted }} />
+                <button onClick={() => handleShare(inv.code)} aria-label="Condividi codice" title="Condividi" style={bottoneIcona}>
+                  {copiedCode === inv.code ? <Check size={18} style={{ color: C.green }} /> : <Share2 size={18} style={{ color: C.text }} />}
                 </button>
-                <button onClick={() => handleRevoke(inv.id)} aria-label="Revoca codice" title="Revoca" style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: C.panel2, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <X size={13} style={{ color: C.red }} />
+                <button onClick={() => handleRevoke(inv.id)} aria-label="Revoca codice" title="Revoca" style={bottoneIcona}>
+                  <X size={18} style={{ color: C.red }} />
                 </button>
               </div>
             ))}
           </div>
         )}
-
-        <button onClick={handleGenerateInvite} disabled={generating} className="w-full flex items-center justify-center gap-2 font-medium"
-          style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: C.onFill, border: "none", opacity: generating ? 0.6 : 1 }}>
-          <Ticket size={14} /> {generating ? "Generazione..." : "Genera nuovo codice"}
-        </button>
+        <Button full variant={invites.length ? "secondary" : "primary"} icon={Ticket} onClick={handleGenerateInvite} loading={generating}>Crea un codice invito</Button>
       </Card>
     </>
   );

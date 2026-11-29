@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet, PiggyBank } from "lucide-react";
-import { C, tint } from "../theme";
+import { C } from "../theme";
 import { Sheet } from "./ui";
+import { Button, Hint, EmptyState, ListGroup, ListRow } from "./ds";
+import { dataBreve, toISODate } from "../lib/date";
 import { supabase } from "../lib/supabase";
 
 const ICONE = { scadenza: Receipt, turno: Clock, evento: CalendarPlus, figlio: Baby, richiesta_admin: ShieldAlert, transazione: Wallet, budget: PiggyBank };
@@ -39,45 +41,23 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
 
   return (
     <Sheet onClose={onClose} title="Notifiche" right={
-      notifiche.length > 0 ? (
-        <button onClick={handleSegnaTutteLette} className="text-xs font-medium" style={{ color: C.purple, background: "none", border: "none" }}>
-          Segna tutte lette
-        </button>
-      ) : null
+      notifiche.length > 0 ? <Button size="sm" variant="ghost" onClick={handleSegnaTutteLette}>Segna lette</Button> : null
     }>
-      <div className="text-xs mb-4" style={{ color: C.muted }}>
-        Promemoria interni all'app — li vedi quando la apri, non sono notifiche del telefono.
-      </div>
-
-      {loading && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>}
+      {loading && <Hint style={{ textAlign: "center", padding: "30px 0" }}>Caricamento…</Hint>}
 
       {!loading && notifiche.length === 0 && (
-        <div className="flex flex-col items-center gap-2" style={{ padding: "40px 0", color: C.muted }}>
-          <BellOff size={28} />
-          <span className="text-sm">Nessuna notifica per ora.</span>
-        </div>
+        <EmptyState icon={BellOff} color={C.muted} title="Tutto letto" text="Qui arrivano promemoria, avvisi sul budget e le novità dagli altri membri della casa." />
       )}
 
-      <div className="space-y-2.5">
-        {notifiche.map((n) => {
-          const Icon = ICONE[n.entity_type] || CalendarPlus;
-          const colore = COLORI[n.entity_type] || C.violet;
-          return (
-            <button key={n.id} onClick={() => handleTap(n)} className="w-full flex items-start gap-3 text-left" style={{
-              backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: 10,
-            }}>
-              <div style={{ width: 30, height: 30, borderRadius: 9999, backgroundColor: `${tint(colore, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <Icon size={14} style={{ color: colore }} />
-              </div>
-              <div className="flex-1" style={{ minWidth: 0 }}>
-                <div className="text-sm truncate" style={{ color: C.text }}>{n.title}</div>
-                <div className="text-xs" style={{ color: C.muted }}>{n.body}</div>
-              </div>
-              <div style={{ width: 7, height: 7, borderRadius: 9999, backgroundColor: colore, flexShrink: 0, marginTop: 6 }} />
-            </button>
-          );
-        })}
-      </div>
+      {notifiche.length > 0 && (
+        <ListGroup>
+          {notifiche.map((n) => (
+            <ListRow key={n.id} onClick={() => handleTap(n)} icon={ICONE[n.entity_type] || CalendarPlus} color={COLORI[n.entity_type] || C.violet}
+              title={n.title} subtitle={n.body} rightSub={n.created_at ? dataBreve(toISODate(new Date(n.created_at))) : null} />
+          ))}
+        </ListGroup>
+      )}
+      <Hint style={{ marginTop: 14, textAlign: "center" }}>Le notifiche compaiono quando apri l'app: non arrivano sul telefono ad app chiusa.</Hint>
     </Sheet>
   );
 }

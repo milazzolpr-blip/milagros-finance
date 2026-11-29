@@ -2,6 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
 import { C, euroPlain } from "../theme";
 import { Sheet } from "./ui";
+import { TextInput, Hint, EmptyState, Stat, ListGroup, ListRow } from "./ds";
+import { dataBreve } from "../lib/date";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
 
@@ -10,6 +13,7 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [aggiorna, setAggiorna] = useState(0);
 
   useEffect(() => {
     if (!query || query.trim().length < 2) {
@@ -18,62 +22,60 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
     }
     let cancelled = false;
     setLoading(true);
+    // Virgole e parentesi rompono il filtro "or" di Supabase: le togliamo dal testo cercato.
+    const q = query.trim().replace(/[,()%*]/g, " ").trim();
     const handle = setTimeout(async () => {
       const { data } = await supabase
         .from("transactions")
         .select("*")
         .eq("workspace_id", workspace.id)
-        .or(`voce.ilike.%${query}%,micro_categoria.ilike.%${query}%,macro_categoria.ilike.%${query}%`)
+        .or(`voce.ilike.%${q}%,micro_categoria.ilike.%${q}%,macro_categoria.ilike.%${q}%`)
         .order("date", { ascending: false })
-        .limit(50);
+        .limit(200);
       if (cancelled) return;
       setResults(data || []);
       setLoading(false);
     }, 350);
     return () => { cancelled = true; clearTimeout(handle); };
-  }, [query, workspace.id]);
+  }, [query, workspace.id, aggiorna]);
 
   const handleEditDone = () => {
     setEditing(null);
     bumpRefresh?.();
-    setQuery((q) => q);
+    setAggiorna((n) => n + 1);
   };
 
+  const uscite = results.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
+  const entrate = results.filter((t) => t.tipo === "entrata").reduce((x, t) => x + Number(t.importo), 0);
+
   return (
-    <Sheet onClose={onClose} title="Cerca transazioni">
-      <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: "10px 14px" }}>
-        <SearchIcon size={15} style={{ color: C.muted, flexShrink: 0 }} />
-        <input
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nome, categoria..."
-          style={{ background: "transparent", border: "none", outline: "none", fontSize: 16, color: C.text, width: "100%" }}
-        />
-      </div>
+    <Sheet onClose={onClose} title="Cerca">
+      <TextInput icon={SearchIcon} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Benzina, Esselunga, Casa…" aria-label="Cerca nelle transazioni" />
 
-      {query.trim().length > 0 && query.trim().length < 2 && (
-        <div className="text-xs" style={{ color: C.muted, padding: "8px 4px" }}>Scrivi almeno 2 caratteri.</div>
-      )}
-      {loading && <div className="text-xs" style={{ color: C.muted, padding: "8px 4px" }}>Ricerca...</div>}
+      <div style={{ minHeight: 8 }} />
+      {query.trim().length > 0 && query.trim().length < 2 && <Hint>Scrivi almeno 2 lettere.</Hint>}
+      {loading && <Hint>Ricerca…</Hint>}
       {!loading && query.trim().length >= 2 && results.length === 0 && (
-        <div className="text-xs" style={{ color: C.muted, padding: "8px 4px" }}>Nessun risultato per "{query}".</div>
+        <EmptyState icon={SearchIcon} color={C.muted} title="Nessun risultato" text={`Niente con "${query.trim()}" nel nome o nella categoria.`} />
       )}
+      {!query && <Hint style={{ marginTop: 6 }}>Cerca per nome della voce o per categoria: vedrai anche quanto avete speso in totale.</Hint>}
 
-      <div className="space-y-2.5">
-        {results.map((t) => (
-          <button key={t.id} onClick={() => setEditing(t)} className="w-full flex items-center justify-between"
-            style={{ background: "none", border: "none", textAlign: "left", padding: "6px 2px" }}>
-            <div className="flex-1" style={{ minWidth: 0 }}>
-              <div className="text-sm truncate" style={{ color: C.text }}>{t.voce}</div>
-              <div className="text-xs truncate" style={{ color: C.muted }}>{t.macro_categoria}{t.micro_categoria ? ` · ${t.micro_categoria}` : ""} · {t.date}</div>
-            </div>
-            <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>
-              {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
-            </div>
-          </button>
-        ))}
-      </div>
+      {!loading && results.length > 0 && (
+        <>
+          <div className="flex" style={{ gap: 8, margin: "6px 0 12px" }}>
+            <Stat label={`${results.length}${results.length === 200 ? "+" : ""} movimenti · uscite`} value={euroPlain(uscite)} color={C.red} />
+            {entrate > 0 && <Stat label="Entrate" value={euroPlain(entrate)} color={C.green} />}
+          </div>
+          <ListGroup>
+            {results.map((t) => (
+              <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
+                icon={t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={t.tipo === "uscita" ? C.red : C.green}
+                title={t.voce} subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"}
+                right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightSub={dataBreve(t.date)} rightColor={t.tipo === "uscita" ? C.red : C.green} />
+            ))}
+          </ListGroup>
+        </>
+      )}
 
       {editing && (
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={readOnly} />
