@@ -168,6 +168,7 @@ export default function HomePage() {
   const coloreModalita = Object.fromEntries(nomiModalitaUnione.map((n, i) => [n, PALETTE_CATEGORIE[i % PALETTE_CATEGORIE.length]]));
 
 
+  const mesiStorici = new Set(allTransactions.map((t) => t.mese).filter(Boolean)).size;
   const primaData = allTransactions.length > 0 ? allTransactions.reduce((min, t) => (t.date < min ? t.date : min), allTransactions[0].date) : null;
   const fineMese = new Date(annoCorr, mmCorr, 0);
   const giorniComplessivi = primaData ? Math.round((fineMese - new Date(primaData + "T00:00:00")) / 86400000) + 1 : giorniNelMese;
@@ -222,6 +223,29 @@ export default function HomePage() {
           text="Aggiungi la prima spesa o entrata con il + in basso, oppure importa il tuo file Excel da Categorie." />
       ) : (
         <>
+          {/* 0. Consuntivo complessivo: il bilancio da quando usate l'app */}
+          <button onClick={() => navigate("/app/finanza/storico")} className="w-full text-left" aria-label="Consuntivo complessivo, apri lo storico"
+            style={{ borderRadius: 26, padding: 20, marginBottom: 12, border: `1px solid ${C.border}`, color: C.text,
+              backgroundColor: C.panel, backgroundImage: `radial-gradient(130% 100% at 0% 0%, ${tint(C.purple, 0.16)}, transparent 60%)` }}>
+            <div className="flex items-center justify-between" style={{ gap: 8 }}>
+              <span style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>Consuntivo complessivo</span>
+              <span className="flex items-center gap-1" style={{ fontSize: 13, color: C.purple, fontWeight: 700 }}>Storico <ChevronRight size={15} /></span>
+            </div>
+            <div className="display" style={{ fontSize: 38, fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "4px 0 2px" }}>{euro(saldoComplessivo)}</div>
+            <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
+              {mesiStorici} {mesiStorici === 1 ? "mese" : "mesi"}{primaData ? ` dal ${dataBreve(primaData).toLowerCase()}` : ""}
+              {entrateComplessive > 0 && <> · messo da parte il <strong style={{ color: C.text }}>{Math.round((saldoComplessivo / entrateComplessive) * 100)}%</strong> delle entrate</>}
+            </div>
+            <div className="flex" style={{ gap: 8 }}>
+              <Stat label="Entrate" value={euroPlain(entrateComplessive)} color={C.green} style={{ backgroundColor: C.panel2 }} />
+              <Stat label="Uscite" value={euroPlain(speseComplessive)} color={C.red} style={{ backgroundColor: C.panel2 }} />
+            </div>
+            <div className="flex justify-between" style={{ fontSize: 13, marginTop: 10, color: C.muted }}>
+              <span>Media al mese</span>
+              <span style={{ fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(mesiStorici ? saldoComplessivo / mesiStorici : 0)}</span>
+            </div>
+          </button>
+
           {/* 1. Il mese: saldo, entrate, uscite */}
           <div style={{ borderRadius: 26, padding: 20, marginBottom: 12, backgroundColor: C.panel, border: `1px solid ${C.border}`,
             backgroundImage: `radial-gradient(120% 90% at 100% 0%, ${tint(saldo >= 0 ? C.green : C.red, 0.14)}, transparent 60%)` }}>
@@ -363,8 +387,6 @@ export default function HomePage() {
               onClick={() => navigate("/app/scadenze")} right={scadenzeDaPagare > 0 ? scadenzeDaPagare : null} rightColor={C.amber} />
             <ListRow icon={PiggyBank} color={C.green} title="Obiettivi di risparmio" subtitle="Metti da parte per qualcosa"
               onClick={() => navigate("/app/risparmi")} />
-            <ListRow icon={Wallet} color={C.sky} title="Saldo da sempre" subtitle="Tutte le entrate meno le uscite"
-              right={euro(saldoComplessivo)} rightColor={saldoComplessivo >= 0 ? C.green : C.red} />
           </ListGroup>
         </>
       )}
