@@ -3,6 +3,8 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { C } from "../theme";
 import { supabase } from "../lib/supabase";
+import { Field, TextInput, Button, Notice } from "../components/ds";
+import { Mail, Lock, User, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const { signIn, signUp, session } = useAuth();
@@ -13,6 +15,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mostraPassword, setMostraPassword] = useState(false);
 
   if (session) return <Navigate to="/app" replace />;
 
@@ -28,7 +31,7 @@ export default function LoginPage() {
       });
       setLoading(false);
       if (resetError) setError(resetError.message);
-      else setInfo("Email inviata — controlla la posta (anche lo spam) per il link di reimpostazione.");
+      else setInfo("Email inviata: apri il link che trovi nella posta (guarda anche nello spam).");
       return;
     }
 
@@ -38,103 +41,79 @@ export default function LoginPage() {
     if (authError) setError(authError.message);
   };
 
-  const titolo = mode === "login" ? "Accedi al tuo workspace" : mode === "signup" ? "Crea il tuo account" : "Reimposta la password";
+  const titolo = mode === "login" ? "Bentornati" : mode === "signup" ? "Crea il tuo account" : "Reimposta la password";
+  const sottotitolo = mode === "login" ? "Accedi per vedere la giornata e i conti di casa" : mode === "signup" ? "Poi potrai creare la tua casa o entrare con un codice invito" : "Ti mandiamo un link per sceglierne una nuova";
+  const cambia = (m) => { setMode(m); setError(""); setInfo(""); };
 
   return (
-    <div style={{ backgroundColor: C.bg, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "system-ui, -apple-system, sans-serif" }}>
-      <div style={{ width: "100%", maxWidth: 360 }}>
-        <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <img src="/icon-192.png" alt="F.A.M." style={{ width: 64, height: 64, borderRadius: 18, margin: "0 auto 12px", display: "block" }} />
-          <h1 style={{ color: C.text, fontSize: 22, fontWeight: 700, margin: 0, letterSpacing: "0.02em" }}>F.A.M.</h1>
-          <p style={{ color: C.muted, fontSize: 12, marginTop: 2, letterSpacing: "0.04em" }} className="uppercase">Family App Manager</p>
-          <p style={{ color: C.muted, fontSize: 13, marginTop: 10 }}>{titolo}</p>
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px 16px" }}>
+      <div style={{ width: "100%", maxWidth: 380 }}>
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          {/* Il logo in orbita: richiama il quadrante della Home */}
+          <div style={{ position: "relative", width: 132, height: 132, margin: "0 auto 14px" }}>
+            <svg viewBox="0 0 132 132" width="132" height="132" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
+              <circle cx="66" cy="66" r="62" fill="none" stroke="var(--ring-track)" strokeWidth="6" />
+              <circle cx="66" cy="66" r="62" fill="none" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray="90 400" transform="rotate(-70 66 66)" />
+              <circle cx="66" cy="66" r="62" fill="none" stroke="var(--c-sky)" strokeWidth="6" strokeLinecap="round" strokeDasharray="40 400" transform="rotate(60 66 66)" />
+              <circle cx="66" cy="66" r="50" fill="none" stroke="var(--c-green)" strokeWidth="3" strokeLinecap="round" strokeDasharray="200 400" transform="rotate(-90 66 66)" opacity="0.8" />
+            </svg>
+            <img src="/icon-192.png" alt="" style={{ position: "absolute", left: 34, top: 34, width: 64, height: 64, borderRadius: 20 }} />
+          </div>
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0 }}>{titolo}</h1>
+          <p style={{ color: C.muted, fontSize: 15, margin: "6px auto 0", maxWidth: 300, lineHeight: 1.45 }}>{sottotitolo}</p>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 20 }}>
+        <form onSubmit={handleSubmit} style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 26, padding: 20 }}>
           {mode === "signup" && (
-            <input
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Nome completo"
-              required
-              style={inputStyle}
-            />
+            <Field label="Nome">
+              <TextInput icon={User} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Luca Rossi" required autoComplete="name" />
+            </Field>
           )}
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            required
-            style={inputStyle}
-          />
+          <Field label="Email">
+            <TextInput icon={Mail} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@email.it" required autoComplete="email" inputMode="email" />
+          </Field>
           {mode !== "reset" && (
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              required
-              minLength={6}
-              style={inputStyle}
-            />
+            <Field label="Password" hint={mode === "signup" ? "almeno 6 caratteri" : undefined}>
+              <div style={{ position: "relative" }}>
+                <TextInput icon={Lock} type={mostraPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
+                  required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} style={{ paddingRight: 52 }} />
+                <button type="button" onClick={() => setMostraPassword((v) => !v)} aria-label={mostraPassword ? "Nascondi password" : "Mostra password"}
+                  style={{ position: "absolute", right: 4, top: 3, width: 44, height: 44, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  {mostraPassword ? <EyeOff size={18} style={{ color: C.muted }} /> : <Eye size={18} style={{ color: C.muted }} />}
+                </button>
+              </div>
+            </Field>
           )}
+
+          {error && <Notice tone="danger">{traduciErrore(error)}</Notice>}
+          {info && <Notice tone="ok">{info}</Notice>}
+
+          <Button type="submit" variant="primary" full loading={loading}>
+            {mode === "login" ? "Accedi" : mode === "signup" ? "Crea account" : "Invia il link"}
+          </Button>
 
           {mode === "login" && (
-            <button
-              type="button"
-              onClick={() => { setMode("reset"); setError(""); setInfo(""); }}
-              style={{ display: "block", marginBottom: 14, background: "none", border: "none", color: C.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline" }}
-            >
-              Password dimenticata?
-            </button>
+            <Button variant="ghost" full onClick={() => cambia("reset")} style={{ marginTop: 6 }}>Password dimenticata?</Button>
           )}
-
-          {error && <div style={{ color: C.red, fontSize: 12, marginBottom: 12 }}>{error}</div>}
-          {info && <div style={{ color: C.green, fontSize: 12, marginBottom: 12 }}>{info}</div>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              width: "100%", padding: "13px 0", borderRadius: 12, border: "none",
-              backgroundColor: C.purple, color: C.onFill, fontWeight: 600, fontSize: 14,
-              opacity: loading ? 0.6 : 1, cursor: loading ? "default" : "pointer",
-            }}
-          >
-            {loading ? "Attendere..." : mode === "login" ? "Accedi" : mode === "signup" ? "Registrati" : "Invia link di reset"}
-          </button>
         </form>
 
-        {mode === "reset" ? (
-          <button
-            onClick={() => { setMode("login"); setError(""); setInfo(""); }}
-            style={{ display: "block", margin: "16px auto 0", background: "none", border: "none", color: C.muted, fontSize: 12, cursor: "pointer" }}
-          >
-            Torna al login
-          </button>
-        ) : (
-          <button
-            onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setInfo(""); }}
-            style={{ display: "block", margin: "16px auto 0", background: "none", border: "none", color: C.muted, fontSize: 12, cursor: "pointer" }}
-          >
-            {mode === "login" ? "Non hai un account? Registrati" : "Hai già un account? Accedi"}
-          </button>
-        )}
+        <Button variant="ghost" full style={{ marginTop: 12 }}
+          onClick={() => cambia(mode === "reset" ? "login" : mode === "login" ? "signup" : "login")}>
+          {mode === "reset" ? "Torna all'accesso" : mode === "login" ? "Non hai un account? Registrati" : "Hai già un account? Accedi"}
+        </Button>
       </div>
     </div>
   );
 }
 
-const inputStyle = {
-  width: "100%",
-  backgroundColor: C.panel2,
-  border: `1px solid ${C.border}`,
-  borderRadius: 12,
-  padding: "12px 14px",
-  fontSize: 16,
-  color: C.text,
-  outline: "none",
-  marginBottom: 10,
-  boxSizing: "border-box",
-};
+// Messaggi di Supabase (in inglese) tradotti in indicazioni chiare.
+function traduciErrore(msg) {
+  const m = (msg || "").toLowerCase();
+  if (m.includes("invalid login")) return "Email o password non corrette.";
+  if (m.includes("email not confirmed")) return "Conferma prima l'email: trovi il link nella posta (guarda anche nello spam).";
+  if (m.includes("already registered") || m.includes("already exists")) return "Esiste già un account con questa email: prova ad accedere.";
+  if (m.includes("password should be")) return "La password deve avere almeno 6 caratteri.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Troppi tentativi: aspetta qualche minuto e riprova.";
+  if (m.includes("network") || m.includes("fetch")) return "Connessione assente: controlla internet e riprova.";
+  return msg;
+}

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Home, Ticket } from "lucide-react";
-import { C, tint } from "../theme";
+import { C } from "../theme";
+import { Field, TextInput, Chips, Button, Notice, ListGroup, ListRow } from "./ds";
 import { supabase } from "../lib/supabase";
 
 const SCOPI = [
@@ -45,67 +46,44 @@ export default function OnboardingScreen({ createWorkspace, reload, switchWorksp
   };
 
   return (
-    <div style={{ backgroundColor: C.bg, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "system-ui, -apple-system, sans-serif" }}>
-      <div style={{ width: "100%", maxWidth: 360 }}>
-        <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <img src="/icon-192.png" alt="F.A.M." style={{ width: 64, height: 64, borderRadius: 18, margin: "0 auto 12px", display: "block" }} />
-          <h1 style={{ color: C.text, fontSize: 20, fontWeight: 700, margin: 0 }}>Benvenuto</h1>
-          <p style={{ color: C.muted, fontSize: 13, marginTop: 4 }}>Non fai ancora parte di nessun workspace</p>
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px 16px" }}>
+      <div style={{ width: "100%", maxWidth: 380 }}>
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          <img src="/icon-192.png" alt="" style={{ width: 72, height: 72, borderRadius: 22, margin: "0 auto 14px", display: "block" }} />
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0 }}>Benvenuti</h1>
+          <p style={{ color: C.muted, fontSize: 15, marginTop: 6, lineHeight: 1.45 }}>Per iniziare create la vostra casa, oppure entrate in quella di qualcuno con un codice.</p>
         </div>
 
         {mode === null && (
-          <div className="space-y-3">
-            <button onClick={() => setMode("crea")} className="w-full flex items-center gap-3" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16, textAlign: "left" }}>
-              <div style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.purpleSoft, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Home size={18} style={{ color: C.purple }} /></div>
-              <div>
-                <div className="text-sm font-medium" style={{ color: C.text }}>Crea il tuo primo workspace</div>
-                <div className="text-xs" style={{ color: C.muted }}>Famiglia, attività, o quello che vuoi</div>
-              </div>
-            </button>
-            <button onClick={() => setMode("invito")} className="w-full flex items-center gap-3" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 16, textAlign: "left" }}>
-              <div style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${tint(C.green, 0.13)}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ticket size={18} style={{ color: C.green }} /></div>
-              <div>
-                <div className="text-sm font-medium" style={{ color: C.text }}>Ho un codice invito</div>
-                <div className="text-xs" style={{ color: C.muted }}>Qualcuno ti ha invitato nel suo workspace</div>
-              </div>
-            </button>
-          </div>
+          <ListGroup>
+            <ListRow icon={Home} color={C.purple} title="Crea la vostra casa" subtitle="Famiglia, attività o quello che vuoi" onClick={() => setMode("crea")} />
+            <ListRow icon={Ticket} color={C.green} title="Ho un codice invito" subtitle="Qualcuno vi ha invitato nella sua casa" onClick={() => setMode("invito")} />
+          </ListGroup>
         )}
 
         {mode === "crea" && (
-          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 20 }}>
-            <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (es. Famiglia Rossi)"
-              style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 14px", fontSize: 16, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box" }} />
-            <div className="flex flex-wrap gap-2 mb-4">
-              {SCOPI.map((s) => {
-                const active = scopo === s.key;
-                return (
-                  <button key={s.key} onClick={() => setScopo(s.key)} className="font-medium" style={{
-                    padding: "8px 14px", borderRadius: 10, fontSize: 12,
-                    backgroundColor: active ? C.purple : C.panel2, color: active ? C.onFill : C.muted, border: `1px solid ${active ? C.purple : C.border}`,
-                  }}>{s.label}</button>
-                );
-              })}
-            </div>
-            {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
-            <button onClick={handleCreate} disabled={!nome.trim() || saving} className="w-full font-semibold"
-              style={{ padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: C.purple, color: C.onFill, fontWeight: 600, fontSize: 14, opacity: saving ? 0.6 : 1 }}>
-              {saving ? "Creazione..." : "Crea workspace"}
-            </button>
-            <button onClick={() => { setMode(null); setError(""); }} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", color: C.muted, fontSize: 12 }}>Indietro</button>
+          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 26, padding: 20 }}>
+            <Field label="Nome">
+              <TextInput value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Famiglia Rossi" autoFocus />
+            </Field>
+            <Field label="Per cosa">
+              <Chips value={scopo} onChange={(k) => k && setScopo(k)} options={SCOPI.map((x) => ({ key: x.key, label: x.label }))} />
+            </Field>
+            {error && <Notice tone="danger">{error}</Notice>}
+            <Button variant="primary" full onClick={handleCreate} disabled={!nome.trim()} loading={saving}>Crea la casa</Button>
+            <Button variant="ghost" full onClick={() => { setMode(null); setError(""); }} style={{ marginTop: 6 }}>Indietro</Button>
           </div>
         )}
 
         {mode === "invito" && (
-          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 18, padding: 20 }}>
-            <input value={codice} onChange={(e) => setCodice(e.target.value.toUpperCase())} placeholder="Codice invito"
-              style={{ width: "100%", backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", fontSize: 14, color: C.text, outline: "none", marginBottom: 12, boxSizing: "border-box", letterSpacing: "0.1em", textAlign: "center", fontFamily: "var(--font-num)" }} />
-            {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
-            <button onClick={handleRedeem} disabled={!codice.trim() || saving} className="w-full font-semibold"
-              style={{ padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: C.green, color: C.onFill, fontWeight: 600, fontSize: 14, opacity: saving ? 0.6 : 1 }}>
-              {saving ? "Verifica..." : "Entra nel workspace"}
-            </button>
-            <button onClick={() => { setMode(null); setError(""); }} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", color: C.muted, fontSize: 12 }}>Indietro</button>
+          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 26, padding: 20 }}>
+            <Field label="Codice invito" hint="te lo manda chi ti invita">
+              <TextInput value={codice} onChange={(e) => setCodice(e.target.value.toUpperCase())} placeholder="ABC123" autoFocus autoCapitalize="characters"
+                style={{ letterSpacing: "0.2em", textAlign: "center", fontSize: 22, fontWeight: 800 }} />
+            </Field>
+            {error && <Notice tone="danger">{error}</Notice>}
+            <Button variant="success" full onClick={handleRedeem} disabled={!codice.trim()} loading={saving}>Entra</Button>
+            <Button variant="ghost" full onClick={() => { setMode(null); setError(""); }} style={{ marginTop: 6 }}>Indietro</Button>
           </div>
         )}
       </div>
