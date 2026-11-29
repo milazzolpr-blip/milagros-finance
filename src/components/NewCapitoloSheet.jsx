@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import { C } from "../theme";
 import { Sheet } from "./ui";
+import { Field, TextInput, Button, Notice } from "./ds";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 
-const COLORI = [C.violet, C.blue, C.amber, C.green, C.fuchsia, C.orange];
+// Colori salvati come esadecimali (restano validi in qualunque tema).
+const COLORI = ["#C3A6FF", "#7FA8FF", "#FFC56B", "#5EE6B8", "#F28BE0", "#FF9F5C"];
+const ICONE = ["✈️", "🏖️", "🏠", "🎉", "🚗", "🎓", "🛠️", "📁"];
 
 export default function NewCapitoloSheet({ workspaceId, onClose, onCreated }) {
   const showToast = useToast();
@@ -12,6 +15,7 @@ export default function NewCapitoloSheet({ workspaceId, onClose, onCreated }) {
   const [descrizione, setDescrizione] = useState("");
   const [dataInizio, setDataInizio] = useState("");
   const [dataFine, setDataFine] = useState("");
+  const [icona, setIcona] = useState("✈️");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -29,7 +33,7 @@ export default function NewCapitoloSheet({ workspaceId, onClose, onCreated }) {
       data_inizio: dataInizio || null,
       data_fine: dataFine || null,
       colore,
-      icona: "📁",
+      icona,
     });
     setSaving(false);
     if (insertError) {
@@ -42,58 +46,28 @@ export default function NewCapitoloSheet({ workspaceId, onClose, onCreated }) {
 
   return (
     <Sheet onClose={onClose} title="Nuovo capitolo">
-      <input
-        value={nome}
-        onChange={(e) => setNome(e.target.value)}
-        placeholder="Nome (es. Tropea 2026)"
-        style={inputStyle}
-      />
-      <input
-        value={descrizione}
-        onChange={(e) => setDescrizione(e.target.value)}
-        placeholder="Descrizione (opzionale)"
-        style={inputStyle}
-      />
-      <div className="flex gap-2 mb-4">
-        <div className="flex-1">
-          <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Inizio</div>
-          <input type="date" value={dataInizio} onChange={(e) => setDataInizio(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 0, colorScheme: "dark" }} />
+      <Field label="Nome">
+        <TextInput value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Tropea 2026, trasloco" autoFocus />
+      </Field>
+      <Field label="Icona">
+        <div className="flex flex-wrap" style={{ gap: 8 }}>
+          {ICONE.map((ic) => (
+            <button key={ic} type="button" onClick={() => setIcona(ic)} aria-pressed={icona === ic} aria-label={`Icona ${ic}`}
+              style={{ width: 48, height: 48, borderRadius: 14, fontSize: 24, backgroundColor: icona === ic ? C.purpleSoft : C.panel2, border: `1.5px solid ${icona === ic ? C.purple : C.border}` }}>{ic}</button>
+          ))}
         </div>
-        <div className="flex-1">
-          <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Fine</div>
-          <input type="date" value={dataFine} onChange={(e) => setDataFine(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 0, colorScheme: "dark" }} />
+      </Field>
+      <Field label="Periodo" hint="facoltativo: le spese di quei giorni ti verranno proposte">
+        <div className="flex" style={{ gap: 8 }}>
+          <TextInput type="date" value={dataInizio} onChange={(e) => { setDataInizio(e.target.value); if (dataFine && e.target.value > dataFine) setDataFine(e.target.value); }} aria-label="Inizio" />
+          <TextInput type="date" value={dataFine} min={dataInizio || undefined} onChange={(e) => setDataFine(e.target.value)} aria-label="Fine" />
         </div>
-      </div>
-
-      {error && <div className="text-xs mb-3" style={{ color: C.red }}>{error}</div>}
-
-      <button
-        onClick={handleSave}
-        disabled={!valido || saving}
-        className="w-full font-semibold"
-        style={{
-          padding: "14px 0", borderRadius: 14, fontSize: 14,
-          backgroundColor: valido ? C.purple : C.panel, color: valido ? C.onFill : C.muted,
-          opacity: (valido && !saving) ? 1 : 0.6,
-        }}
-      >
-        {saving ? "Creazione..." : "Crea capitolo"}
-      </button>
+      </Field>
+      <Field label="Descrizione" hint="facoltativo">
+        <TextInput value={descrizione} onChange={(e) => setDescrizione(e.target.value)} placeholder="Viaggio in Calabria con i nonni" />
+      </Field>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Button variant="primary" full onClick={handleSave} disabled={!valido} loading={saving}>Crea capitolo</Button>
     </Sheet>
   );
 }
-
-const inputStyle = {
-  width: "100%",
-  backgroundColor: C.panel,
-  border: `1px solid ${C.border}`,
-  borderRadius: 12,
-  padding: "12px 14px",
-  fontSize: 16,
-  color: C.text,
-  outline: "none",
-  marginBottom: 12,
-  boxSizing: "border-box",
-};

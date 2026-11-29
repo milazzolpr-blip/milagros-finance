@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { C, euroPlain, todayLocal, tint } from "../theme";
-import { Sheet, Card } from "./ui";
+import { C, euroPlain, todayLocal } from "../theme";
+import { Sheet } from "./ui";
+import { Field, TextInput, AmountInput, Segmented, Button, Notice, Hint, Progress, ListGroup, ListRow } from "./ds";
+import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 
@@ -26,10 +28,9 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
   useEffect(() => { load(); }, [load]);
 
   const saldo = movimenti.reduce((s, m) => s + (m.tipo === "deposito" ? Number(m.importo) : -Number(m.importo)), 0);
-  const pct = conto.target_amount ? Math.min((saldo / Number(conto.target_amount)) * 100, 100) : null;
 
   const handleAdd = async () => {
-    const val = parseFloat(importo);
+    const val = parseFloat(String(importo).replace(",", "."));
     if (!val || val <= 0) return;
     setSaving(true);
     setError("");
@@ -48,70 +49,56 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
     onChanged?.();
   };
 
-  return (
-    <Sheet onClose={onClose} title={conto.nome} zIndex={55}>
-      {conto.descrizione && <div className="text-xs mb-4" style={{ color: C.muted }}>{conto.descrizione}</div>}
+  const target = conto.target_amount ? Number(conto.target_amount) : null;
+  const manca = target != null ? Math.max(0, target - saldo) : null;
 
-      <Card style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }} className="uppercase">Saldo attuale</div>
-        <div className="font-bold" style={{ fontSize: 26, color: C.green, fontFamily: "var(--font-num)", marginBottom: conto.target_amount ? 10 : 0 }}>{euroPlain(saldo)}</div>
-        {conto.target_amount && (
+  return (
+    <Sheet onClose={onClose} title={`${conto.icona || "🐷"} ${conto.nome}`} zIndex={55}>
+      {conto.descrizione && <Hint style={{ marginBottom: 12 }}>{conto.descrizione}</Hint>}
+
+      <div style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 22, padding: 18, marginBottom: 18 }}>
+        <div style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>Messi da parte</div>
+        <div className="display" style={{ fontSize: 32, fontWeight: 700, color: C.green, margin: "4px 0 10px" }}>{euroPlain(saldo)}</div>
+        {target != null && (
           <>
-            <div style={{ height: 6, backgroundColor: C.panel2, borderRadius: 4, overflow: "hidden", marginBottom: 6 }}>
-              <div style={{ height: "100%", width: `${pct}%`, backgroundColor: C.green, borderRadius: 4 }} />
-            </div>
-            <div className="flex justify-between text-xs" style={{ color: C.muted }}>
-              <span>{pct.toFixed(0)}% dell'obiettivo</span>
-              <span>Obiettivo {euroPlain(conto.target_amount)}{conto.target_date ? ` · ${conto.target_date}` : ""}</span>
+            <Progress value={saldo} max={target} color={C.green} height={10} />
+            <div className="flex justify-between" style={{ fontSize: 13, color: C.muted, marginTop: 8, gap: 8 }}>
+              <span>{manca === 0 ? "Obiettivo raggiunto" : `Mancano ${euroPlain(manca)}`}</span>
+              <span>su {euroPlain(target)}{conto.target_date ? ` · entro ${dataBreve(conto.target_date)}` : ""}</span>
             </div>
           </>
         )}
-      </Card>
+      </div>
 
       {!readOnly && (
         <>
-          <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Aggiungi movimento</div>
-          <div className="flex gap-2 mb-3">
-            {["deposito", "prelievo"].map((t) => {
-              const active = tipo === t;
-              const color = t === "deposito" ? C.green : C.red;
-              return (
-                <button key={t} onClick={() => setTipo(t)} className="flex-1 flex items-center justify-center gap-1.5 font-medium capitalize"
-                  style={{ padding: "10px 0", borderRadius: 12, fontSize: 13, backgroundColor: active ? `${tint(color, 0.13)}` : "transparent", color: active ? color : C.muted, border: `1px solid ${active ? color : C.border}` }}>
-                  {t === "deposito" ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{t}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex gap-2 mb-3">
-            <input type="number" value={importo} onChange={(e) => setImporto(e.target.value)} placeholder="€"
-              style={{ width: 90, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 12px", fontSize: 16, color: C.text, outline: "none" }} />
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opzionale)"
-              style={{ flex: 1, backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: "12px 12px", fontSize: 16, color: C.text, outline: "none" }} />
-          </div>
-          {error && <div className="text-xs mb-2" style={{ color: C.red }}>{error}</div>}
-          <button onClick={handleAdd} disabled={saving} className="w-full font-semibold" style={{ padding: "12px 0", borderRadius: 12, fontSize: 13, backgroundColor: C.purple, color: C.onFill, opacity: saving ? 0.6 : 1, marginBottom: 20, border: "none" }}>
-            {saving ? "Salvataggio..." : "Aggiungi"}
-          </button>
+          <Segmented value={tipo} onChange={setTipo} options={[
+            { key: "deposito", label: "Metti da parte", icon: ArrowUpRight, color: C.green },
+            { key: "prelievo", label: "Prendi", icon: ArrowDownRight, color: C.red },
+          ]} />
+          <AmountInput value={importo} onChange={setImporto} tono={tipo === "deposito" ? "entrata" : "uscita"} />
+          <Field label="Nota" hint="facoltativo">
+            <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder={tipo === "deposito" ? "Tredicesima" : "Acconto hotel"} />
+          </Field>
+          {error && <Notice tone="danger">{error}</Notice>}
+          <Button variant="primary" full onClick={handleAdd} loading={saving} disabled={!(parseFloat(String(importo).replace(",", ".")) > 0)} style={{ marginBottom: 20 }}>
+            {tipo === "deposito" ? "Metti da parte" : "Registra il prelievo"}
+          </Button>
         </>
       )}
 
-      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Movimenti</div>
-      {loading && <div className="text-xs" style={{ color: C.muted }}>Caricamento...</div>}
-      {!loading && movimenti.length === 0 && <div className="text-xs" style={{ color: C.muted }}>Nessun movimento ancora.</div>}
-      <div className="space-y-2.5">
-        {movimenti.map((m) => (
-          <div key={m.id} className="flex items-center justify-between">
-            <div className="flex-1" style={{ minWidth: 0 }}>
-              <div className="text-sm" style={{ color: C.text }}>{m.note || (m.tipo === "deposito" ? "Deposito" : "Prelievo")}</div>
-              <div className="text-xs" style={{ color: C.muted }}>{m.date}</div>
-            </div>
-            <div className="text-sm" style={{ color: m.tipo === "deposito" ? C.green : C.red, fontFamily: "var(--font-num)" }}>
-              {m.tipo === "deposito" ? "+" : "-"}{euroPlain(m.importo)}
-            </div>
-          </div>
-        ))}
-      </div>
+      <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>Movimenti</div>
+      {loading && <Hint>Caricamento…</Hint>}
+      {!loading && movimenti.length === 0 && <Hint>Nessun movimento ancora.</Hint>}
+      {movimenti.length > 0 && (
+        <ListGroup>
+          {movimenti.map((m) => (
+            <ListRow key={m.id} icon={m.tipo === "deposito" ? ArrowUpRight : ArrowDownRight} color={m.tipo === "deposito" ? C.green : C.red}
+              title={m.note || (m.tipo === "deposito" ? "Messo da parte" : "Prelievo")} subtitle={dataBreve(m.date)}
+              right={`${m.tipo === "deposito" ? "+" : "−"}${euroPlain(m.importo)}`} rightColor={m.tipo === "deposito" ? C.green : C.red} />
+          ))}
+        </ListGroup>
+      )}
     </Sheet>
   );
 }

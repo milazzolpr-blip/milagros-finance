@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
-import { C, euro, euroPlain } from "../theme";
-import { Sheet, Card, PillTabs } from "./ui";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, FolderOpen } from "lucide-react";
+import { C, euro, euroPlain, tint } from "../theme";
+import { Sheet } from "./ui";
+import { Stat, Chips, ListGroup, ListRow, Progress, Notice, Hint, EmptyState } from "./ds";
+import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
 
@@ -77,89 +79,76 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
   const duplicatiFlagged = detectPossibleDuplicates(filtrate);
   const numCoppieDoppioni = duplicatiFlagged.size; // conteggio voci coinvolte, non coppie esatte
 
+  const uscite = filtrate.filter((t) => t.tipo === "uscita");
+  const totaleUscite = uscite.reduce((x, t) => x + Number(t.importo), 0);
+  const perCategoria = Object.entries(uscite.reduce((m, t) => { const k = t.macro_categoria || "Senza categoria"; m[k] = (m[k] || 0) + Number(t.importo); return m; }, {}))
+    .sort((x, y) => y[1] - x[1]);
+  const giorniCapitolo = capitolo.data_inizio && capitolo.data_fine
+    ? Math.round((new Date(capitolo.data_fine + "T00:00:00") - new Date(capitolo.data_inizio + "T00:00:00")) / 86400000) + 1 : null;
+  const PALETTE = [C.violet, C.sky, C.amber, C.green, C.fuchsia, C.orange];
+
   return (
-    <Sheet onClose={onClose} title={capitolo.nome}>
-      {capitolo.descrizione && <div className="text-xs mb-4" style={{ color: C.muted }}>{capitolo.descrizione} · {capitolo.data_inizio} – {capitolo.data_fine}</div>}
+    <Sheet onClose={onClose} title={`${capitolo.icona || "📁"} ${capitolo.nome}`}>
+      {(capitolo.descrizione || capitolo.data_inizio) && (
+        <Hint style={{ marginBottom: 12 }}>
+          {[capitolo.descrizione, capitolo.data_inizio && capitolo.data_fine ? `${dataBreve(capitolo.data_inizio)} – ${dataBreve(capitolo.data_fine)}` : null].filter(Boolean).join(" · ")}
+        </Hint>
+      )}
 
       {loading ? (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>
+        <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>
       ) : (
         <>
-          <Card style={{ marginBottom: 12 }}>
-            <div className="flex items-center justify-between">
-              <div>
-                <div style={{ fontSize: 11, color: C.muted }} className="uppercase">Totale</div>
-                <div className="font-bold" style={{ fontSize: 22, color: totale >= 0 ? C.green : C.red, fontFamily: "var(--font-num)" }}>{euro(totale)}</div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 11, color: C.muted }} className="uppercase">Voci</div>
-                <div className="font-semibold" style={{ fontSize: 16, color: C.text }}>{filtrate.length}</div>
-              </div>
-            </div>
-          </Card>
+          <div className="flex" style={{ gap: 8, marginBottom: 12 }}>
+            <Stat label="Totale" value={euro(totale)} color={totale >= 0 ? C.green : C.red} sub={`${filtrate.length} movimenti`} />
+            {giorniCapitolo && <Stat label="Al giorno" value={euroPlain(totaleUscite / giorniCapitolo)} sub={`su ${giorniCapitolo} giorni`} />}
+          </div>
 
-          {(personeDisponibili.length > 1 || categorieDisponibili.length > 1) && (
-            <div className="mb-4">
-              {personeDisponibili.length > 1 && (
-                <div className="mb-2">
-                  <PillTabs
-                    options={[{ key: "tutti", label: "Tutti" }, ...personeDisponibili.map((id) => ({ key: id, label: memberById[id]?.display_name || "?", color: memberById[id]?.colore }))]}
-                    value={filtroPersona} onChange={setFiltroPersona}
-                  />
-                </div>
-              )}
-              {categorieDisponibili.length > 1 && (
-                <div className="flex gap-2" style={{ flexWrap: "wrap" }}>
-                  <button onClick={() => setFiltroCategoria("tutte")} className="font-medium" style={{
-                    padding: "6px 12px", borderRadius: 9999, fontSize: 11,
-                    backgroundColor: filtroCategoria === "tutte" ? C.violet : C.panel, color: filtroCategoria === "tutte" ? C.onFill : C.muted, border: `1px solid ${filtroCategoria === "tutte" ? C.violet : C.border}`,
-                  }}>Tutte le categorie</button>
-                  {categorieDisponibili.map((cat) => (
-                    <button key={cat} onClick={() => setFiltroCategoria(cat)} className="font-medium" style={{
-                      padding: "6px 12px", borderRadius: 9999, fontSize: 11,
-                      backgroundColor: filtroCategoria === cat ? C.violet : C.panel, color: filtroCategoria === cat ? C.onFill : C.muted, border: `1px solid ${filtroCategoria === cat ? C.violet : C.border}`,
-                    }}>{cat}</button>
-                  ))}
-                </div>
-              )}
-            </div>
+          {perCategoria.length > 1 && (
+            <ListGroup style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12, marginBottom: 12 }}>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>Dove sono andati</div>
+              {perCategoria.slice(0, 5).map(([cat, imp], i) => (
+                <Progress key={cat} value={imp} max={totaleUscite || 1} color={PALETTE[i % PALETTE.length]}
+                  label={cat} right={`${euroPlain(imp)} · ${Math.round((imp / (totaleUscite || 1)) * 100)}%`} />
+              ))}
+            </ListGroup>
+          )}
+
+          {personeDisponibili.length > 1 && (
+            <Chips style={{ marginBottom: 10 }} value={filtroPersona} onChange={(k) => setFiltroPersona(k || "tutti")}
+              options={[{ key: "tutti", label: "Tutti" }, ...personeDisponibili.map((id) => ({ key: id, label: memberById[id]?.display_name || "?", color: memberById[id]?.colore || C.purple, dot: true }))]} />
+          )}
+          {categorieDisponibili.length > 1 && (
+            <Chips style={{ marginBottom: 14 }} value={filtroCategoria} onChange={(k) => setFiltroCategoria(k || "tutte")}
+              options={[{ key: "tutte", label: "Tutte le categorie" }, ...categorieDisponibili.map((cat) => ({ key: cat, label: cat, color: C.violet }))]} />
           )}
 
           {numCoppieDoppioni > 0 && (
-            <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: "rgba(251,191,36,0.12)", border: `1px solid ${C.amber}`, borderRadius: 12, padding: "10px 12px" }}>
-              <AlertTriangle size={16} style={{ color: C.amber, flexShrink: 0 }} />
-              <span className="text-xs" style={{ color: C.amber }}>
-                {numCoppieDoppioni} {numCoppieDoppioni === 1 ? "voce sospetta" : "voci sospette"} — stesso importo/persona/categoria a pochi giorni di distanza. Controllale prima di eliminare.
-              </span>
-            </div>
+            <Notice tone="warning" icon={AlertTriangle}>
+              {numCoppieDoppioni} {numCoppieDoppioni === 1 ? "movimento sembra" : "movimenti sembrano"} un doppione: stesso importo, persona e categoria a pochi giorni di distanza. Sono evidenziati sotto.
+            </Notice>
           )}
 
           {filtrate.length === 0 && (
-            <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "24px 0" }}>
-              {transazioni.length === 0 ? "Nessuna transazione associata a questo capitolo ancora." : "Nessuna transazione corrisponde a questo filtro."}
-            </div>
+            <EmptyState icon={FolderOpen} title={transazioni.length === 0 ? "Ancora vuoto" : "Niente con questo filtro"}
+              text={transazioni.length === 0 ? "Quando registri una spesa, attiva \"Fa parte di un capitolo\" e sceglilo." : "Prova a togliere un filtro."} />
           )}
 
-          <div className="space-y-2.5">
-            {filtrate.map((t) => {
-              const isDup = duplicatiFlagged.has(t.id);
-              const member = memberById[t.member_id];
-              return (
-                <button key={t.id} onClick={() => setEditing(t)} className="w-full flex items-center gap-3" style={{ background: "none", border: "none", textAlign: "left", ...(isDup ? { backgroundColor: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.35)", borderRadius: 10, padding: 8 } : { padding: "0 2px" }) }}>
-                  <div className="flex-1" style={{ minWidth: 0 }}>
-                    <div className="text-sm truncate" style={{ color: C.text }}>{t.voce}</div>
-                    <div className="text-xs truncate" style={{ color: C.muted }}>
-                      {member && <span style={{ color: member.colore || C.purple }}>{member.display_name}</span>} · {t.date}
-                      {isDup && <span style={{ color: C.amber }}> · possibile doppione</span>}
-                    </div>
-                  </div>
-                  <div className="text-sm" style={{ color: t.tipo === "uscita" ? C.red : C.green, fontFamily: "var(--font-num)", flexShrink: 0 }}>
-                    {t.tipo === "uscita" ? "-" : "+"}{euroPlain(t.importo)}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {filtrate.length > 0 && (
+            <ListGroup>
+              {filtrate.map((t) => {
+                const isDup = duplicatiFlagged.has(t.id);
+                const member = memberById[t.member_id];
+                return (
+                  <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
+                    style={isDup ? { backgroundColor: tint(C.amber, 0.12), border: `1px solid ${tint(C.amber, 0.4)}` } : undefined}
+                    icon={isDup ? AlertTriangle : t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={isDup ? C.amber : t.tipo === "uscita" ? C.red : C.green}
+                    title={t.voce} subtitle={[member?.display_name, t.macro_categoria, isDup ? "possibile doppione" : null].filter(Boolean).join(" · ")}
+                    right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightSub={dataBreve(t.date)} rightColor={t.tipo === "uscita" ? C.red : C.green} />
+                );
+              })}
+            </ListGroup>
+          )}
         </>
       )}
 
