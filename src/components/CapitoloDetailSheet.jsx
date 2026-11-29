@@ -8,25 +8,27 @@ import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
 
 /**
- * Euristica di rilevamento doppioni: due transazioni della stessa persona,
- * nella stessa macro categoria, entro 3 giorni l'una dall'altra, con importi
- * vicini (entro il 15% o entro 3€) vengono segnalate come possibile doppione.
- * È un aiuto per il controllo manuale, non una cancellazione automatica —
- * i falsi positivi sono normali e vanno sempre verificati a occhio.
+ * Rilevamento doppioni: due movimenti della stessa persona, con la stessa voce o la stessa
+ * sottocategoria, a non più di 2 giorni di distanza e con importo praticamente uguale
+ * (differenza entro 50 centesimi o l'1%). Prima il criterio era molto più largo (±15% o ±3 €
+ * nella stessa macro categoria) e segnalava quasi tutto: due caffè diversi risultavano doppioni.
+ * Resta un aiuto per il controllo a occhio, non cancella nulla.
  */
-function detectPossibleDuplicates(transazioni) {
+export function detectPossibleDuplicates(transazioni) {
   const flagged = new Set();
+  const norm = (x) => (x || "").trim().toLowerCase();
   for (let i = 0; i < transazioni.length; i++) {
     for (let j = i + 1; j < transazioni.length; j++) {
       const a = transazioni[i], b = transazioni[j];
-      if (a.member_id !== b.member_id) continue;
-      if (a.macro_categoria !== b.macro_categoria) continue;
+      if (a.member_id !== b.member_id || a.tipo !== b.tipo) continue;
+      const stessaVoce = norm(a.voce) && norm(a.voce) === norm(b.voce);
+      const stessaSotto = a.micro_categoria && a.micro_categoria === b.micro_categoria;
+      if (!stessaVoce && !stessaSotto) continue;
       const dateDiff = Math.abs(new Date(a.date) - new Date(b.date)) / 86400000;
-      if (dateDiff > 3) continue;
+      if (dateDiff > 2) continue;
       const impA = Number(a.importo), impB = Number(b.importo);
       const impDiff = Math.abs(impA - impB);
-      const impRatio = impDiff / Math.max(impA, impB, 1);
-      if (impRatio <= 0.15 || impDiff <= 3) {
+      if (impDiff <= 0.5 || impDiff / Math.max(impA, impB, 1) <= 0.01) {
         flagged.add(a.id);
         flagged.add(b.id);
       }
@@ -81,8 +83,13 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
 
   const uscite = filtrate.filter((t) => t.tipo === "uscita");
   const totaleUscite = uscite.reduce((x, t) => x + Number(t.importo), 0);
-  const perCategoria = Object.entries(uscite.reduce((m, t) => { const k = t.macro_categoria || "Senza categoria"; m[k] = (m[k] || 0) + Number(t.importo); return m; }, {}))
+  const raggruppa = (chiave) => Object.entries(uscite.reduce((m, t) => { const k = chiave(t) || "Senza categoria"; m[k] = (m[k] || 0) + Number(t.importo); return m; }, {}))
     .sort((x, y) => y[1] - x[1]);
+  // Se una sola categoria fa quasi tutto (es. "Viaggi" in un viaggio), si divide per sottocategoria.
+  const perMacro = raggruppa((t) => t.macro_categoria);
+  const perCategoria = perMacro.length && perMacro[0][1] / (totaleUscite || 1) > 0.8
+    ? raggruppa((t) => t.micro_categoria || t.voce)
+    : perMacro;
   const giorniCapitolo = capitolo.data_inizio && capitolo.data_fine
     ? Math.round((new Date(capitolo.data_fine + "T00:00:00") - new Date(capitolo.data_inizio + "T00:00:00")) / 86400000) + 1 : null;
   const PALETTE = [C.violet, C.sky, C.amber, C.green, C.fuchsia, C.orange];
@@ -125,7 +132,7 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
 
           {numCoppieDoppioni > 0 && (
             <Notice tone="warning" icon={AlertTriangle}>
-              {numCoppieDoppioni} {numCoppieDoppioni === 1 ? "movimento sembra" : "movimenti sembrano"} un doppione: stesso importo, persona e categoria a pochi giorni di distanza. Sono evidenziati sotto.
+              {numCoppieDoppioni} {numCoppieDoppioni === 1 ? "movimento sembra" : "movimenti sembrano"} un doppione: stessa voce e stesso importo, della stessa persona, a un paio di giorni di distanza. Sono evidenziati sotto.
             </Notice>
           )}
 
