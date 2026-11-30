@@ -55,6 +55,13 @@ export default function MesiPage() {
 
   if (!workspace) return null;
   const sel = mesi[indice ?? mesi.length - 1];
+  const anni = [...new Set(mesi.map((m) => m.mese.slice(0, 4)))];
+  const vaiAlMese = (i) => {
+    if (i < 0) return;
+    const car = document.querySelector('[aria-label="Mesi"] .fam-carousel');
+    const t = car?.children[i];
+    if (t) car.scrollTo({ left: t.offsetLeft - car.children[0].offsetLeft, behavior: "smooth" });
+  };
 
   return (
     <div>
@@ -89,12 +96,28 @@ export default function MesiPage() {
             })}
           </Carousel>
 
+          {/* Anni: salto rapido allo stesso mese dell'anno scelto (o all'ultimo disponibile) */}
+          {anni.length > 1 && (
+            <div className="flex" style={{ gap: 6, margin: "2px 0 6px", overflowX: "auto", scrollbarWidth: "none" }} role="group" aria-label="Anni">
+              {anni.map((a) => {
+                const on = sel?.mese.slice(0, 4) === a;
+                return (
+                  <button key={a} type="button" aria-pressed={on} onClick={() => {
+                    const meseNum = sel?.mese.slice(5);
+                    let i = mesi.findIndex((m) => m.mese === `${a}-${meseNum}`);
+                    if (i < 0) i = mesi.map((m) => m.mese.slice(0, 4)).lastIndexOf(a);
+                    vaiAlMese(i);
+                  }} style={{ flex: "0 0 auto", minHeight: 40, padding: "0 16px", borderRadius: 9999, fontSize: 15, fontWeight: on ? 800 : 600,
+                    border: `1.5px solid ${on ? C.purple : C.border}`, backgroundColor: on ? C.purpleSoft : C.panel, color: on ? C.purple : C.text }}>
+                    {a}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Barra dei mesi: un tocco per saltare, i colori dicono come è andato ciascuno */}
-          <MesiStriscia mesi={mesi} attivo={indice ?? mesi.length - 1} onScegli={(i) => {
-            const car = document.querySelector('[aria-label="Mesi"] .fam-carousel');
-            const t = car?.children[i];
-            if (t) car.scrollTo({ left: t.offsetLeft - car.children[0].offsetLeft, behavior: "smooth" });
-          }} />
+          <MesiStriscia mesi={mesi} attivo={indice ?? mesi.length - 1} onScegli={vaiAlMese} />
 
           {sel && <DettagliMese key={sel.mese} mese={sel.mese} tx={tx} mesi={mesi} members={members} />}
 
@@ -115,7 +138,7 @@ function MesiStriscia({ mesi, attivo, onScegli }) {
   const max = Math.max(1, ...mesi.map((m) => Math.abs(m.entrate - m.spese)));
   const ref = React.useRef(null);
   React.useEffect(() => {
-    const el = ref.current?.children[attivo];
+    const el = ref.current?.querySelector(`[data-i="${attivo}"]`);
     el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [attivo]);
   return (
@@ -123,12 +146,21 @@ function MesiStriscia({ mesi, attivo, onScegli }) {
       {mesi.map((m, i) => {
         const netto = m.entrate - m.spese;
         const h = Math.max(4, (Math.abs(netto) / max) * 40);
+        const nuovoAnno = i === 0 || m.mese.slice(0, 4) !== mesi[i - 1].mese.slice(0, 4);
         return (
-          <button key={m.mese} onClick={() => onScegli(i)} aria-label={`${meseLabelFull(m.mese)}: ${euro(netto)}`} aria-current={i === attivo}
+          <React.Fragment key={m.mese}>
+          {nuovoAnno && (
+            <span aria-hidden="true" className="flex flex-col items-center justify-end" style={{ flex: "0 0 auto", height: "100%", padding: "0 4px", gap: 3 }}>
+              <span style={{ width: 1, flex: 1, backgroundColor: C.border }} />
+              <span style={{ fontSize: 10, fontWeight: 800, color: C.muted }}>{m.mese.slice(2, 4)}</span>
+            </span>
+          )}
+          <button data-i={i} onClick={() => onScegli(i)} aria-label={`${meseLabelFull(m.mese)}: ${euro(netto)}`} aria-current={i === attivo}
             className="flex flex-col items-center justify-end" style={{ flex: "0 0 26px", height: "100%", border: "none", background: "none", padding: 0, gap: 3 }}>
             <span style={{ width: 14, height: h, borderRadius: 5, backgroundColor: netto >= 0 ? C.green : C.red, opacity: i === attivo ? 1 : 0.45, outline: i === attivo ? `2px solid ${C.text}` : "none", outlineOffset: 1 }} />
             <span style={{ fontSize: 10, color: i === attivo ? C.text : C.muted, fontWeight: i === attivo ? 800 : 500 }}>{meseLabelFull(m.mese).slice(0, 1)}</span>
           </button>
+          </React.Fragment>
         );
       })}
     </div>
