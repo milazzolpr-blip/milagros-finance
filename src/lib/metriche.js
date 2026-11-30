@@ -190,43 +190,130 @@ export function costiFissiMensili(ricorrenti = [], scadenze = []) {
   return { totale: voci.reduce((x, v) => x + v.mensile, 0), voci: voci.sort((x, y) => y.mensile - x.mensile) };
 }
 
+/** Spesa media per giorno della settimana negli ultimi `giorni` giorni (0 = domenica). */
+export function abitudiniSettimana(tutte, oggi, giorni = 91) {
+  const fine = new Date(oggi + "T00:00:00");
+  const inizio = new Date(fine); inizio.setDate(inizio.getDate() - giorni + 1);
+  const conteggio = Array(7).fill(0);
+  for (let d = new Date(inizio); d <= fine; d.setDate(d.getDate() + 1)) conteggio[d.getDay()]++;
+  const da = `${inizio.getFullYear()}-${String(inizio.getMonth() + 1).padStart(2, "0")}-${String(inizio.getDate()).padStart(2, "0")}`;
+  const tot = Array(7).fill(0);
+  uscite(tutte).filter((t) => t.date >= da && t.date <= oggi).forEach((t) => { tot[new Date(t.date + "T00:00:00").getDay()] += Number(t.importo); });
+  const media = tot.map((v, i) => (conteggio[i] ? v / conteggio[i] : 0));
+  const weekend = (media[0] + media[6]) / 2;
+  const feriali = (media[1] + media[2] + media[3] + media[4] + media[5]) / 5;
+  return { media, weekend, feriali, rapporto: feriali > 0 ? weekend / feriali : null };
+}
+
+/** Mese corrente (proiettato a fine mese) contro lo stesso mese dell'anno scorso. */
+export function confrontoAnnoScorso(tutte, oggi) {
+  const mese = oggi.slice(0, 7);
+  const annoScorso = `${Number(mese.slice(0, 4)) - 1}${mese.slice(4)}`;
+  const prima = totaliMese(tutte, annoScorso);
+  if (prima.uscite <= 0) return null;
+  const p = proiezioneMese(tutte, oggi);
+  return { mese: annoScorso, usciteAnnoScorso: prima.uscite, previsto: p.previsto, variazione: (p.previsto - prima.uscite) / prima.uscite };
+}
+
+/** Categorie in calo rispetto al solito (feedback positivo), stesso metodo delle anomalie. */
+export function categorieInCalo(tutte, oggi, { soglia = 0.3, minimo = 30 } = {}) {
+  const mese = oggi.slice(0, 7);
+  const giorno = Number(oggi.slice(8, 10));
+  if (giorno < 20) return []; // a inizio mese il "calo" è solo spesa non ancora fatta
+  const mesi = mesiConDati(tutte, mesiCompleti(oggi, 3));
+  if (!mesi.length) return [];
+  const perCat = (tx) => uscite(tx).reduce((acc, t) => { const k = t.macro_categoria || "Senza categoria"; acc[k] = (acc[k] || 0) + Number(t.importo); return acc; }, {});
+  const ora = perCat(tutte.filter((t) => t.mese === mese));
+  const prima = perCat(tutte.filter((t) => mesi.includes(t.mese) && Number(t.date.slice(8, 10)) <= giorno));
+  return Object.entries(prima)
+    .map(([cat, v]) => ({ categoria: cat, atteso: v / mesi.length, speso: ora[cat] || 0 }))
+    .map((x) => ({ ...x, risparmio: x.atteso - x.speso }))
+    .filter((x) => x.risparmio >= minimo && x.risparmio / x.atteso >= soglia)
+    .sort((a, b) => b.risparmio - a.risparmio)
+    .slice(0, 2);
+}
+
+/** Budget di categoria che stanno per finire (≥ 85% con ancora giorni davanti). */
+export function budgetARischio(budgets, tutte, oggi) {
+  const mese = oggi.slice(0, 7);
+  const [a, m] = mese.split("-").map(Number);
+  const giorniRimasti = daysInMonth(a, m) - Number(oggi.slice(8, 10));
+  return Object.entries(budgets || {})
+    .map(([macro, b]) => {
+      const speso = somma(uscite(tutte.filter((t) => t.mese === mese && t.macro_categoria === macro)));
+      return { macro, limit: b.limit, speso, pct: b.limit > 0 ? speso / b.limit : 0, giorniRimasti };
+    })
+    .filter((x) => x.limit > 0 && x.pct >= 0.85)
+    .sort((a, b) => b.pct - a.pct);
+}
+
 const euro0 = (n) => `${Math.round(n).toLocaleString("it-IT")} €`;
 const pct = (n) => `${Math.round(n * 100)}%`;
+const GIORNI = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
 /**
- * Suggerimenti concreti, in ordine di importanza. Ognuno ha un tono (ok / attenzione / allarme),
- * un titolo breve e un testo che dice cosa fare.
+ * Suggerimenti concreti, in ordine di urgenza. Ognuno ha:
+ * - id stabile (per poterlo nascondere), tono (allarme / attenzione / info / ok), titolo, testo
+ * - azione facoltativa { label, to } per andare dove si può intervenire
  */
-export function suggerimenti({ tasso, regola, fondo, proiezione, anomalie, piccole, fissi, mediaEntrate }) {
+export function suggerimenti({ tasso, regola, fondo, proiezione, anomalie, piccole, fissi, mediaEntrate, settimana, annoScorso, inCalo, budgetRischio, scadenzeSettimana }) {
   const out = [];
+  const add = (x) => out.push(x);
+
   if (proiezione && proiezione.saldoPrevisto < 0) {
-    out.push({ tono: "allarme", titolo: "Mese in rosso", testo: `A questo ritmo il mese chiude a ${euro0(proiezione.saldoPrevisto)}. Per pareggiare servirebbero circa ${euro0(-proiezione.saldoPrevisto / Math.max(1, proiezione.giorniRimanenti))} in meno al giorno fino a fine mese.` });
+    add({ id: "rosso", tono: "allarme", titolo: "Mese in rosso", testo: `A questo ritmo il mese chiude a ${euro0(proiezione.saldoPrevisto)}. Per pareggiare servirebbero circa ${euro0(-proiezione.saldoPrevisto / Math.max(1, proiezione.giorniRimanenti))} in meno al giorno fino a fine mese.`, azione: { label: "Vedi il mese", to: "/app/finanza/mesi" } });
   } else if (proiezione?.scostamento != null && proiezione.scostamento > 0.15) {
-    out.push({ tono: "attenzione", titolo: "Più spese del solito", testo: `Questo mese state spendendo il ${pct(proiezione.scostamento)} in più della vostra media: a fine mese circa ${euro0(proiezione.previsto)} contro ${euro0(proiezione.mediaUscite)}.` });
+    add({ id: "sopra-media", tono: "attenzione", titolo: "Più spese del solito", testo: `Questo mese state spendendo il ${pct(proiezione.scostamento)} in più della vostra media: a fine mese circa ${euro0(proiezione.previsto)} contro ${euro0(proiezione.mediaUscite)}.`, azione: { label: "Vedi il mese", to: "/app/finanza/mesi" } });
+  }
+  (budgetRischio || []).slice(0, 2).forEach((b) => add({
+    id: `budget-${b.macro}`, tono: b.pct >= 1 ? "allarme" : "attenzione",
+    titolo: b.pct >= 1 ? `Budget ${b.macro} superato` : `Budget ${b.macro} quasi finito`,
+    testo: b.pct >= 1 ? `Speso ${euro0(b.speso)} su ${euro0(b.limit)}. Se è una spesa straordinaria va bene; se succede spesso, conviene alzare il limite per renderlo realistico.`
+      : `Usato il ${pct(b.pct)} (${euro0(b.speso)} su ${euro0(b.limit)}) con ancora ${b.giorniRimasti} giorni: restano ${euro0(b.limit - b.speso)}, circa ${euro0((b.limit - b.speso) / Math.max(1, b.giorniRimasti))} al giorno.`,
+    azione: { label: "Gestisci budget", to: "/app/finanza/categorie" },
+  }));
+  if (scadenzeSettimana && scadenzeSettimana.totale > 0) {
+    add({ id: "scadenze-7", tono: "info", titolo: `${euro0(scadenzeSettimana.totale)} in scadenza`, testo: `Nei prossimi 7 giorni ci sono ${scadenzeSettimana.numero} ${scadenzeSettimana.numero === 1 ? "pagamento" : "pagamenti"} da fare. Tenetene conto prima di spese non necessarie.`, azione: { label: "Scadenze", to: "/app/scadenze" } });
   }
   if (anomalie?.length) {
     const a = anomalie[0];
-    out.push({ tono: "attenzione", titolo: `${a.categoria} in aumento`, testo: `Finora ${euro0(a.speso)}, di solito a questo punto del mese ${euro0(a.atteso)}. Tenerla d'occhio vale ${euro0(a.differenza)} questo mese.` });
+    add({ id: `anomalia-${a.categoria}`, tono: "attenzione", titolo: `${a.categoria} in aumento`, testo: `Finora ${euro0(a.speso)}, di solito a questo punto del mese ${euro0(a.atteso)}. Tenerla d'occhio vale ${euro0(a.differenza)} questo mese.`, azione: { label: "Cerca le spese", to: "/app/finanza/mesi" } });
   }
   if (tasso?.dodiciMesi != null && tasso.dodiciMesi < 0.1) {
     const obiettivo = mediaEntrate ? mediaEntrate * (0.1 - tasso.dodiciMesi) : null;
-    out.push({ tono: tasso.dodiciMesi < 0 ? "allarme" : "attenzione", titolo: "Risparmio basso", testo: `Nell'ultimo anno avete messo da parte il ${pct(tasso.dodiciMesi)} delle entrate. Arrivare al 10%${obiettivo ? ` vuol dire circa ${euro0(obiettivo)} in meno di spese al mese` : ""}; l'obiettivo consigliato è il 20%.` });
+    add({ id: "risparmio-basso", tono: tasso.dodiciMesi < 0 ? "allarme" : "attenzione", titolo: "Risparmio basso", testo: `Nell'ultimo anno avete messo da parte il ${pct(tasso.dodiciMesi)} delle entrate. Arrivare al 10%${obiettivo ? ` vuol dire circa ${euro0(obiettivo)} in meno di spese al mese` : ""}; l'obiettivo consigliato è il 20%.` });
+  } else if (tasso?.dodiciMesi != null && tasso.dodiciMesi < 0.2 && mediaEntrate) {
+    add({ id: "verso-20", tono: "info", titolo: `Dal ${pct(tasso.dodiciMesi)} al 20%`, testo: `Risparmiate già bene. Per arrivare al 20% consigliato mancano circa ${euro0(mediaEntrate * (0.2 - tasso.dodiciMesi))} al mese: un trucco è spostarli in un obiettivo di risparmio appena arriva lo stipendio.`, azione: { label: "Obiettivi", to: "/app/risparmi" } });
   }
   if (fondo != null && fondo < 3) {
-    out.push({ tono: fondo < 1 ? "allarme" : "attenzione", titolo: "Cuscinetto corto", testo: `I soldi messi da parte coprono ${fondo.toFixed(1).replace(".", ",")} mesi di spese. Di solito si consiglia di arrivare a 3-6 mesi, per imprevisti come una spesa medica o la macchina.` });
+    add({ id: "cuscinetto", tono: fondo < 1 ? "allarme" : "attenzione", titolo: "Cuscinetto corto", testo: `I soldi messi da parte coprono ${fondo.toFixed(1).replace(".", ",")} mesi di spese. Di solito si consiglia di arrivare a 3-6 mesi, per imprevisti come una spesa medica o la macchina.`, azione: { label: "Obiettivi", to: "/app/risparmi" } });
+  }
+  if (regola && regola.necessita > 0.55) {
+    add({ id: "necessita", tono: "info", titolo: `Necessità al ${pct(regola.necessita)}`, testo: `Casa, spesa, auto e salute assorbono più della metà delle entrate (riferimento 50%). Le leve più efficaci di solito sono le bollette (cambio fornitore), l'assicurazione auto e la spesa con lista e marchi del distributore.` });
   }
   if (regola && regola.desideri > 0.35) {
-    out.push({ tono: "attenzione", titolo: "Desideri sopra il 30%", testo: `Svago, ristoranti, viaggi e simili pesano il ${pct(regola.desideri)} delle entrate. Riportarli al 30% libera circa ${euro0((regola.desideri - 0.3) * (mediaEntrate || 0))} al mese.` });
+    add({ id: "desideri", tono: "attenzione", titolo: "Desideri sopra il 30%", testo: `Svago, ristoranti, viaggi e simili pesano il ${pct(regola.desideri)} delle entrate. Riportarli al 30% libera circa ${euro0((regola.desideri - 0.3) * (mediaEntrate || 0))} al mese.` });
   }
-  if (piccole?.length) {
-    const p = piccole[0];
-    out.push({ tono: "info", titolo: `${p.nome}: ${euro0(p.allAnno)} l'anno`, testo: `${p.volte} volte negli ultimi 3 mesi, ${euro0(p.media)} ciascuna. Sono piccole cifre, ma in un anno fanno ${euro0(p.allAnno)}: dimezzarle vale ${euro0(p.allAnno / 2)}.` });
+  if (annoScorso && Math.abs(annoScorso.variazione) >= 0.15) {
+    const su = annoScorso.variazione > 0;
+    add({ id: "anno-scorso", tono: su ? "attenzione" : "ok", titolo: su ? `+${pct(annoScorso.variazione)} sull'anno scorso` : `${pct(annoScorso.variazione)} sull'anno scorso`, testo: `Lo stesso mese dell'anno scorso avevate speso ${euro0(annoScorso.usciteAnnoScorso)}; quest'anno la previsione è ${euro0(annoScorso.previsto)}.${su ? " Parte può essere inflazione, ma conviene capire quali categorie sono cresciute." : ""}`, azione: { label: "Storico", to: "/app/finanza/storico" } });
+  }
+  (piccole || []).slice(0, 2).forEach((p) => add({ id: `piccole-${p.nome}`, tono: "info", titolo: `${p.nome}: ${euro0(p.allAnno)} l'anno`, testo: `${p.volte} volte negli ultimi 3 mesi, ${euro0(p.media)} ciascuna. Sono piccole cifre, ma in un anno fanno ${euro0(p.allAnno)}: dimezzarle vale ${euro0(p.allAnno / 2)}.` }));
+  if (settimana?.rapporto != null && settimana.rapporto > 1.6) {
+    const top = settimana.media.indexOf(Math.max(...settimana.media));
+    add({ id: "weekend", tono: "info", titolo: "Il weekend costa di più", testo: `Nel fine settimana spendete in media ${euro0(settimana.weekend)} al giorno, contro ${euro0(settimana.feriali)} nei giorni feriali. Il giorno più caro è il ${GIORNI[top]}: pianificare in anticipo (spesa fatta, uscite decise) aiuta.` });
   }
   if (fissi && mediaEntrate && fissi.totale / mediaEntrate > 0.5) {
-    out.push({ tono: "attenzione", titolo: "Spese fisse alte", testo: `Abbonamenti e scadenze ricorrenti valgono il ${pct(fissi.totale / mediaEntrate)} delle entrate. Rivedere i contratti più cari (${fissi.voci.slice(0, 2).map((v) => v.nome).join(", ")}) è il risparmio più facile da mantenere.` });
+    add({ id: "fissi", tono: "attenzione", titolo: "Spese fisse alte", testo: `Abbonamenti e scadenze ricorrenti valgono il ${pct(fissi.totale / mediaEntrate)} delle entrate. Rivedere i contratti più cari (${fissi.voci.slice(0, 2).map((v) => v.nome).join(", ")}) è il risparmio più facile da mantenere.`, azione: { label: "Ricorrenti", to: "/app/finanza/categorie" } });
   }
-  if (!out.length) {
-    out.push({ tono: "ok", titolo: "Tutto in ordine", testo: tasso?.dodiciMesi != null ? `State mettendo da parte il ${pct(tasso.dodiciMesi)} delle entrate e non ci sono spese fuori dal solito. Continuate così.` : "Nessun segnale da tenere d'occhio per ora." });
+  if (fissi && fissi.voci.length === 0) {
+    add({ id: "fissi-vuote", tono: "info", titolo: "Registrate le spese fisse", testo: "Affitto, bollette, abbonamenti, rate: inseriti come spese ricorrenti si registrano da soli ogni mese, e qui potrete vedere quanto pesano.", azione: { label: "Aggiungi", to: "/app/finanza/categorie" } });
   }
-  return out;
+  (inCalo || []).slice(0, 1).forEach((c) => add({ id: `calo-${c.categoria}`, tono: "ok", titolo: `${c.categoria}: ${euro0(c.risparmio)} in meno`, testo: `Rispetto al solito questo mese su ${c.categoria} avete speso ${euro0(c.speso)} invece di ${euro0(c.atteso)}. Ottimo: se lo spostate subito in un obiettivo, il risparmio diventa vero.`, azione: { label: "Obiettivi", to: "/app/risparmi" } }));
+
+  if (!out.some((x) => x.tono === "allarme" || x.tono === "attenzione")) {
+    add({ id: "ok", tono: "ok", titolo: "Tutto in ordine", testo: tasso?.dodiciMesi != null ? `State mettendo da parte il ${pct(tasso.dodiciMesi)} delle entrate e non ci sono spese fuori dal solito. Continuate così.` : "Nessun segnale da tenere d'occhio per ora." });
+  }
+  const ordine = { allarme: 0, attenzione: 1, info: 2, ok: 3 };
+  return out.sort((a, b) => ordine[a.tono] - ordine[b.tono]);
 }

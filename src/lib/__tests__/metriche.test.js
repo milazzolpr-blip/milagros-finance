@@ -79,3 +79,27 @@ describe("suggerimenti", () => {
     expect(suggerimenti({ tasso: { dodiciMesi: 0.25 }, fondo: 5 })[0].tono).toBe("ok");
   });
 });
+
+import { abitudiniSettimana, budgetARischio, categorieInCalo } from "../metriche";
+describe("nuove metriche", () => {
+  it("weekend vs feriali", () => {
+    const sabato = tx("uscita", 100, "2026-11-14", "Svago"); // sabato
+    const s = abitudiniSettimana([sabato], "2026-11-15", 7);
+    expect(s.media[6]).toBe(100);
+    expect(s.feriali).toBe(0);
+  });
+  it("budget a rischio sopra l'85%", () => {
+    const b = budgetARischio({ Svago: { limit: 100 }, Casa: { limit: 1000 } }, [tx("uscita", 90, "2026-11-03", "Svago"), tx("uscita", 100, "2026-11-03", "Casa")], "2026-11-15");
+    expect(b.map((x) => x.macro)).toEqual(["Svago"]);
+  });
+  it("categorie in calo solo da metà mese in poi", () => {
+    expect(categorieInCalo(storico, "2026-11-10")).toEqual([]);
+    const c = categorieInCalo(storico, "2026-11-25");
+    expect(c.map((x) => x.categoria)).toContain("Casa");
+  });
+  it("i suggerimenti sono ordinati per urgenza e hanno un id", () => {
+    const s = suggerimenti({ piccole: [{ nome: "Bar", volte: 10, media: 2, allAnno: 80, totale: 20 }], proiezione: { saldoPrevisto: -10, giorniRimanenti: 5 } });
+    expect(s[0].tono).toBe("allarme");
+    expect(s.every((x) => x.id)).toBe(true);
+  });
+});

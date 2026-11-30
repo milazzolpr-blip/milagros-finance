@@ -3,10 +3,10 @@ import { useOutletContext, useNavigate } from "react-router-dom";
 import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
 import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button } from "../components/ds";
-import { tassoRisparmio, regola503020, spesaMediaMensile, fondoEmergenza, proiezioneMese, anomalieCategorie, piccoleSpese, andamento, costiFissiMensili, suggerimenti } from "../lib/metriche";
+import { tassoRisparmio, regola503020, spesaMediaMensile, fondoEmergenza, proiezioneMese, anomalieCategorie, piccoleSpese, andamento, costiFissiMensili, suggerimenti, abitudiniSettimana, confrontoAnnoScorso, categorieInCalo, budgetARischio } from "../lib/metriche";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
-import { currentMonthLocal, addMonthsToMonth, dataBreve } from "../lib/date";
+import { currentMonthLocal, addMonthsToMonth, dataBreve, addDaysISO } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
@@ -51,6 +51,10 @@ export default function HomePage() {
   const [riepilogoAperto, setRiepilogoAperto] = useState(false);
   const [periodo, setPeriodo] = useState("mese"); // classifiche: "mese" | "sempre"
   const [fissi, setFissi] = useState(null);
+  const [scadenzeSettimana, setScadenzeSettimana] = useState(null);
+  const [nascosti, setNascosti] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`fam-consigli-nascosti-${workspace?.id}`) || "{}"); } catch { return {}; }
+  });
 
   useEffect(() => {
     if (!workspace) return;
@@ -93,6 +97,11 @@ export default function HomePage() {
       supabase.from("recurring_categories").select("nome, importo, frequenza, status").eq("workspace_id", workspace.id),
       supabase.from("scadenze").select("titolo, importo, ricorrenza, data_scadenza").eq("workspace_id", workspace.id).neq("ricorrenza", "nessuna"),
     ]).then(([r, sc]) => { if (!cancelled) setFissi(costiFissiMensili(r.data || [], sc.data || [])); });
+
+    // Pagamenti dei prossimi 7 giorni (per un consiglio "tenetene conto").
+    supabase.from("scadenze").select("importo").eq("workspace_id", workspace.id).eq("stato", "da_pagare")
+      .gte("data_scadenza", todayLocal()).lte("data_scadenza", addDaysISO(todayLocal(), 7))
+      .then(({ data }) => { if (!cancelled) setScadenzeSettimana({ numero: (data || []).length, totale: (data || []).reduce((x, r) => x + Number(r.importo || 0), 0) }); });
 
     return () => { cancelled = true; };
   }, [workspace, refreshKey]);
@@ -230,7 +239,22 @@ export default function HomePage() {
   const anomalie = anomalieCategorie(allTransactions, oggiStr);
   const piccole = piccoleSpese(allTransactions, oggiStr);
   const trend = andamento(allTransactions, oggiStr, 6);
-  const consigli = suggerimenti({ tasso, regola, fondo: mesiCuscinetto, proiezione, anomalie, piccole, fissi, mediaEntrate: media6.entrate });
+  const tuttiConsigli = suggerimenti({
+    tasso, regola, fondo: mesiCuscinetto, proiezione, anomalie, piccole, fissi, mediaEntrate: media6.entrate,
+    settimana: abitudiniSettimana(allTransactions, oggiStr), annoScorso: confrontoAnnoScorso(allTransactions, oggiStr),
+    inCalo: categorieInCalo(allTransactions, oggiStr), budgetRischio: budgetARischio(budgets, allTransactions, oggiStr), scadenzeSettimana,
+  });
+  // Consigli nascosti: valgono fino a fine mese (poi i numeri cambiano e possono tornare utili).
+  const consigli = tuttiConsigli.filter((c) => nascosti[c.id] !== meseCorrenteStr);
+  const nascondi = (id) => {
+    const nuovi = { ...nascosti, [id]: meseCorrenteStr };
+    setNascosti(nuovi);
+    try { localStorage.setItem(`fam-consigli-nascosti-${workspace.id}`, JSON.stringify(nuovi)); } catch { /* pazienza */ }
+  };
+  const mostraTuttiConsigli = () => {
+    setNascosti({});
+    try { localStorage.removeItem(`fam-consigli-nascosti-${workspace.id}`); } catch { /* pazienza */ }
+  };
   const maxTrend = Math.max(1, ...trend.map((m) => Math.max(m.entrate, m.uscite)));
   const txOggi = allTransactions.filter((t) => t.date === oggiStr);
   const spesoOggi = txOggi.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
@@ -408,18 +432,27 @@ export default function HomePage() {
           </Carousel>
 
           {/* ===== 3. Consigli ===== */}
-          <SectionHeader title="Consigli per voi" color={C.amber} />
-          <Carousel label="Consigli" titoli={consigli.map((c) => c.titolo)} larghezza="84%">
-            {consigli.map((c, i) => (
-              <Slide key={i} accento={TONI[c.tono]} style={{ border: `1px solid ${tint(TONI[c.tono], 0.4)}` }}>
-                <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
-                  <span style={{ width: 10, height: 10, borderRadius: 9999, backgroundColor: TONI[c.tono], flexShrink: 0 }} />
-                  <span style={{ fontSize: 16, fontWeight: 800 }}>{c.titolo}</span>
-                </div>
-                <div style={{ fontSize: 14, lineHeight: 1.5, color: C.text }}>{c.testo}</div>
-              </Slide>
-            ))}
-          </Carousel>
+          <SectionHeader title={`Consigli per voi · ${consigli.length}`} color={C.amber}
+            action={tuttiConsigli.length > consigli.length ? `Nascosti · ${tuttiConsigli.length - consigli.length}` : null} onAction={mostraTuttiConsigli} />
+          {consigli.length === 0 ? (
+            <Hint style={{ marginBottom: 12 }}>Avete nascosto tutti i consigli di questo mese.</Hint>
+          ) : (
+            <Carousel label="Consigli" titoli={consigli.map((c) => c.titolo)} larghezza="86%">
+              {consigli.map((c) => (
+                <Slide key={c.id} accento={TONI[c.tono]} style={{ border: `1px solid ${tint(TONI[c.tono], 0.4)}`, display: "flex", flexDirection: "column" }}>
+                  <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: 9999, backgroundColor: TONI[c.tono], flexShrink: 0 }} />
+                    <span style={{ fontSize: 16, fontWeight: 800 }}>{c.titolo}</span>
+                  </div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, color: C.text, flex: 1 }}>{c.testo}</div>
+                  <div className="flex items-center justify-between" style={{ marginTop: 12, gap: 8 }}>
+                    {c.azione ? <Button size="sm" onClick={() => navigate(c.azione.to)}>{c.azione.label}</Button> : <span />}
+                    <Button size="sm" variant="ghost" onClick={() => nascondi(c.id)} style={{ color: C.muted }}>Nascondi</Button>
+                  </div>
+                </Slide>
+              ))}
+            </Carousel>
+          )}
 
           <RiepilogoCard onClick={() => setRiepilogoAperto(true)} />
 

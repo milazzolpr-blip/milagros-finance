@@ -321,10 +321,19 @@ export function Avatar({ name, color = C.purple, size = 32 }) {
  *
  * @param titoli  nomi delle schede, per i puntini e per i lettori di schermo
  */
-export function Carousel({ children, titoli = [], label, style, larghezza = "88%" }) {
+export function Carousel({ children, titoli = [], label, style, larghezza = "88%", iniziale = 0, onCambio, nascondiPuntini }) {
   const ref = React.useRef(null);
   const slides = React.Children.toArray(children).filter(Boolean);
-  const [attiva, setAttiva] = React.useState(0);
+  const [attiva, setAttiva] = React.useState(iniziale);
+
+  // Posizione iniziale (es. l'ultimo mese) senza animazione.
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    const target = el?.children[iniziale];
+    if (el && target && iniziale > 0) el.scrollLeft = target.offsetLeft - el.children[0].offsetLeft;
+  }, []); // eslint-disable-line
+
+  React.useEffect(() => { onCambio?.(attiva); }, [attiva]); // eslint-disable-line
 
   React.useEffect(() => {
     const el = ref.current;
@@ -337,11 +346,11 @@ export function Carousel({ children, titoli = [], label, style, larghezza = "88%
     return () => el.removeEventListener("scroll", onScroll);
   }, [slides.length]);
 
-  const vaiA = (i) => {
+  const vaiA = React.useCallback((i) => {
     const el = ref.current;
     const target = el?.children[i];
     if (target) el.scrollTo({ left: target.offsetLeft - el.children[0].offsetLeft, behavior: "smooth" });
-  };
+  }, []);
 
   return (
     <section aria-roledescription="carosello" aria-label={label} style={{ marginBottom: 12, ...style }}>
@@ -355,7 +364,7 @@ export function Carousel({ children, titoli = [], label, style, larghezza = "88%
           </div>
         ))}
       </div>
-      {slides.length > 1 && (
+      {slides.length > 1 && !nascondiPuntini && (
         <div className="flex items-center justify-center" style={{ gap: 4, marginTop: 8 }}>
           {slides.map((_, i) => (
             <button key={i} type="button" onClick={() => vaiA(i)} aria-label={`Vai a: ${titoli[i] || `scheda ${i + 1}`}`} aria-current={i === attiva}
