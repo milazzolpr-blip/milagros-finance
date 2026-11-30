@@ -398,3 +398,4 @@ export function Slide({ titolo, azione, onAzione, children, accento, style }) {
     </div>
   );
 }
+

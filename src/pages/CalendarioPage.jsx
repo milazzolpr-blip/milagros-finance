@@ -4,6 +4,7 @@ import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, 
 import { C, euroPlain, todayLocal, tint } from "../theme";
 import { Sheet } from "../components/ui";
 import { PageTitle, SectionHeader, Segmented, Chips, ListGroup, ListRow, Button, Hint } from "../components/ds";
+import { useSwipe } from "../lib/useSwipe";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { supabase } from "../lib/supabase";
 import { toISODate, dataBreve } from "../lib/date";
@@ -90,6 +91,10 @@ export default function CalendarioPage() {
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
+  // Scorrendo col dito: sul calendario si cambia mese/settimana, sulla lista del giorno si cambia giorno.
+  const swipeCalendario = useSwipe({ onSinistra: () => sposta(1), onDestra: () => sposta(-1) });
+  const swipeGiorno = useSwipe({ onSinistra: () => spostaGiorno(1), onDestra: () => spostaGiorno(-1) });
+
   if (!workspace) return null;
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]));
   const oggi = todayLocal();
@@ -130,6 +135,8 @@ export default function CalendarioPage() {
     setSelectedDate(isMeseOggi ? oggi : toISO(target));
   };
   const spostaSettimana = (delta) => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), 7 * delta)));
+  const sposta = (delta) => (vista === "mese" ? spostaMese(delta) : spostaSettimana(delta));
+  const spostaGiorno = (delta) => setSelectedDate(toISO(addDays(new Date(selectedDate + "T00:00:00"), delta)));
   const titoloGiorno = selectedDate === oggi ? "Oggi" : `${GIORNI_FULL[dSel.getDay()]} ${dSel.getDate()} ${MESI[dSel.getMonth() + 1].toLowerCase()}`;
   const tipiPresenti = [...new Set([...dati.scadenze.length ? ["scadenza"] : [], ...dati.turni.length ? ["turno"] : [], ...dati.attivita.length ? ["figlio"] : [], ...dati.eventi.length ? ["evento"] : []])];
   const NOMI_TIPO = { scadenza: "Scadenze", turno: "Turni", figlio: workspace.nome_modulo_figli || "Figli", evento: "Appuntamenti" };
@@ -169,7 +176,7 @@ export default function CalendarioPage() {
 
       <Segmented value={vista} onChange={setVista} options={[{ key: "settimana", label: "Settimana" }, { key: "mese", label: "Mese" }]} />
 
-      <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 24, padding: 8, marginBottom: 8 }}>
+      <div {...swipeCalendario} style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 24, padding: 8, marginBottom: 8, touchAction: "pan-y" }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <button onClick={() => (vista === "mese" ? spostaMese(-1) : spostaSettimana(-1))} aria-label={vista === "mese" ? "Mese precedente" : "Settimana precedente"}
             style={{ width: 44, height: 44, borderRadius: 9999, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -211,6 +218,7 @@ export default function CalendarioPage() {
 
       {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "24px 0" }}>Caricamento…</div>}
       {!loading && (
+        <div {...swipeGiorno} style={{ touchAction: "pan-y" }}>
         <ListGroup style={{ marginBottom: 12 }}>
           {eventiOggi.length === 0 && (
             <ListRow icon={CalendarPlus} color={C.muted} title="Giornata libera"
@@ -249,10 +257,12 @@ export default function CalendarioPage() {
             );
           })}
         </ListGroup>
+        </div>
       )}
       {!isReader && eventiOggi.some((e) => e.tipo === "scadenza" && e.item.stato === "da_pagare") && (
         <Hint style={{ textAlign: "center" }}>Tocca il cerchio di una scadenza per segnarla pagata: la spesa viene registrata in Finanza.</Hint>
       )}
+      <Hint style={{ textAlign: "center", marginTop: 6 }}>Scorri col dito sul calendario per cambiare {vista === "mese" ? "mese" : "settimana"}, sulla lista per cambiare giorno.</Hint>
 
       {!isReader && (
         <ListGroup style={{ marginTop: 16 }}>

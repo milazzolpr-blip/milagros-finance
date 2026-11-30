@@ -8,6 +8,10 @@ import { Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 import ContoDetailSheet from "../components/ContoDetailSheet";
+import { ritmoRisparmio } from "../lib/scadenze";
+
+const MESI_NOMI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const nomeMese = (m) => `${MESI_NOMI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 
 function NewContoSheet({ workspace, onClose, onCreated }) {
   const showToast = useToast();
@@ -64,6 +68,7 @@ export default function RisparmiPage() {
   const navigate = useNavigate();
   const [conti, setConti] = useState([]);
   const [saldi, setSaldi] = useState({});
+  const [movimenti, setMovimenti] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selezionato, setSelezionato] = useState(null);
@@ -75,14 +80,17 @@ export default function RisparmiPage() {
     setLoadError("");
     Promise.all([
       supabase.from("conti_deposito").select("*").eq("workspace_id", workspace.id).order("created_at", { ascending: false }),
-      supabase.from("deposito_movimenti").select("conto_id, importo, tipo"),
+      supabase.from("deposito_movimenti").select("conto_id, importo, tipo, date"),
     ]).then(([contiRes, movRes]) => {
       if (contiRes.error) setLoadError(contiRes.error.message);
       const s = {};
+      const perConto = {};
       (movRes.data || []).forEach((m) => {
+        (perConto[m.conto_id] = perConto[m.conto_id] || []).push(m);
         s[m.conto_id] = (s[m.conto_id] || 0) + (m.tipo === "deposito" ? Number(m.importo) : -Number(m.importo));
       });
       setSaldi(s);
+      setMovimenti(perConto);
       setConti(contiRes.data || []);
       setLoading(false);
     });
@@ -93,6 +101,8 @@ export default function RisparmiPage() {
   if (!workspace) return null;
 
   const totaleMessoDaParte = conti.reduce((t, c) => t + (saldi[c.id] || 0), 0);
+  const oggiISO = todayLocal();
+  const ritmoTotale = conti.reduce((t, c) => t + ritmoRisparmio(movimenti[c.id] || [], 0, null, oggiISO).alMese, 0);
 
   // Quanto mettere da parte al mese per arrivare all'obiettivo entro la data.
   const alMese = (c, saldo) => {
@@ -120,7 +130,7 @@ export default function RisparmiPage() {
       )}
 
       {conti.length > 0 && (
-        <Stat big label="Messi da parte in tutto" value={euroPlain(totaleMessoDaParte)} color={C.green} sub={`${conti.length} ${conti.length === 1 ? "obiettivo" : "obiettivi"}`} style={{ marginBottom: 14 }} />
+        <Stat big label="Messi da parte in tutto" value={euroPlain(totaleMessoDaParte)} color={C.green} sub={`${conti.length} ${conti.length === 1 ? "obiettivo" : "obiettivi"}${ritmoTotale > 0 ? ` · ultimi 3 mesi: ${euroPlain(ritmoTotale)} al mese` : ""}`} style={{ marginBottom: 14 }} />
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -129,6 +139,8 @@ export default function RisparmiPage() {
           const target = c.target_amount ? Number(c.target_amount) : null;
           const mese = alMese(c, saldo);
           const raggiunto = target != null && saldo >= target;
+          const ritmo = ritmoRisparmio(movimenti[c.id] || [], saldo, target, oggiISO);
+          const inRitardo = ritmo.arrivo && c.target_date && ritmo.arrivo > c.target_date.slice(0, 7);
           return (
             <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left"
               style={{ backgroundColor: C.panel, border: `1px solid ${raggiunto ? C.green : C.border}`, borderRadius: 22, padding: 16 }}>
@@ -146,6 +158,13 @@ export default function RisparmiPage() {
               {mese != null && !raggiunto && (
                 <div style={{ fontSize: 13, marginTop: 8, color: mese < 0 ? C.red : C.text }}>
                   {mese < 0 ? "La data è passata: aggiorna l'obiettivo" : <>Per arrivarci: <strong>{euroPlain(mese)} al mese</strong></>}
+                </div>
+              )}
+              {target != null && !raggiunto && (
+                <div style={{ fontSize: 13, marginTop: 4, color: inRitardo ? C.amber : C.muted }}>
+                  {ritmo.arrivo
+                    ? <>Al ritmo attuale ({euroPlain(ritmo.alMese)} al mese) ci arrivate a <strong style={{ color: inRitardo ? C.amber : C.text }}>{nomeMese(ritmo.arrivo)}</strong>{inRitardo ? ", dopo la data scelta" : ""}</>
+                    : (movimenti[c.id] || []).length ? "Negli ultimi 3 mesi non avete messo niente da parte qui" : "Ancora nessun versamento: toccate per aggiungere il primo"}
                 </div>
               )}
             </button>
