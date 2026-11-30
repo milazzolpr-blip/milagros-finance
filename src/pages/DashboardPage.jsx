@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { Wallet, ListChecks, ChevronRight, ChevronLeft, Receipt, Clock, Baby, Square, CalendarPlus, CheckCircle2 } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, tint } from "../theme";
-import { SectionHeader, ListGroup, ListRow, Stat, Avatar, Hint, Button } from "../components/ds";
+import { SectionHeader, ListGroup, ListRow, Avatar, Hint, Button, Carousel, Slide } from "../components/ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -322,94 +322,95 @@ export default function DashboardPage() {
             </>
           )}
 
-          {/* ---------- Soldi ---------- */}
-          {moduli.finanza !== false && saldoMese !== null && (
-            <>
-              <SectionHeader title="Soldi" color={C.green} action="Finanza" onAction={() => navigate("/app/finanza")} />
-              <div className="flex" style={{ gap: 8 }}>
-                <Stat label="Saldo del mese" value={euro(saldoMese)} color={saldoMese >= 0 ? C.green : C.red}
-                  delta={deltaSaldo !== null ? `${euro(deltaSaldo)} sul mese scorso` : null} deltaGood={deltaSaldo >= 0} />
-                {saldoComplessivo !== null && (
-                  <Stat label="Saldo da sempre" value={euro(saldoComplessivo)} color={saldoComplessivo >= 0 ? C.green : C.red} sub="Entrate meno uscite" />
-                )}
-              </div>
-            </>
-          )}
-
-          {/* ---------- Turni di oggi ---------- */}
-          {moduli.turni && turniOggiPerPersona.length > 0 && (
-            <>
-              <SectionHeader title="Turni di oggi" color={C.sky} action="Calendario" onAction={() => navigate("/app/calendario")} />
-              <ListGroup>
-                {turniOggiPerPersona.map((p) => (
-                  <ListRow key={p.memberId} leading={<Avatar name={p.nome} color={p.colore} size={40} />} title={p.nome}
-                    subtitle={p.turno ? (p.turno.modalita === "ferie" ? "In ferie" : p.turno.modalita === "smart" ? "Smart working" : (p.turno.aziende?.nome || "In sede")) : "Nessun turno"}
-                    right={p.turno ? (p.turno.modalita === "ferie" ? "Ferie" : `${p.turno.ora_inizio?.slice(0, 5)}–${p.turno.ora_fine?.slice(0, 5)}`) : "Libero"}
-                    rightColor={p.turno ? (p.turno.modalita === "ferie" ? C.amber : C.text) : C.green} />
-                ))}
-              </ListGroup>
-            </>
-          )}
-
-          {/* ---------- Scadenze ---------- */}
-          {moduli.scadenzePagamenti !== false && (
-            <>
-              <SectionHeader title={scadenzeDaPagare > 0 ? `Da pagare · ${scadenzeDaPagare}` : "Da pagare"} color={C.amber}
-                action={scadenzeDaPagare > 0 ? "Vedi tutte" : null} onAction={() => navigate("/app/scadenze")} />
-              <ListGroup>
-                {prossimeScadenze.length === 0 && (
-                  <ListRow icon={CheckCircle2} color={C.green} title="Tutto pagato" subtitle="Nessuna scadenza in sospeso" />
-                )}
-                {prossimeScadenze.map((s) => {
-                  const scaduta = s.data_scadenza < oggi;
-                  return (
-                    <ListRow key={s.id} icon={Receipt} color={scaduta ? C.red : C.amber} onClick={() => navigate("/app/scadenze")} chevron={false}
-                      title={s.titolo} subtitle={`${scaduta ? "Scaduta · " : ""}${dataBreve(s.data_scadenza)}${s.workspace_members?.display_name ? ` · ${s.workspace_members.display_name}` : ""}`}
-                      right={s.importo != null ? euroPlain(s.importo) : null} rightColor={scaduta ? C.red : C.text} />
-                  );
-                })}
-              </ListGroup>
-            </>
-          )}
-
-          {/* ---------- Figli ---------- */}
-          {moduli.figli && (
-            <>
-              <SectionHeader title={workspace.nome_modulo_figli || "Figli"} color={C.orange}
-                action={attivitaProssime > 0 ? `Vedi tutte · ${attivitaProssime}` : "Apri"} onAction={() => navigate("/app/attivita")} />
-              <ListGroup>
-                {entitaCount === 0 && <ListRow icon={Baby} color={C.orange} title="Aggiungi il primo" subtitle="Figli, animali o chiunque segui" onClick={() => navigate("/app/attivita")} />}
-                {entitaCount > 0 && prossimeAttivitaFigli.length === 0 && <ListRow icon={Baby} color={C.orange} title="Nessuna attività in programma" subtitle="Aggiungine una con il +" />}
-                {prossimeAttivitaFigli.map((a) => (
-                  <ListRow key={a.id} icon={Baby} color={C.orange} onClick={() => navigate("/app/attivita")} chevron={false}
-                    title={a.titolo} subtitle={a.entita_familiari?.nome || undefined}
-                    right={dataBreve(a.data)} rightSub={a.ora?.slice(0, 5) || null} />
-                ))}
-              </ListGroup>
-            </>
-          )}
-
-          {/* ---------- Liste ---------- */}
-          {moduli.liste && (
-            <>
-              <SectionHeader title={articoliDaFare > 0 ? `Liste · ${articoliDaFare} da fare` : "Liste"} color={C.fuchsia}
-                action={listeCount > 0 ? "Apri liste" : "Crea una lista"} onAction={() => navigate("/app/attivita")} />
-              <ListGroup>
-                {listeCount === 0 && <ListRow icon={ListChecks} color={C.fuchsia} title="Nessuna lista ancora" subtitle="Spesa, regali, cose da fare" onClick={() => navigate("/app/attivita")} />}
-                {listeCount > 0 && listeAnteprima.length === 0 && <ListRow icon={CheckCircle2} color={C.green} title="Tutto fatto" subtitle={`${listeCount} ${listeCount === 1 ? "lista" : "liste"}, niente in sospeso`} />}
-                {listeAnteprima.map((a) => (
-                  <ListRow key={a.id}
-                    leading={
-                      <button onClick={() => toggleAnteprimaArticolo(a.id)} aria-label={`Segna "${a.testo}" come fatto`}
-                        style={{ width: 40, height: 40, margin: "-8px 0 -8px -6px", borderRadius: 12, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                        <Square size={22} style={{ color: C.fuchsia }} />
-                      </button>
-                    }
-                    title={a.testo} subtitle={a.liste?.nome} />
-                ))}
-              </ListGroup>
-            </>
-          )}
+          {/* ---------- In casa adesso: una scheda per sezione, scorrendo di lato ---------- */}
+          {(() => {
+            const schede = [];
+            const titoli = [];
+            if (moduli.finanza !== false && saldoMese !== null) {
+              titoli.push("Soldi");
+              schede.push(
+                <Slide key="soldi" titolo="Soldi" azione="Finanza" onAzione={() => navigate("/app/finanza")} accento={saldoMese >= 0 ? C.green : C.red}>
+                  <div style={{ fontSize: 13, color: C.muted }}>Saldo del mese</div>
+                  <div className="display" style={{ fontSize: 30, fontWeight: 700, color: saldoMese >= 0 ? C.green : C.red, lineHeight: 1.15 }}>{euro(saldoMese)}</div>
+                  {deltaSaldo !== null && <div style={{ fontSize: 13, color: deltaSaldo >= 0 ? C.green : C.red, fontWeight: 600, marginBottom: 10 }}>{euro(deltaSaldo)} sul mese scorso</div>}
+                  {saldoComplessivo !== null && (
+                    <div className="flex justify-between" style={{ fontSize: 14, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
+                      <span style={{ color: C.muted }}>Saldo da sempre</span>
+                      <span style={{ fontWeight: 800, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(saldoComplessivo)}</span>
+                    </div>
+                  )}
+                </Slide>
+              );
+            }
+            if (moduli.turni && turniOggiPerPersona.length > 0) {
+              titoli.push("Turni di oggi");
+              schede.push(
+                <Slide key="turni" titolo="Turni di oggi" azione="Calendario" onAzione={() => navigate("/app/calendario")}>
+                  {turniOggiPerPersona.map((p) => (
+                    <ListRow key={p.memberId} style={{ padding: "6px 0" }} leading={<Avatar name={p.nome} color={p.colore} size={36} />} title={p.nome}
+                      subtitle={p.turno ? (p.turno.modalita === "ferie" ? "In ferie" : p.turno.modalita === "smart" ? "Smart working" : (p.turno.aziende?.nome || "In sede")) : "Nessun turno"}
+                      right={p.turno ? (p.turno.modalita === "ferie" ? "Ferie" : `${p.turno.ora_inizio?.slice(0, 5)}–${p.turno.ora_fine?.slice(0, 5)}`) : "Libero"}
+                      rightColor={p.turno ? (p.turno.modalita === "ferie" ? C.amber : C.text) : C.green} />
+                  ))}
+                </Slide>
+              );
+            }
+            if (moduli.scadenzePagamenti !== false) {
+              titoli.push("Da pagare");
+              schede.push(
+                <Slide key="scadenze" titolo={scadenzeDaPagare > 0 ? `Da pagare · ${scadenzeDaPagare}` : "Da pagare"} azione="Scadenze" onAzione={() => navigate("/app/scadenze")}>
+                  {prossimeScadenze.length === 0 && <ListRow style={{ padding: "6px 0" }} icon={CheckCircle2} color={C.green} title="Tutto pagato" subtitle="Nessuna scadenza in sospeso" />}
+                  {prossimeScadenze.slice(0, 4).map((x) => {
+                    const scaduta = x.data_scadenza < oggi;
+                    return (
+                      <ListRow key={x.id} style={{ padding: "6px 0" }} icon={Receipt} color={scaduta ? C.red : C.amber}
+                        title={x.titolo} subtitle={`${scaduta ? "Scaduta · " : ""}${dataBreve(x.data_scadenza)}`}
+                        right={x.importo != null ? euroPlain(x.importo) : null} rightColor={scaduta ? C.red : C.text} />
+                    );
+                  })}
+                </Slide>
+              );
+            }
+            if (moduli.figli) {
+              titoli.push(workspace.nome_modulo_figli || "Figli");
+              schede.push(
+                <Slide key="figli" titolo={workspace.nome_modulo_figli || "Figli"} azione={attivitaProssime > 0 ? `Tutte · ${attivitaProssime}` : "Apri"} onAzione={() => navigate("/app/attivita")}>
+                  {entitaCount === 0 && <ListRow style={{ padding: "6px 0" }} icon={Baby} color={C.orange} title="Aggiungi il primo" subtitle="Figli, animali o chiunque segui" />}
+                  {entitaCount > 0 && prossimeAttivitaFigli.length === 0 && <ListRow style={{ padding: "6px 0" }} icon={Baby} color={C.orange} title="Niente in programma" subtitle="Aggiungi un'attività con il +" />}
+                  {prossimeAttivitaFigli.slice(0, 4).map((x) => (
+                    <ListRow key={x.id} style={{ padding: "6px 0" }} icon={Baby} color={C.orange} title={x.titolo} subtitle={x.entita_familiari?.nome || undefined}
+                      right={dataBreve(x.data)} rightSub={x.ora?.slice(0, 5) || null} />
+                  ))}
+                </Slide>
+              );
+            }
+            if (moduli.liste) {
+              titoli.push("Liste");
+              schede.push(
+                <Slide key="liste" titolo={articoliDaFare > 0 ? `Da fare · ${articoliDaFare}` : "Liste"} azione={listeCount > 0 ? "Apri" : "Crea"} onAzione={() => navigate("/app/attivita")}>
+                  {listeCount === 0 && <ListRow style={{ padding: "6px 0" }} icon={ListChecks} color={C.fuchsia} title="Nessuna lista ancora" subtitle="Spesa, regali, cose da fare" />}
+                  {listeCount > 0 && listeAnteprima.length === 0 && <ListRow style={{ padding: "6px 0" }} icon={CheckCircle2} color={C.green} title="Tutto fatto" subtitle="Niente in sospeso" />}
+                  {listeAnteprima.slice(0, 4).map((x) => (
+                    <ListRow key={x.id} style={{ padding: "4px 0" }}
+                      leading={
+                        <button onClick={() => toggleAnteprimaArticolo(x.id)} aria-label={`Segna "${x.testo}" come fatto`}
+                          style={{ width: 40, height: 40, borderRadius: 12, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginLeft: -8 }}>
+                          <Square size={22} style={{ color: C.fuchsia }} />
+                        </button>
+                      }
+                      title={x.testo} subtitle={x.liste?.nome} />
+                  ))}
+                </Slide>
+              );
+            }
+            if (!schede.length) return null;
+            return (
+              <>
+                <SectionHeader title="In casa adesso" color={C.purple} />
+                <Carousel label="In casa adesso" titoli={titoli}>{schede}</Carousel>
+              </>
+            );
+          })()}
         </>
       )}
     </div>
