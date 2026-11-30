@@ -2,14 +2,12 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Trophy } from "lucide-react";
 import { C, euroPlain, meseLabelFull, todayLocal } from "../theme";
 import { Sheet } from "./ui";
+import { Carousel, Slide, Progress } from "./ds";
+import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { addMonthsToMonth, currentMonthLocal } from "../lib/date";
 import { calcolaRiepilogo } from "../lib/riepilogoMese";
-
-function Titoletto({ children }) {
-  return <div style={{ fontSize: 12, letterSpacing: "0.06em", color: C.muted, fontWeight: 700, margin: "18px 0 8px" }} className="uppercase">{children}</div>;
-}
 
 function Box({ children, style }) {
   return <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, ...style }}>{children}</div>;
@@ -125,83 +123,73 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
             {r.numTransazioni} movimenti · in media {euroPlain(r.mediaGiornaliera)} al giorno
           </div>
 
-          {(r.inAumento.length > 0 || r.inCalo.length > 0) && (
-            <>
-              <Titoletto>Rispetto a {mesePrecLabel}</Titoletto>
-              <Box>
-                {r.inAumento.map((c) => (
-                  <Riga key={c.macro} sinistra={<span className="flex items-center gap-1.5"><TrendingUp size={15} style={{ color: C.red }} />{c.macro}</span>}
-                    destra={`+${euroPlain(c.delta)}`} colore={C.red} />
-                ))}
-                {r.inCalo.map((c) => (
-                  <Riga key={c.macro} sinistra={<span className="flex items-center gap-1.5"><TrendingDown size={15} style={{ color: C.green }} />{c.macro}</span>}
-                    destra={`−${euroPlain(Math.abs(c.delta))}`} colore={C.green} />
-                ))}
-                {r.inCorso && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Il mese non è finito: il confronto è col mese precedente intero.</div>}
-              </Box>
-            </>
-          )}
-
-          <Titoletto>Dove sono andati i soldi</Titoletto>
-          <Box>
-            {r.categorie.filter((c) => c.importo > 0).slice(0, 6).map((c) => {
-              const pct = r.speso > 0 ? (c.importo / r.speso) * 100 : 0;
-              return (
-                <div key={c.macro} style={{ padding: "6px 0" }}>
-                  <div className="flex justify-between" style={{ fontSize: 14 }}>
-                    <span style={{ color: C.text }}>{c.macro}</span>
-                    <span style={{ color: C.text, fontFamily: "var(--font-num)" }}>{euroPlain(c.importo)} <span style={{ color: C.muted, fontSize: 12 }}>{Math.round(pct)}%</span></span>
-                  </div>
-                  <div style={{ height: 6, borderRadius: 4, backgroundColor: C.panel2, marginTop: 4 }}>
-                    <div style={{ height: "100%", width: `${pct}%`, borderRadius: 4, backgroundColor: C.purple }} />
-                  </div>
+          {/* Le sezioni di dettaglio come schede da scorrere di lato */}
+          {(() => {
+            const schede = [], titoli = [];
+            titoli.push("Categorie");
+            schede.push(
+              <Slide key="cat" titolo="Dove sono andati i soldi">
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 6 }}>
+                  {r.categorie.filter((c) => c.importo > 0).slice(0, 5).map((c) => (
+                    <Progress key={c.macro} value={c.importo} max={r.speso || 1} color={C.purple} label={c.macro}
+                      right={`${euroPlain(c.importo)} · ${Math.round(r.speso > 0 ? (c.importo / r.speso) * 100 : 0)}%`} />
+                  ))}
                 </div>
+              </Slide>
+            );
+            if (r.inAumento.length > 0 || r.inCalo.length > 0) {
+              titoli.push(`Rispetto a ${mesePrecLabel}`);
+              schede.push(
+                <Slide key="cfr" titolo={`Rispetto a ${mesePrecLabel}`}>
+                  {r.inAumento.map((c) => (
+                    <Riga key={c.macro} sinistra={<span className="flex items-center gap-1.5"><TrendingUp size={15} style={{ color: C.red }} />{c.macro}</span>} destra={`+${euroPlain(c.delta)}`} colore={C.red} />
+                  ))}
+                  {r.inCalo.map((c) => (
+                    <Riga key={c.macro} sinistra={<span className="flex items-center gap-1.5"><TrendingDown size={15} style={{ color: C.green }} />{c.macro}</span>} destra={`−${euroPlain(Math.abs(c.delta))}`} colore={C.green} />
+                  ))}
+                  {r.inCorso && <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Il mese non è finito: il confronto è col mese precedente intero.</div>}
+                </Slide>
               );
-            })}
-          </Box>
-
-          {r.budget.length > 0 && (
-            <>
-              <Titoletto>Budget</Titoletto>
-              <Box>
-                {r.budget.map((b) => (
-                  <Riga key={b.macro}
-                    sinistra={b.macro}
-                    destra={`${euroPlain(b.speso)} / ${euroPlain(b.limit)}`}
-                    colore={b.superato ? C.red : b.pct >= 70 ? C.amber : C.green} />
-                ))}
-                <div style={{ fontSize: 13, color: C.muted, marginTop: 6 }}>
-                  {r.budget.filter((b) => !b.superato).length} su {r.budget.length} {r.budget.length === 1 ? "categoria rispettata" : "categorie rispettate"}
-                </div>
-              </Box>
-            </>
-          )}
-
-          {r.perPersona.length > 1 && (
-            <>
-              <Titoletto>Per persona</Titoletto>
-              <Box>
-                {r.perPersona.map((p) => (
-                  <Riga key={p.id} sinistra={<span style={{ color: p.colore || C.text, fontWeight: 600 }}>{p.nome}</span>}
-                    destra={<>{euroPlain(p.speso)}{p.entrate > 0 && <span style={{ color: C.green, marginLeft: 8 }}>↑{euroPlain(p.entrate)}</span>}</>} />
-                ))}
-              </Box>
-            </>
-          )}
-
-          {r.spesaPiuGrande && (
-            <>
-              <Titoletto>La spesa più grande</Titoletto>
-              <Box style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Trophy size={18} style={{ color: C.amber, flexShrink: 0 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.spesaPiuGrande.voce || r.spesaPiuGrande.macro_categoria}</div>
-                  <div style={{ fontSize: 12, color: C.muted }}>{r.spesaPiuGrande.macro_categoria} · {r.spesaPiuGrande.date?.split("-").reverse().join("/")}</div>
-                </div>
-                <span style={{ fontSize: 15, color: C.red, fontFamily: "var(--font-num)" }}>{euroPlain(Number(r.spesaPiuGrande.importo))}</span>
-              </Box>
-            </>
-          )}
+            }
+            if (r.budget.length > 0) {
+              titoli.push("Budget");
+              schede.push(
+                <Slide key="bud" titolo={`Budget · ${r.budget.filter((b) => !b.superato).length} su ${r.budget.length} rispettati`}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 6 }}>
+                    {r.budget.map((b) => <Progress key={b.macro} auto value={b.speso} max={b.limit} label={b.macro} right={`${euroPlain(b.speso)} / ${euroPlain(b.limit)}`} />)}
+                  </div>
+                </Slide>
+              );
+            }
+            if (r.perPersona.length > 1) {
+              titoli.push("Per persona");
+              schede.push(
+                <Slide key="per" titolo="Per persona">
+                  {r.perPersona.map((p) => (
+                    <Riga key={p.id} sinistra={<span style={{ color: p.colore || C.text, fontWeight: 600 }}>{p.nome}</span>}
+                      destra={<>−{euroPlain(p.speso)}{p.entrate > 0 && <span style={{ color: C.green, marginLeft: 8 }}>+{euroPlain(p.entrate)}</span>}</>} />
+                  ))}
+                </Slide>
+              );
+            }
+            if (r.spesaPiuGrande) {
+              titoli.push("Spesa più grande");
+              schede.push(
+                <Slide key="top" titolo="La spesa più grande">
+                  <div className="flex items-center" style={{ gap: 10, marginTop: 8 }}>
+                    <Trophy size={22} style={{ color: C.amber, flexShrink: 0 }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="truncate" style={{ fontSize: 16, fontWeight: 700 }}>{r.spesaPiuGrande.voce || r.spesaPiuGrande.macro_categoria}</div>
+                      <div style={{ fontSize: 13, color: C.muted }}>{r.spesaPiuGrande.macro_categoria} · {dataBreve(r.spesaPiuGrande.date)}</div>
+                    </div>
+                  </div>
+                  <div className="display" style={{ fontSize: 28, fontWeight: 700, color: C.red, marginTop: 12 }}>{euroPlain(Number(r.spesaPiuGrande.importo))}</div>
+                  <div style={{ fontSize: 13, color: C.muted }}>il {Math.round((Number(r.spesaPiuGrande.importo) / (r.speso || 1)) * 100)}% delle uscite del mese</div>
+                </Slide>
+              );
+            }
+            return <div style={{ marginTop: 16 }}><Carousel label="Dettagli del mese" titoli={titoli}>{schede}</Carousel></div>;
+          })()}
         </>
       )}
     </Sheet>
