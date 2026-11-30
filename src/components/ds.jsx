@@ -313,3 +313,79 @@ export function Avatar({ name, color = C.purple, size = 32 }) {
     </span>
   );
 }
+
+/**
+ * Carosello a scorrimento laterale (scroll-snap nativo, niente librerie).
+ * Ogni figlio è una "scheda" larga quasi tutto lo schermo: si vede l'inizio della successiva,
+ * così è chiaro che si può scorrere. Sotto, i puntini (toccabili) dicono dove sei.
+ *
+ * @param titoli  nomi delle schede, per i puntini e per i lettori di schermo
+ */
+export function Carousel({ children, titoli = [], label, style, larghezza = "88%" }) {
+  const ref = React.useRef(null);
+  const slides = React.Children.toArray(children).filter(Boolean);
+  const [attiva, setAttiva] = React.useState(0);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onScroll = () => {
+      const w = el.firstChild?.getBoundingClientRect().width || el.clientWidth;
+      setAttiva(Math.max(0, Math.min(slides.length - 1, Math.round(el.scrollLeft / (w + 10)))));
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [slides.length]);
+
+  const vaiA = (i) => {
+    const el = ref.current;
+    const target = el?.children[i];
+    if (target) el.scrollTo({ left: target.offsetLeft - el.children[0].offsetLeft, behavior: "smooth" });
+  };
+
+  return (
+    <section aria-roledescription="carosello" aria-label={label} style={{ marginBottom: 12, ...style }}>
+      <div ref={ref} className="fam-carousel" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "ArrowRight") vaiA(Math.min(attiva + 1, slides.length - 1)); if (e.key === "ArrowLeft") vaiA(Math.max(attiva - 1, 0)); }}
+        style={{ display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px", scrollPaddingLeft: 16, outline: "none" }}>
+        {slides.map((s, i) => (
+          <div key={i} role="group" aria-roledescription="scheda" aria-label={`${titoli[i] || `Scheda ${i + 1}`}, ${i + 1} di ${slides.length}`}
+            style={{ flex: `0 0 ${slides.length === 1 ? "100%" : larghezza}`, scrollSnapAlign: "start", minWidth: 0, display: "flex" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>{s}</div>
+          </div>
+        ))}
+      </div>
+      {slides.length > 1 && (
+        <div className="flex items-center justify-center" style={{ gap: 4, marginTop: 8 }}>
+          {slides.map((_, i) => (
+            <button key={i} type="button" onClick={() => vaiA(i)} aria-label={`Vai a: ${titoli[i] || `scheda ${i + 1}`}`} aria-current={i === attiva}
+              style={{ minWidth: 24, height: 24, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+              <span style={{ width: i === attiva ? 18 : 6, height: 6, borderRadius: 9999, backgroundColor: i === attiva ? C.purple : C.border, transition: "width 0.2s" }} />
+            </button>
+          ))}
+          {titoli[attiva] && <span style={{ fontSize: 12, color: C.muted, marginLeft: 6 }}>{titoli[attiva]}</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Scheda standard dentro un carosello: stessa altezza per tutte, titolo in alto. */
+export function Slide({ titolo, azione, onAzione, children, accento, style }) {
+  return (
+    <div style={{ height: "100%", boxSizing: "border-box", borderRadius: 26, padding: 18, backgroundColor: C.panel, border: `1px solid ${C.border}`,
+      backgroundImage: accento ? `radial-gradient(130% 100% at 0% 0%, ${tint(accento, 0.16)}, transparent 60%)` : undefined, ...style }}>
+      {(titolo || azione) && (
+        <div className="flex items-center justify-between" style={{ gap: 8, marginBottom: 6 }}>
+          <span style={{ fontSize: 14, color: C.muted, fontWeight: 700 }}>{titolo}</span>
+          {azione && (
+            <button type="button" onClick={onAzione} className="flex items-center gap-0.5" style={{ minHeight: 32, background: "none", border: "none", color: C.purple, fontSize: 13, fontWeight: 700, padding: 0 }}>
+              {azione}<ChevronRight size={15} />
+            </button>
+          )}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}

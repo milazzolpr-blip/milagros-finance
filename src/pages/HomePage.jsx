@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
-import { PageTitle, SectionHeader, Segmented, Stat, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint } from "../components/ds";
+import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button } from "../components/ds";
+import { tassoRisparmio, regola503020, spesaMediaMensile, fondoEmergenza, proiezioneMese, anomalieCategorie, piccoleSpese, andamento, costiFissiMensili, suggerimenti } from "../lib/metriche";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { currentMonthLocal, addMonthsToMonth, dataBreve } from "../lib/date";
@@ -49,6 +50,7 @@ export default function HomePage() {
   const [dettagliCapacita, setDettagliCapacita] = useState(false);
   const [riepilogoAperto, setRiepilogoAperto] = useState(false);
   const [periodo, setPeriodo] = useState("mese"); // classifiche: "mese" | "sempre"
+  const [fissi, setFissi] = useState(null);
 
   useEffect(() => {
     if (!workspace) return;
@@ -85,6 +87,12 @@ export default function HomePage() {
     supabase.from("scadenze").select("id", { count: "exact", head: true })
       .eq("workspace_id", workspace.id).eq("stato", "da_pagare")
       .then(({ count }) => { if (!cancelled) setScadenzeDaPagare(count || 0); });
+
+    // Per le spese fisse: ricorrenti attive e scadenze che si ripetono.
+    Promise.all([
+      supabase.from("recurring_categories").select("nome, importo, frequenza, status").eq("workspace_id", workspace.id),
+      supabase.from("scadenze").select("titolo, importo, ricorrenza, data_scadenza").eq("workspace_id", workspace.id).neq("ricorrenza", "nessuna"),
+    ]).then(([r, sc]) => { if (!cancelled) setFissi(costiFissiMensili(r.data || [], sc.data || [])); });
 
     return () => { cancelled = true; };
   }, [workspace, refreshKey]);
@@ -212,6 +220,24 @@ export default function HomePage() {
   const nomeMese = meseLabelFull(meseCorrenteStr);
   const deltaSaldo = saldo - prevSaldo;
 
+  // ---------- Metriche (lib/metriche.js) ----------
+  const oggiStr = todayLocal();
+  const tasso = tassoRisparmio(allTransactions, oggiStr);
+  const regola = regola503020(allTransactions, oggiStr);
+  const media6 = spesaMediaMensile(allTransactions, oggiStr, 6);
+  const mesiCuscinetto = fondoEmergenza(saldoComplessivo, media6.totale);
+  const proiezione = proiezioneMese(allTransactions, oggiStr);
+  const anomalie = anomalieCategorie(allTransactions, oggiStr);
+  const piccole = piccoleSpese(allTransactions, oggiStr);
+  const trend = andamento(allTransactions, oggiStr, 6);
+  const consigli = suggerimenti({ tasso, regola, fondo: mesiCuscinetto, proiezione, anomalie, piccole, fissi, mediaEntrate: media6.entrate });
+  const maxTrend = Math.max(1, ...trend.map((m) => Math.max(m.entrate, m.uscite)));
+  const txOggi = allTransactions.filter((t) => t.date === oggiStr);
+  const spesoOggi = txOggi.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
+  const restaOggi = perGiornoDaQui - spesoOggi;
+  const TONI = { allarme: C.red, attenzione: C.amber, info: C.sky, ok: C.green };
+  const nomeMeseBreve = nomeMese.split(" ")[0].toLowerCase();
+
   return (
     <div>
       <PageTitle title="Finanza" subtitle={nomeMese} />
@@ -223,86 +249,181 @@ export default function HomePage() {
           text="Aggiungi la prima spesa o entrata con il + in basso, oppure importa il tuo file Excel da Categorie." />
       ) : (
         <>
-          {/* 0. Consuntivo complessivo: il bilancio da quando usate l'app */}
-          <button onClick={() => navigate("/app/finanza/storico")} className="w-full text-left" aria-label="Consuntivo complessivo, apri lo storico"
-            style={{ borderRadius: 26, padding: 20, marginBottom: 12, border: `1px solid ${C.border}`, color: C.text,
-              backgroundColor: C.panel, backgroundImage: `radial-gradient(130% 100% at 0% 0%, ${tint(C.purple, 0.16)}, transparent 60%)` }}>
-            <div className="flex items-center justify-between" style={{ gap: 8 }}>
-              <span style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>Consuntivo complessivo</span>
-              <span className="flex items-center gap-1" style={{ fontSize: 13, color: C.purple, fontWeight: 700 }}>Storico <ChevronRight size={15} /></span>
-            </div>
-            <div className="display" style={{ fontSize: 38, fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "4px 0 2px" }}>{euro(saldoComplessivo)}</div>
-            <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
-              {mesiStorici} {mesiStorici === 1 ? "mese" : "mesi"}{primaData ? ` dal ${dataBreve(primaData).toLowerCase()}` : ""}
-              {entrateComplessive > 0 && <> · messo da parte il <strong style={{ color: C.text }}>{Math.round((saldoComplessivo / entrateComplessive) * 100)}%</strong> delle entrate</>}
-            </div>
-            <div className="flex" style={{ gap: 8 }}>
-              <Stat label="Entrate" value={euroPlain(entrateComplessive)} color={C.green} style={{ backgroundColor: C.panel2 }} />
-              <Stat label="Uscite" value={euroPlain(speseComplessive)} color={C.red} style={{ backgroundColor: C.panel2 }} />
-            </div>
-            <div className="flex justify-between" style={{ fontSize: 13, marginTop: 10, color: C.muted }}>
-              <span>Media al mese</span>
-              <span style={{ fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(mesiStorici ? saldoComplessivo / mesiStorici : 0)}</span>
-            </div>
-          </button>
-
-          {/* 1. Il mese: saldo, entrate, uscite */}
-          <div style={{ borderRadius: 26, padding: 20, marginBottom: 12, backgroundColor: C.panel, border: `1px solid ${C.border}`,
-            backgroundImage: `radial-gradient(120% 90% at 100% 0%, ${tint(saldo >= 0 ? C.green : C.red, 0.14)}, transparent 60%)` }}>
-            <div style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>Saldo di {nomeMese.split(" ")[0].toLowerCase()}</div>
-            <div className="display" style={{ fontSize: 38, fontWeight: 700, color: saldo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "4px 0 6px" }}>{euro(saldo)}</div>
-            {hasPrevData && (
-              <div className="flex items-center gap-1.5" style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>
-                {deltaSaldo >= 0 ? <TrendingUp size={15} style={{ color: C.green }} /> : <TrendingDown size={15} style={{ color: C.red }} />}
-                <span><strong style={{ color: deltaSaldo >= 0 ? C.green : C.red }}>{euro(deltaSaldo)}</strong> rispetto a {meseLabelFull(prevMonthStr()).split(" ")[0].toLowerCase()}</span>
+          {/* ===== 1. Consuntivi: da sempre → mese → oggi (scorrendo di lato) ===== */}
+          <Carousel label="Consuntivi" titoli={["Da sempre", `${nomeMese.split(" ")[0]}`, "Oggi"]}>
+            <Slide titolo="Consuntivo complessivo" accento={C.purple} azione="Storico" onAzione={() => navigate("/app/finanza/storico")}>
+              <div className="display" style={{ fontSize: 34, fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "2px 0 4px" }}>{euro(saldoComplessivo)}</div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
+                {mesiStorici} {mesiStorici === 1 ? "mese" : "mesi"}{primaData ? ` dal ${dataBreve(primaData).toLowerCase()}` : ""}
+                {entrateComplessive > 0 && <> · messo da parte il <strong style={{ color: C.text }}>{Math.round((saldoComplessivo / entrateComplessive) * 100)}%</strong></>}
               </div>
-            )}
-            <div className="flex" style={{ gap: 8 }}>
-              <Stat label="Entrate" value={euroPlain(entrate)} color={C.green} style={{ backgroundColor: C.panel2 }} />
-              <Stat label="Uscite" value={euroPlain(spese)} color={C.red} style={{ backgroundColor: C.panel2 }} />
-            </div>
-          </div>
-
-          {/* 2. Quanto si può spendere: il numero che guida le scelte di ogni giorno */}
-          <div style={{ borderRadius: 22, padding: 18, marginBottom: 12, backgroundColor: C.panel, border: `1px solid ${C.border}` }}>
-            <div style={{ fontSize: 14, color: C.muted, fontWeight: 600 }}>
-              {perGiornoDaQui >= 0 ? "Da oggi a fine mese puoi spendere" : "Questo mese sei oltre la media delle entrate di"}
-            </div>
-            <div className="display" style={{ fontSize: 30, fontWeight: 700, color: perGiornoDaQui >= 0 ? C.text : C.red, margin: "4px 0 12px" }}>
-              {perGiornoDaQui >= 0 ? <>{euroPlain(perGiornoDaQui)} <span style={{ fontSize: 16, color: C.muted, fontWeight: 600 }}>al giorno</span></> : euroPlain(Math.abs(residuoMese))}
-            </div>
-            <Progress auto value={speseMese} max={budgetMese} label={`Speso ${euroPlain(speseMese)}`} right={`su ${euroPlain(budgetMese)}`} />
-            <Hint style={{ marginTop: 8 }}>
-              {giorniRimanenti} {giorniRimanenti === 1 ? "giorno rimasto" : "giorni rimasti"} · in media spendete {euroPlain(spesaMediaMese)} al giorno e ne entrano {euroPlain(baseGiornaliera)}
-            </Hint>
-
-            <button onClick={() => setDettagliCapacita((v) => !v)} aria-expanded={dettagliCapacita}
-              className="w-full flex items-center justify-center gap-1"
-              style={{ marginTop: 10, minHeight: 44, fontSize: 14, fontWeight: 700, color: C.purple, background: "none", border: "none" }}>
-              {dettagliCapacita ? "Nascondi i dettagli del calcolo" : "Come è calcolato"}
-              <ChevronRight size={16} style={{ transform: dettagliCapacita ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform 0.15s" }} />
-            </button>
-
-            {dettagliCapacita && (
-              <div style={{ marginTop: 6 }}>
-                <Hint style={{ marginBottom: 12 }}>
-                  Il budget del mese è la media giornaliera delle entrate fisse (stipendi, assegno unico) per i giorni del mese:
-                  così non dipende da quando arriva lo stipendio. Vendite, rimborsi e altre entrate occasionali non contano.
-                </Hint>
-                <TabellaDettagli righe={[
-                  ["Spesa media al giorno", spesaMediaMese, spesaMediaComplessiva, C.red],
-                  ["Entrate al giorno", capacitaMese, capacitaComplessiva, C.green],
-                  ["Entrate fisse al giorno", capacitaStandardMese, capacitaStandardComplessiva, C.sky],
-                  ["Margine al giorno", rapportoMese, rapportoComplessivo, null],
-                ]} />
-                <Hint style={{ marginTop: 8 }}>Margine da sempre calcolato sulle sole entrate fisse: <strong style={{ color: rapportoStandardComplessivo >= 0 ? C.green : C.red }}>{euro(rapportoStandardComplessivo)}</strong> al giorno.</Hint>
+              <RigheTotali entrate={entrateComplessive} uscite={speseComplessive} />
+              <div className="flex justify-between" style={{ fontSize: 13, marginTop: 10, color: C.muted }}>
+                <span>Media al mese</span>
+                <span style={{ fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(mesiStorici ? saldoComplessivo / mesiStorici : 0)}</span>
               </div>
-            )}
-          </div>
+            </Slide>
+
+            <Slide titolo={`Saldo di ${nomeMeseBreve}`} accento={saldo >= 0 ? C.green : C.red} azione="Riepilogo" onAzione={() => setRiepilogoAperto(true)}>
+              <div className="display" style={{ fontSize: 34, fontWeight: 700, color: saldo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "2px 0 4px" }}>{euro(saldo)}</div>
+              {hasPrevData && (
+                <div className="flex items-center gap-1.5" style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
+                  {deltaSaldo >= 0 ? <TrendingUp size={15} style={{ color: C.green }} /> : <TrendingDown size={15} style={{ color: C.red }} />}
+                  <span><strong style={{ color: deltaSaldo >= 0 ? C.green : C.red }}>{euro(deltaSaldo)}</strong> rispetto a {meseLabelFull(prevMonthStr()).split(" ")[0].toLowerCase()}</span>
+                </div>
+              )}
+              <RigheTotali entrate={entrate} uscite={spese} />
+              <div className="flex justify-between" style={{ fontSize: 13, marginTop: 10, color: C.muted }}>
+                <span>Previsto a fine mese</span>
+                <span style={{ fontWeight: 700, color: proiezione.saldoPrevisto >= 0 ? C.green : C.red }}>{euro(proiezione.saldoPrevisto)}</span>
+              </div>
+            </Slide>
+
+            <Slide titolo="Oggi" accento={restaOggi >= 0 ? C.sky : C.red}>
+              <div className="display" style={{ fontSize: 34, fontWeight: 700, color: spesoOggi ? C.red : C.text, lineHeight: 1.1, margin: "2px 0 4px" }}>
+                {spesoOggi ? `−${euroPlain(spesoOggi)}` : "0 €"}
+              </div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
+                spesi oggi in {txOggi.length} {txOggi.length === 1 ? "movimento" : "movimenti"}
+              </div>
+              <Progress auto value={spesoOggi} max={Math.max(perGiornoDaQui, 0.01)} label="Budget di oggi" right={`${euroPlain(Math.max(perGiornoDaQui, 0))}`} />
+              <div style={{ fontSize: 14, marginTop: 10, color: restaOggi >= 0 ? C.text : C.red, fontWeight: 600 }}>
+                {perGiornoDaQui <= 0 ? "Questo mese il budget è già finito." : restaOggi >= 0 ? `Puoi ancora spendere ${euroPlain(restaOggi)} oggi` : `Oggi sei oltre di ${euroPlain(-restaOggi)}`}
+              </div>
+            </Slide>
+          </Carousel>
+
+          {/* ===== 2. Analisi: come state andando (scorrendo di lato) ===== */}
+          <SectionHeader title="Come state andando" color={C.sky} />
+          <Carousel label="Analisi" titoli={["Capacità di spesa", "Fine mese", "Risparmio", "Regola 50/30/20", "Cuscinetto", "Spese fisse", "Andamento"]}>
+            <Slide titolo="Da oggi a fine mese puoi spendere">
+              <div className="display" style={{ fontSize: 28, fontWeight: 700, color: perGiornoDaQui >= 0 ? C.text : C.red, margin: "2px 0 12px" }}>
+                {perGiornoDaQui >= 0 ? <>{euroPlain(perGiornoDaQui)} <span style={{ fontSize: 15, color: C.muted, fontWeight: 600 }}>al giorno</span></> : `oltre di ${euroPlain(Math.abs(residuoMese))}`}
+              </div>
+              <Progress auto value={speseMese} max={budgetMese} label={`Speso ${euroPlain(speseMese)}`} right={`su ${euroPlain(budgetMese)}`} />
+              <Hint style={{ marginTop: 8 }}>{giorniRimanenti === 1 ? "Ultimo giorno del mese" : `${giorniRimanenti} giorni rimasti`} · entrano in media {euroPlain(baseGiornaliera)} al giorno</Hint>
+              <button onClick={() => setDettagliCapacita((v) => !v)} aria-expanded={dettagliCapacita} className="flex items-center gap-1"
+                style={{ marginTop: 6, minHeight: 40, fontSize: 13, fontWeight: 700, color: C.purple, background: "none", border: "none", padding: 0 }}>
+                {dettagliCapacita ? "Nascondi il calcolo" : "Come è calcolato"}
+                <ChevronRight size={15} style={{ transform: dettagliCapacita ? "rotate(-90deg)" : "rotate(90deg)" }} />
+              </button>
+              {dettagliCapacita && (
+                <>
+                  <Hint style={{ marginBottom: 10 }}>Budget del mese = media giornaliera delle entrate fisse (stipendi, assegno unico) × giorni del mese. Le entrate occasionali non contano.</Hint>
+                  <TabellaDettagli righe={[
+                    ["Spesa al giorno", spesaMediaMese, spesaMediaComplessiva, C.red],
+                    ["Entrate al giorno", capacitaMese, capacitaComplessiva, C.green],
+                    ["Entrate fisse al giorno", capacitaStandardMese, capacitaStandardComplessiva, C.sky],
+                    ["Margine al giorno", rapportoMese, rapportoComplessivo, null],
+                  ]} />
+                  <Hint style={{ marginTop: 8 }}>Margine da sempre sulle sole entrate fisse: <strong style={{ color: rapportoStandardComplessivo >= 0 ? C.green : C.red }}>{euro(rapportoStandardComplessivo)}</strong> al giorno.</Hint>
+                </>
+              )}
+            </Slide>
+
+            <Slide titolo="Previsione di fine mese">
+              <div className="display" style={{ fontSize: 28, fontWeight: 700, margin: "2px 0 2px" }}>{euroPlain(proiezione.previsto)}</div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>di uscite, al ritmo di questi giorni</div>
+              <Progress auto value={proiezione.previsto} max={Math.max(proiezione.mediaUscite, 1)} label="Rispetto alla vostra media" right={euroPlain(proiezione.mediaUscite)} />
+              <div style={{ fontSize: 14, marginTop: 10, fontWeight: 600, color: proiezione.scostamento > 0.05 ? C.red : C.green }}>
+                {proiezione.scostamento == null ? "Ancora pochi dati per un confronto" : proiezione.scostamento > 0.05 ? `${Math.round(proiezione.scostamento * 100)}% sopra la media` : proiezione.scostamento < -0.05 ? `${Math.round(-proiezione.scostamento * 100)}% sotto la media` : "In linea con la media"}
+              </div>
+              <Hint style={{ marginTop: 4 }}>Saldo previsto: <strong style={{ color: proiezione.saldoPrevisto >= 0 ? C.green : C.red }}>{euro(proiezione.saldoPrevisto)}</strong></Hint>
+            </Slide>
+
+            <Slide titolo="Tasso di risparmio">
+              <div className="display" style={{ fontSize: 34, fontWeight: 700, margin: "2px 0 2px", color: tasso.dodiciMesi == null ? C.muted : tasso.dodiciMesi >= 0.2 ? C.green : tasso.dodiciMesi >= 0.1 ? C.amber : C.red }}>
+                {tasso.dodiciMesi == null ? "—" : `${Math.round(tasso.dodiciMesi * 100)}%`}
+              </div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>delle entrate messo da parte negli ultimi {tasso.mesiConsiderati} mesi</div>
+              <Progress value={Math.max(0, tasso.dodiciMesi || 0)} max={0.3} color={(tasso.dodiciMesi || 0) >= 0.2 ? C.green : C.amber} label="Obiettivo consigliato" right="20%" />
+              <Hint style={{ marginTop: 10 }}>
+                Questo mese finora: <strong style={{ color: C.text }}>{tasso.meseCorrente == null ? "—" : `${Math.round(tasso.meseCorrente * 100)}%`}</strong>. Sotto il 10% basta un imprevisto per andare in difficoltà; sopra il 20% si costruisce davvero.
+              </Hint>
+            </Slide>
+
+            <Slide titolo="Regola 50/30/20">
+              {!regola ? <Hint>Servono almeno un mese completo con entrate.</Hint> : (
+                <>
+                  <Hint style={{ marginBottom: 12 }}>Ultimi {regola.mesi} mesi, in percentuale sulle entrate. Il riferimento: metà alle necessità, un terzo ai desideri, un quinto da parte.</Hint>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <Progress value={regola.necessita} max={1} color={regola.necessita > 0.55 ? C.amber : C.sky} label="Necessità" right={`${Math.round(regola.necessita * 100)}% · max 50%`} />
+                    <Progress value={regola.desideri} max={1} color={regola.desideri > 0.3 ? C.amber : C.violet} label="Desideri" right={`${Math.round(regola.desideri * 100)}% · max 30%`} />
+                    <Progress value={Math.max(0, regola.risparmio)} max={1} color={regola.risparmio >= 0.2 ? C.green : C.red} label="Risparmio" right={`${Math.round(regola.risparmio * 100)}% · min 20%`} />
+                    <Hint>Necessità: casa, spesa, salute, auto, scuola. Desideri: svago, ristoranti, bar, viaggi, regali.</Hint>
+                    {regola.altro > 0.02 && <Hint>Non classificate: {Math.round(regola.altro * 100)}% (categorie dal nome non riconosciuto).</Hint>}
+                  </div>
+                </>
+              )}
+            </Slide>
+
+            <Slide titolo="Cuscinetto per gli imprevisti">
+              <div className="display" style={{ fontSize: 34, fontWeight: 700, margin: "2px 0 2px", color: mesiCuscinetto == null ? C.muted : mesiCuscinetto >= 6 ? C.green : mesiCuscinetto >= 3 ? C.sky : C.amber }}>
+                {mesiCuscinetto == null ? "—" : `${mesiCuscinetto.toFixed(1).replace(".", ",")} mesi`}
+              </div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>di spese coperte da quanto avete messo da parte</div>
+              <Progress value={mesiCuscinetto || 0} max={6} color={(mesiCuscinetto || 0) >= 3 ? C.green : C.amber} label="Obiettivo 3-6 mesi" right="6 mesi" />
+              <Hint style={{ marginTop: 10 }}>Calcolato sul saldo da sempre ({euroPlain(Math.max(0, saldoComplessivo))}) e su una spesa media di {euroPlain(media6.totale)} al mese negli ultimi {media6.mesi} mesi.</Hint>
+            </Slide>
+
+            <Slide titolo="Spese fisse ogni mese">
+              {!fissi ? <Hint>Caricamento…</Hint> : fissi.voci.length === 0 ? (
+                <>
+                  <div style={{ fontSize: 16, fontWeight: 700, margin: "6px 0 8px" }}>Non ancora registrate</div>
+                  <Hint>Affitto, bollette, abbonamenti, rate: inseritele come spese ricorrenti (Finanza → Categorie) o come scadenze che si ripetono. Qui vedrete quanto pesano sulle entrate (meglio sotto il 50%).</Hint>
+                  <Button size="sm" variant="ghost" onClick={() => navigate("/app/finanza/categorie")} style={{ marginTop: 6, padding: 0 }}>Aggiungi spese ricorrenti</Button>
+                </>
+              ) : (
+                <>
+                  <div className="display" style={{ fontSize: 28, fontWeight: 700, margin: "2px 0 2px" }}>{euroPlain(fissi.totale)}</div>
+                  <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
+                    {media6.entrate > 0 ? `il ${Math.round((fissi.totale / media6.entrate) * 100)}% delle entrate medie` : "abbonamenti e scadenze che si ripetono"}
+                  </div>
+                  {fissi.voci.slice(0, 4).map((v) => (
+                    <div key={v.nome} className="flex justify-between" style={{ fontSize: 14, padding: "4px 0" }}>
+                      <span className="truncate" style={{ minWidth: 0 }}>{v.nome}</span><span style={{ fontWeight: 700, flexShrink: 0, marginLeft: 8 }}>{euroPlain(v.mensile)}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </Slide>
+
+            <Slide titolo="Ultimi 6 mesi">
+              <div className="flex items-end" style={{ gap: 8, height: 120, margin: "8px 0 6px" }}>
+                {trend.map((m) => (
+                  <div key={m.mese} className="flex items-end" style={{ flex: 1, gap: 2, height: "100%" }} title={`${meseLabelFull(m.mese)}: +${euroPlain(m.entrate)} / −${euroPlain(m.uscite)}`}>
+                    <div style={{ flex: 1, height: `${(m.entrate / maxTrend) * 100}%`, minHeight: 2, borderRadius: 6, backgroundColor: C.green }} />
+                    <div style={{ flex: 1, height: `${(m.uscite / maxTrend) * 100}%`, minHeight: 2, borderRadius: 6, backgroundColor: C.red }} />
+                  </div>
+                ))}
+              </div>
+              <div className="flex" style={{ gap: 8 }}>
+                {trend.map((m) => <span key={m.mese} style={{ flex: 1, textAlign: "center", fontSize: 11, color: C.muted }}>{meseLabelFull(m.mese).slice(0, 3)}</span>)}
+              </div>
+              <div className="flex" style={{ gap: 14, fontSize: 12, color: C.muted, marginTop: 8 }}>
+                <span className="flex items-center gap-1.5"><span style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: C.green }} />Entrate</span>
+                <span className="flex items-center gap-1.5"><span style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: C.red }} />Uscite</span>
+              </div>
+            </Slide>
+          </Carousel>
+
+          {/* ===== 3. Consigli ===== */}
+          <SectionHeader title="Consigli per voi" color={C.amber} />
+          <Carousel label="Consigli" titoli={consigli.map((c) => c.titolo)} larghezza="84%">
+            {consigli.map((c, i) => (
+              <Slide key={i} accento={TONI[c.tono]} style={{ border: `1px solid ${tint(TONI[c.tono], 0.4)}` }}>
+                <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: 9999, backgroundColor: TONI[c.tono], flexShrink: 0 }} />
+                  <span style={{ fontSize: 16, fontWeight: 800 }}>{c.titolo}</span>
+                </div>
+                <div style={{ fontSize: 14, lineHeight: 1.5, color: C.text }}>{c.testo}</div>
+              </Slide>
+            ))}
+          </Carousel>
 
           <RiepilogoCard onClick={() => setRiepilogoAperto(true)} />
 
-          {/* 3. Budget per categoria */}
+          {/* ===== 4. Budget per categoria ===== */}
           {budgetList.length > 0 && (
             <>
               <SectionHeader title="Budget del mese" color={C.amber} action="Modifica" onAction={() => navigate("/app/finanza/categorie")} />
@@ -316,56 +437,44 @@ export default function HomePage() {
             </>
           )}
 
-          {/* 4. Classifiche: persone, categorie, metodi */}
+          {/* ===== 5. Dove vanno i soldi (scorrendo di lato) ===== */}
           <SectionHeader title="Dove vanno i soldi" color={C.violet} />
           <Segmented value={periodo} onChange={setPeriodo} options={[{ key: "mese", label: "Questo mese" }, { key: "sempre", label: "Da sempre" }]} />
-
-          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", marginBottom: 12 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Per persona</div>
-            {perPersona.righe.map((r) => (
-              <div key={r.nome} className="flex items-center" style={{ gap: 12, marginBottom: 12 }}>
-                <Avatar name={r.nome} color={r.colore} size={36} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="flex justify-between" style={{ fontSize: 15, fontWeight: 600 }}>
-                    <span>{r.nome}</span>
-                    <span style={{ color: C.red }}>−{euroPlain(r.spese)}</span>
-                  </div>
-                  <div className="flex justify-between" style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-                    <span>{perPersona.totaleSpese > 0 ? Math.round((r.spese / perPersona.totaleSpese) * 100) : 0}% delle uscite</span>
-                    <span style={{ color: C.green }}>+{euroPlain(r.entrate)}</span>
+          <Carousel label="Dove vanno i soldi" titoli={["Categorie", "Persone", "Metodi"]}>
+            <Slide titolo="Categorie principali">
+              <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
+                {topCategorie.length === 0 && <Hint>Nessuna spesa {daSempre ? "registrata" : "questo mese"}.</Hint>}
+                {topCategorie.map(([name, amount]) => (
+                  <Progress key={name} value={amount} max={totaleUscitePeriodo || 1} color={coloreCategoria[name]}
+                    label={name} right={`${euroPlain(amount)} · ${Math.round((amount / (totaleUscitePeriodo || 1)) * 100)}%`} />
+                ))}
+              </div>
+            </Slide>
+            <Slide titolo="Per persona">
+              {perPersona.righe.map((r) => (
+                <div key={r.nome} className="flex items-center" style={{ gap: 12, margin: "10px 0" }}>
+                  <Avatar name={r.nome} color={r.colore} size={36} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="flex justify-between" style={{ fontSize: 15, fontWeight: 600 }}><span>{r.nome}</span><span style={{ color: C.red }}>−{euroPlain(r.spese)}</span></div>
+                    <div className="flex justify-between" style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
+                      <span>{perPersona.totaleSpese > 0 ? Math.round((r.spese / perPersona.totaleSpese) * 100) : 0}% delle uscite</span>
+                      <span style={{ color: C.green }}>+{euroPlain(r.entrate)}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-            <div className="flex justify-between" style={{ fontSize: 14, fontWeight: 700, borderTop: `1px solid ${C.border}`, paddingTop: 10 }}>
-              <span>Totale</span>
-              <span><span style={{ color: C.red }}>−{euroPlain(perPersona.totaleSpese)}</span> <span style={{ color: C.green, marginLeft: 8 }}>+{euroPlain(perPersona.totaleEntrate)}</span></span>
-            </div>
-          </div>
-
-          <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", marginBottom: 12, display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>Categorie principali</div>
-            {topCategorie.length === 0 && <Hint>Nessuna spesa {daSempre ? "registrata" : "questo mese"}.</Hint>}
-            {topCategorie.map(([name, amount]) => (
-              <Progress key={name} value={amount} max={totaleUscitePeriodo || 1} color={coloreCategoria[name]}
-                label={name} right={`${euroPlain(amount)} · ${Math.round((amount / (totaleUscitePeriodo || 1)) * 100)}%`} />
-            ))}
-          </div>
-
-          {topModalita.length > 0 && (
-            <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: "16px 18px", marginBottom: 12, display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>Metodi di pagamento</div>
-                <Hint style={{ marginTop: 2 }}>Entrate e uscite passate da ciascun metodo</Hint>
-              </div>
-              {topModalita.map(([name, amount]) => (
-                <Progress key={name} value={amount} max={totaleModalita} color={coloreModalita[name]}
-                  label={name} right={euroPlain(amount)} />
               ))}
-            </div>
-          )}
+            </Slide>
+            <Slide titolo="Metodi di pagamento">
+              <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
+                {topModalita.length === 0 && <Hint>Nessun metodo registrato.</Hint>}
+                {topModalita.map(([name, amount]) => (
+                  <Progress key={name} value={amount} max={totaleModalita} color={coloreModalita[name]} label={name} right={euroPlain(amount)} />
+                ))}
+              </div>
+            </Slide>
+          </Carousel>
 
-          {/* 5. Ultimi movimenti */}
+          {/* ===== 6. Ultimi movimenti ===== */}
           {recenti.length > 0 && (
             <>
               <SectionHeader title="Ultimi movimenti" color={C.sky} action="Vedi tutti" onAction={() => navigate("/app/finanza/mesi")} />
@@ -380,13 +489,11 @@ export default function HomePage() {
             </>
           )}
 
-          {/* 6. Altre sezioni della finanza */}
           <SectionHeader title="Anche qui" color={C.green} />
           <ListGroup>
             <ListRow icon={Receipt} color={C.amber} title="Scadenze e pagamenti" subtitle={scadenzeDaPagare > 0 ? `${scadenzeDaPagare} da pagare` : "Tutto pagato"}
               onClick={() => navigate("/app/scadenze")} right={scadenzeDaPagare > 0 ? scadenzeDaPagare : null} rightColor={C.amber} />
-            <ListRow icon={PiggyBank} color={C.green} title="Obiettivi di risparmio" subtitle="Metti da parte per qualcosa"
-              onClick={() => navigate("/app/risparmi")} />
+            <ListRow icon={PiggyBank} color={C.green} title="Obiettivi di risparmio" subtitle="Metti da parte per qualcosa" onClick={() => navigate("/app/risparmi")} />
           </ListGroup>
         </>
       )}
@@ -397,6 +504,20 @@ export default function HomePage() {
       {editing && (
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={isReader} />
       )}
+    </div>
+  );
+}
+
+// Entrate e uscite in due righe a tutta larghezza: i numeri lunghi restano interi.
+function RigheTotali({ entrate, uscite }) {
+  return (
+    <div style={{ backgroundColor: C.panel2, borderRadius: 16, padding: "4px 14px" }}>
+      {[["Entrate", entrate, C.green, "+"], ["Uscite", uscite, C.red, "−"]].map(([l, v, col, segno], i) => (
+        <div key={l} className="flex justify-between items-center" style={{ minHeight: 40, borderTop: i ? `1px solid ${C.border}` : "none", fontSize: 15 }}>
+          <span style={{ color: C.muted, fontWeight: 600 }}>{l}</span>
+          <span style={{ color: col, fontWeight: 800 }}>{segno}{euroPlain(v)}</span>
+        </div>
+      ))}
     </div>
   );
 }

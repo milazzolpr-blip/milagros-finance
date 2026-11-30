@@ -138,3 +138,6 @@ input, select, textarea {
     transition: none !important;
   }
 }
+
+/* Caroselli: niente barra di scorrimento visibile */
+.fam-carousel::-webkit-scrollbar { display: none; }
