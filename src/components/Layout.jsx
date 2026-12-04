@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate, useSearchParams } from "react-router-dom";
 import { C } from "../theme";
 import { Header, BottomNav } from "./ui";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -40,8 +40,21 @@ export default function Layout() {
   const recurringChecked = useRef(null);
   const remindersChecked = useRef(null);
   const tourChecked = useRef(null);
+  const [params, setParams] = useSearchParams();
+
+  // Scorciatoie dall'icona dell'app (manifest): /app?nuovo=spesa apre subito la nuova spesa.
+  useEffect(() => {
+    const nuovo = params.get("nuovo");
+    if (!nuovo || !workspace || isReaderRef.current) return;
+    if (nuovo === "spesa") setActiveSheet("transazione");
+    if (nuovo === "lista") setActiveSheet("lista");
+    params.delete("nuovo");
+    setParams(params, { replace: true });
+  }, [params, workspace]); // eslint-disable-line
 
   const isReader = member?.role === "reader";
+  const isReaderRef = useRef(isReader);
+  isReaderRef.current = isReader;
   const moduli = workspace?.moduli_attivi || {};
   // Ogni "ricarica" svuota prima la cache delle transazioni, così le pagine rileggono dati freschi.
   const bumpRefresh = () => { invalidateTransactions(); setRefreshKey((k) => k + 1); };

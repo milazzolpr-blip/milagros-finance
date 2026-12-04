@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ArrowDownRight, Camera, Banknote, CreditCard, Repeat, Wallet, Smartphone, Landmark, Trash2, Paperclip } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Camera, Banknote, CreditCard, Repeat, Wallet, Smartphone, Landmark, Trash2, Paperclip, Mic, RotateCcw, Zap } from "lucide-react";
 import { C, todayLocal, euroPlain } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
@@ -8,6 +8,11 @@ import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
 import { currentMonthLocal, addDaysISO } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
+import { abitudiniVoci, scorciatoie, interpretaDettatura } from "../lib/inserimentoRapido";
+import { vibra } from "../lib/vibra";
+
+// Dettatura: disponibile su Chrome/Android e Safari/iOS recenti.
+const Riconoscimento = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { Sheet } from "./ui";
@@ -41,6 +46,11 @@ export default function TransactionModal({ workspace, member, existing, prefill,
   const [personaId, setPersonaId] = useState(existing?.member_id || member?.id || null);
   const [descrizione, setDescrizione] = useState(existing?.voce || prefill?.voce || "");
   const [storicoVoci, setStoricoVoci] = useState([]);
+  const [ultima, setUltima] = useState(null);
+  const [rapide, setRapide] = useState([]);
+  const [ascolto, setAscolto] = useState(false);
+  const [dettato, setDettato] = useState("");
+  const ricRef = useRef(null);
   const [suggerimentiAperti, setSuggerimentiAperti] = useState(false);
   const [categoriaSel, setCategoriaSel] = useState(
     existing?.macro_categoria ? { macro: existing.macro_categoria, micro: existing.micro_categoria || null, color: FALLBACK_COLOR } : null
@@ -68,7 +78,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       const [{ data: mem }, { data: cats }, { data: recentTx }, { data: caps }] = await Promise.all([
         supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),
         supabase.from("category_mappings").select("macro_categoria, micro_categoria, color").eq("workspace_id", workspace.id),
-        supabase.from("transactions").select("voce, macro_categoria, micro_categoria, modalita").eq("workspace_id", workspace.id).eq("tipo", "uscita").order("date", { ascending: false }).limit(200),
+        supabase.from("transactions").select("voce, importo, tipo, macro_categoria, micro_categoria, modalita, member_id, date").eq("workspace_id", workspace.id).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(400),
         supabase.from("capitoli_spesa").select("id, nome, colore, icona").eq("workspace_id", workspace.id).order("data_inizio", { ascending: false }),
       ]);
       if (cancelled) return;
@@ -91,19 +101,16 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       }
 
       const freq = {};
-      const vociVisteMap = new Map(); // voce (minuscolo) -> { voce originale, macro, micro, modalita } dell'uso più recente
       (recentTx || []).forEach((t) => {
-        if (!t.macro_categoria) return;
+        if (!t.macro_categoria || t.tipo !== "uscita") return;
         const key = `${t.macro_categoria}|||${t.micro_categoria || ""}`;
         freq[key] = (freq[key] || 0) + 1;
-        if (t.voce) {
-          const chiave = t.voce.trim().toLowerCase();
-          if (chiave && !vociVisteMap.has(chiave)) {
-            vociVisteMap.set(chiave, { voce: t.voce.trim(), macro: t.macro_categoria, micro: t.micro_categoria || null, modalita: normalizzaMetodo(t.modalita) });
-          }
-        }
       });
-      setStoricoVoci(Array.from(vociVisteMap.values()));
+      // Abitudini per voce: categoria, metodo e importo tipico dell'ultima volta.
+      const abitudini = abitudiniVoci(recentTx || []).map((a) => ({ ...a, modalita: normalizzaMetodo(a.modalita) }));
+      setStoricoVoci(abitudini);
+      setRapide(scorciatoie(abitudini, todayLocal(), 3));
+      setUltima((recentTx || []).find((t) => t.tipo === "uscita" && t.voce) || null);
       const top = Object.entries(freq)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
@@ -146,7 +153,62 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       setCategoriaSel({ macro: v.macro, micro: v.micro, color: gruppo?.color || FALLBACK_COLOR });
     }
     if (v.modalita && (force || !metodo)) setMetodo(v.modalita);
+    // Importo: quello di sempre, solo se non è già stato scritto.
+    if (v.importoTipico && !importo) setImporto(Number(v.importoTipico).toFixed(2).replace(".", ","));
+    if (v.tipo && v.tipo !== tipo && force) setTipo(v.tipo);
   };
+
+  // Un tocco su una scorciatoia: compila tutto, resta solo "Salva".
+  const compilaDa = (v) => {
+    vibra();
+    setTipo(v.tipo || "uscita");
+    setImporto(Number(v.importoTipico ?? v.importo).toFixed(2).replace(".", ","));
+    setDescrizione(v.voce);
+    if (v.memberId ?? v.member_id) setPersonaId(v.memberId ?? v.member_id);
+    const gruppo = categorie.find((g) => g.macro === (v.macro ?? v.macro_categoria));
+    if (v.macro ?? v.macro_categoria) setCategoriaSel({ macro: v.macro ?? v.macro_categoria, micro: v.micro ?? v.micro_categoria ?? null, color: gruppo?.color || FALLBACK_COLOR });
+    setMetodo(normalizzaMetodo(v.modalita));
+    setData(todayLocal());
+  };
+
+  const avviaDettatura = () => {
+    if (!Riconoscimento) return;
+    if (ascolto) { ricRef.current?.stop(); return; }
+    const r = new Riconoscimento();
+    r.lang = "it-IT";
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      const testo = Array.from(e.results).map((x) => x[0].transcript).join(" ");
+      setDettato(testo);
+      if (e.results[e.results.length - 1].isFinal) {
+        const d = interpretaDettatura(testo, members, todayLocal());
+        if (d.tipo) setTipo(d.tipo);
+        if (d.importo) setImporto(String(d.importo).replace(".", ","));
+        if (d.personaId) setPersonaId(d.personaId);
+        if (d.data) setData(d.data);
+        if (d.voce) {
+          const nota = storicoVoci.find((v) => v.voce.toLowerCase() === d.voce.toLowerCase())
+            || storicoVoci.find((v) => v.voce.toLowerCase().startsWith(d.voce.toLowerCase()));
+          setDescrizione(nota?.voce || d.voce);
+          if (nota) {
+            const gruppo = categorie.find((g) => g.macro === nota.macro);
+            if (nota.macro) setCategoriaSel({ macro: nota.macro, micro: nota.micro, color: gruppo?.color || FALLBACK_COLOR });
+            if (nota.modalita) setMetodo(nota.modalita);
+            if (!d.importo && nota.importoTipico) setImporto(Number(nota.importoTipico).toFixed(2).replace(".", ","));
+          }
+        }
+        vibra();
+      }
+    };
+    r.onend = () => setAscolto(false);
+    r.onerror = (e) => { setAscolto(false); if (e.error === "not-allowed") setError("Per dettare serve il permesso del microfono."); };
+    ricRef.current = r;
+    setDettato("");
+    setAscolto(true);
+    r.start();
+  };
+  useEffect(() => () => ricRef.current?.abort?.(), []);
   const applicaSeVoceNota = () => {
     if (isEdit) return;
     const query = descrizione.trim().toLowerCase();
@@ -267,6 +329,32 @@ export default function TransactionModal({ workspace, member, existing, prefill,
           { key: "entrata", label: "Entrata", icon: ArrowUpRight, color: C.green },
         ]} />
 
+        {!existing && !prefill && !readOnly && (ultima || rapide.length > 0 || Riconoscimento) && (
+          <div className="flex" style={{ gap: 8, overflowX: "auto", scrollbarWidth: "none", margin: "0 -4px 12px", padding: "0 4px" }}>
+            {Riconoscimento && (
+              <button type="button" onClick={avviaDettatura} aria-label={ascolto ? "Ferma la dettatura" : "Detta la spesa a voce"}
+                className="flex items-center" style={{ flexShrink: 0, gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 9999, border: `1px solid ${ascolto ? C.red : C.border}`, backgroundColor: ascolto ? C.red : C.panel2, color: ascolto ? C.onFill : C.text, fontSize: 14, fontWeight: 700 }}>
+                <Mic size={16} />{ascolto ? "Ascolto…" : "Detta"}
+              </button>
+            )}
+            {ultima && (
+              <button type="button" onClick={() => compilaDa(ultima)} className="flex items-center"
+                style={{ flexShrink: 0, gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 9999, border: `1px solid ${C.border}`, backgroundColor: C.panel2, color: C.text, fontSize: 14, fontWeight: 600 }}>
+                <RotateCcw size={15} style={{ color: C.purple }} />Rifai: {ultima.voce} {euroPlain(ultima.importo)}
+              </button>
+            )}
+            {rapide.filter((r) => r.voce.toLowerCase() !== ultima?.voce?.trim().toLowerCase()).map((r) => (
+              <button key={r.voce} type="button" onClick={() => compilaDa(r)} className="flex items-center"
+                style={{ flexShrink: 0, gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 9999, border: `1px solid ${C.border}`, backgroundColor: C.panel2, color: C.text, fontSize: 14, fontWeight: 600 }}>
+                <Zap size={15} style={{ color: C.amber }} />{r.voce} {euroPlain(r.importoTipico)}
+              </button>
+            ))}
+          </div>
+        )}
+        {(ascolto || dettato) && !existing && (
+          <Hint style={{ marginBottom: 10 }}>{ascolto && !dettato ? "Dite per esempio: «12 euro e 50 supermercato Luca»" : `«${dettato}»`}</Hint>
+        )}
+
         <AmountInput value={importo} onChange={setImporto} tono={tipo} autoFocus={!isEdit && !readOnly} />
 
         <Field label="Cosa" hint={!isEdit ? "scrivi e scegli dai suggerimenti" : undefined}>
@@ -289,7 +377,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
                     setSuggerimentiAperti(false);
                   }} className="w-full flex items-center justify-between text-left" style={{ minHeight: 50, padding: "8px 16px", background: "none", border: "none", borderBottom: `1px solid ${C.border}`, gap: 10 }}>
                     <span className="truncate" style={{ fontSize: 15, color: C.text, fontWeight: 600 }}>{v.voce}</span>
-                    {v.macro && <span className="truncate flex-shrink-0" style={{ fontSize: 13, color: C.muted }}>{v.micro || v.macro}{v.modalita ? ` · ${v.modalita}` : ""}</span>}
+                    {v.macro && <span className="truncate flex-shrink-0" style={{ fontSize: 13, color: C.muted }}>{v.micro || v.macro}{v.importoTipico ? ` · ${euroPlain(v.importoTipico)}` : ""}</span>}
                   </button>
                 ))}
               </div>
