@@ -60,10 +60,21 @@ export function hexToRgba(hex, alpha) {
   const b = parseInt(h.substring(4, 6), 16);
   return `rgba(${r},${g},${b},${alpha})`;
 }
+// "automatico" segue il telefono (chiaro di giorno / scuro la sera, se impostato così).
+const mqScuro = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+let temaCorrente = null;
+function temaEffettivo(tema) {
+  if (tema === "automatico") return mqScuro && !mqScuro.matches ? "chiaro" : "scuro";
+  return tema === "personalizzato" ? "scuro" : tema;
+}
+mqScuro?.addEventListener?.("change", () => { if (temaCorrente === "automatico") applyTheme("automatico"); });
+
 export function applyTheme(tema, coloreCustom) {
-  document.documentElement.setAttribute("data-theme", tema === "personalizzato" ? "scuro" : tema);
+  temaCorrente = tema;
+  const effettivo = temaEffettivo(tema);
+  document.documentElement.setAttribute("data-theme", effettivo);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", tema === "chiaro" ? "#F3F1FF" : "#15123A");
+  if (meta) meta.setAttribute("content", effettivo === "chiaro" ? "#F3F1FF" : "#15123A");
   if (tema === "personalizzato" && coloreCustom) {
     document.documentElement.style.setProperty("--accent", coloreCustom);
     document.documentElement.style.setProperty("--accent-soft", hexToRgba(coloreCustom, 0.14));
@@ -74,12 +85,27 @@ export function applyTheme(tema, coloreCustom) {
   try {
     localStorage.setItem("milagros-tema", tema);
     if (coloreCustom) localStorage.setItem("milagros-accento", coloreCustom);
-  } catch (e) { /* storage non disponibile, pazienza */ }
+  } catch { /* storage non disponibile, pazienza */ }
 }
+
+// Dimensione del testo: vale su questo dispositivo. Ingrandisce tutta l'interfaccia in proporzione.
+export const DIMENSIONI_TESTO = { normale: 1, grande: 1.12, "molto grande": 1.25 };
+export function applyTextSize(dimensione) {
+  const fattore = DIMENSIONI_TESTO[dimensione] || 1;
+  const root = document.getElementById("root");
+  if (root) root.style.zoom = fattore === 1 ? "" : String(fattore);
+  try { localStorage.setItem("milagros-testo", dimensione); } catch { /* niente */ }
+}
+export function getTextSize() {
+  try { return localStorage.getItem("milagros-testo") || "normale"; } catch { return "normale"; }
+}
+
 export function initThemeFromStorage() {
   try {
     const saved = localStorage.getItem("milagros-tema");
     const accento = localStorage.getItem("milagros-accento");
     if (saved) applyTheme(saved, accento);
+    const testo = localStorage.getItem("milagros-testo");
+    if (testo && testo !== "normale") applyTextSize(testo);
   } catch (e) { /* storage non disponibile, resta il tema di default */ }
 }

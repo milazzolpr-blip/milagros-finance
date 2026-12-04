@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { LogOut, Sun, Moon, Palette, RefreshCw, Plus } from "lucide-react";
-import { C, applyTheme } from "../theme";
+import { LogOut, Sun, Moon, Palette, RefreshCw, Plus, SunMoon } from "lucide-react";
+import { C, applyTheme, applyTextSize, getTextSize } from "../theme";
 import { Card } from "../components/ui";
-import { PageTitle, SectionHeader, ListRow, SkeletonList } from "../components/ds";
+import { PageTitle, SectionHeader, ListRow, SkeletonList, Segmented } from "../components/ds";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import MembriTab from "../components/MembriTab";
@@ -11,6 +11,7 @@ import GoogleCalendarImportSheet from "../components/GoogleCalendarImportSheet";
 import { useToast } from "../contexts/ToastContext";
 
 const TEMI = [
+  { key: "automatico", nome: "Automatico", desc: "Chiaro o scuro come il telefono", Icon: SunMoon, disponibile: true },
   { key: "scuro", nome: "Orbita scuro", desc: "Indaco profondo e arancio solare", Icon: Moon, disponibile: true },
   { key: "chiaro", nome: "Orbita chiaro", desc: "Luminoso, per il giorno", Icon: Sun, disponibile: true },
   { key: "personalizzato", nome: "Il tuo colore", desc: "Orbita scuro con il colore principale che scegli tu", Icon: Palette, disponibile: true },
@@ -387,6 +388,7 @@ function PreferenzeTab({ user, restartTour }) {
   const showToast = useToast();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [testo, setTesto] = useState(getTextSize);
 
   useEffect(() => {
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle().then(({ data }) => {
@@ -445,11 +447,12 @@ function PreferenzeTab({ user, restartTour }) {
         {TEMI.map((t) => {
           const active = profile.tema === t.key;
           const isChiaro = t.key === "chiaro";
+          const isAuto = t.key === "automatico";
           return (
             <button key={t.key} onClick={() => t.disponibile && setTema(t.key)} disabled={!t.disponibile} className="w-full flex items-center gap-3"
               style={{ backgroundColor: C.panel, border: `1px solid ${active ? C.purple : C.border}`, borderRadius: 14, padding: 12, textAlign: "left", opacity: t.disponibile ? 1 : 0.5 }}>
-              <div style={{ width: 44, height: 34, borderRadius: 8, backgroundColor: isChiaro ? "#f1f2f5" : "#0d0e13", border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <t.Icon size={14} color={isChiaro ? "#f59e0b" : C.violet} />
+              <div style={{ width: 44, height: 34, borderRadius: 8, background: isAuto ? "linear-gradient(135deg, #F3F1FF 50%, #15123A 50%)" : isChiaro ? "#F3F1FF" : "#15123A", border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <t.Icon size={14} color={isAuto ? "#FF8A3D" : isChiaro ? "#E2621A" : "#C3A6FF"} />
               </div>
               <div className="flex-1">
                 <div className="text-sm font-medium" style={{ color: C.text }}>{t.nome}</div>
@@ -460,6 +463,11 @@ function PreferenzeTab({ user, restartTour }) {
           );
         })}
       </div>
+
+      <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Dimensione del testo</div>
+      <Segmented value={testo} onChange={(k) => { setTesto(k); applyTextSize(k); }} style={{ marginBottom: 0 }}
+        options={[{ key: "normale", label: "Normale" }, { key: "grande", label: "Grande" }, { key: "molto grande", label: "Molto grande" }]} />
+      <div className="text-xs mb-5" style={{ color: C.muted, marginTop: 8 }}>Ingrandisce testi e pulsanti in tutta l'app, solo su questo telefono.</div>
 
       {profile.tema === "personalizzato" && (
         <Card style={{ marginBottom: 20 }}>
