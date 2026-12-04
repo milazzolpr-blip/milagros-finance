@@ -100,7 +100,7 @@ export function Header({ onSearch, onWorkspaceClick, onNotifications, unreadCoun
         </span>
       </button>
       <div className="flex items-center gap-1.5">
-        <button onClick={onSearch} aria-label="Cerca transazioni" title="Cerca" style={iconBtnStyle}><Search size={19} style={{ color: C.text }} /></button>
+        <button onClick={onSearch} aria-label="Cerca in tutta la casa" title="Cerca" style={iconBtnStyle}><Search size={19} style={{ color: C.text }} /></button>
         <button onClick={onNotifications} aria-label="Notifiche" title="Notifiche" style={{ ...iconBtnStyle, position: "relative" }}>
           <Bell size={19} style={{ color: C.text }} />
           {unreadCount > 0 && (

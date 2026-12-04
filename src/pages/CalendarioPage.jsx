@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useOutletContext, useNavigate } from "react-router-dom";
+import { useOutletContext, useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Trash2, RefreshCw } from "lucide-react";
 import { C, euroPlain, todayLocal, tint } from "../theme";
 import { Sheet } from "../components/ui";
@@ -53,7 +53,15 @@ function buildMonthGrid(dateStr, settimanaInizio) {
 export default function CalendarioPage() {
   const { workspace, member, refreshKey, bumpRefresh, isReader, showToast } = useOutletContext();
   const navigate = useNavigate();
-  const [selectedDate, setSelectedDate] = useState(todayLocal());
+  // ?giorno=YYYY-MM-DD (dalla ricerca) apre il calendario su quel giorno.
+  const [params, setParams] = useSearchParams();
+  const giornoParam = params.get("giorno");
+  const [selectedDate, setSelectedDate] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(giornoParam || "") ? giornoParam : todayLocal()));
+  useEffect(() => {
+    if (!giornoParam) return;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(giornoParam)) setSelectedDate(giornoParam);
+    setParams((p) => { p.delete("giorno"); return p; }, { replace: true });
+  }, [giornoParam, setParams]);
   const [filtroPersona, setFiltroPersona] = useState("tutti");
   const [members, setMembers] = useState([]);
   const [dati, setDati] = useState({ scadenze: [], turni: [], attivita: [], eventi: [] });

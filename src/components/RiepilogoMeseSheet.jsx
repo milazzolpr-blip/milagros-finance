@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Trophy } from "lucide-react";
 import { C, euroPlain, meseLabelFull, todayLocal } from "../theme";
 import { Sheet } from "./ui";
-import { Carousel, Slide, Progress, SkeletonPage } from "./ds";
+import { Carousel, Slide, Progress, SkeletonPage, Chips, AmountInput, Button, Hint } from "./ds";
+import { useToast } from "../contexts/ToastContext";
+import { segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -28,7 +30,7 @@ const segno = (n) => (n > 0 ? "+" : n < 0 ? "−" : "");
  * Riepilogo di un mese da guardare insieme: quanto è entrato e uscito, quanto avete
  * risparmiato, cosa è cresciuto rispetto al mese prima, com'è andata coi budget.
  */
-export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose }) {
+export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose, readOnly }) {
   const [mese, setMese] = useState(meseIniziale || currentMonthLocal());
   const [r, setR] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -119,6 +121,9 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
               )}
             </Box>
           </div>
+          {!readOnly && r.risparmio >= 10 && (!r.inCorso || r.giorniMese - r.giorniTrascorsi <= 3) && (
+            <VersaAvanzo workspace={workspace} mese={mese} avanzo={r.risparmio} />
+          )}
           <div style={{ fontSize: 13, color: C.muted, marginTop: 8, textAlign: "center" }}>
             {r.numTransazioni} movimenti · in media {euroPlain(r.mediaGiornaliera)} al giorno
           </div>
@@ -193,5 +198,89 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
         </>
       )}
     </Sheet>
+  );
+}
+
+/**
+ * Mese chiuso in attivo: propone di mettere l'avanzo in un obiettivo di risparmio.
+ * Il versamento porta la nota "Avanzo di <mese>", così se è già stato fatto lo mostra invece di riproporlo.
+ */
+function VersaAvanzo({ workspace, mese, avanzo }) {
+  const showToast = useToast();
+  const [conti, setConti] = useState(null);
+  const [fatto, setFatto] = useState(null);
+  const [contoId, setContoId] = useState(null);
+  const [importo, setImporto] = useState("");
+  const [saving, setSaving] = useState(false);
+  const nota = `Avanzo di ${meseLabelFull(mese).toLowerCase()}`;
+
+  useEffect(() => {
+    let annullato = false;
+    supabase.from("conti_deposito").select("id, nome, target_amount").eq("workspace_id", workspace.id).order("created_at").then(async ({ data }) => {
+      if (annullato) return;
+      const lista = data || [];
+      setConti(lista);
+      setContoId(lista[0]?.id || null);
+      setImporto(String(Math.floor(avanzo / 10) * 10 || Math.floor(avanzo)));
+      if (lista.length) {
+        const { data: gia } = await supabase.from("deposito_movimenti").select("importo, conto_id").in("conto_id", lista.map((c) => c.id)).eq("note", nota).limit(1);
+        if (!annullato && gia?.length) setFatto({ importo: Number(gia[0].importo), nome: lista.find((c) => c.id === gia[0].conto_id)?.nome });
+      }
+    });
+    return () => { annullato = true; };
+  }, [workspace.id, mese, avanzo, nota]);
+
+  if (!conti) return null;
+  const box = { backgroundColor: C.greenSoft, border: `1px solid ${C.green}`, borderRadius: 14, padding: 14, marginTop: 8 };
+
+  if (fatto) {
+    return (
+      <div style={box} className="flex items-center gap-2">
+        <PiggyBank size={18} style={{ color: C.green, flexShrink: 0 }} />
+        <span style={{ fontSize: 14 }}>Avete già messo {euroPlain(fatto.importo)} in {fatto.nome || "un obiettivo"} dall'avanzo di questo mese.</span>
+      </div>
+    );
+  }
+  if (!conti.length) {
+    return (
+      <div style={box}>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>Avanzano {euroPlain(avanzo)}</div>
+        <Hint style={{ marginTop: 4 }}>Create un obiettivo in Risparmi (vacanze, fondo emergenze…) e potrete metterli da parte da qui.</Hint>
+      </div>
+    );
+  }
+
+  // Due obiettivi con lo stesso nome: si distinguono con la cifra da raggiungere.
+  const etichetta = (c) => (conti.filter((x) => x.nome === c.nome).length > 1 && c.target_amount ? `${c.nome} (${euroPlain(Number(c.target_amount)).replace(",00", "")})` : c.nome);
+  const val = parseFloat(String(importo).replace(",", "."));
+  const versa = async () => {
+    if (!val || val <= 0 || !contoId) return;
+    setSaving(true);
+    const { error } = await supabase.from("deposito_movimenti").insert({ conto_id: contoId, importo: val, tipo: "deposito", note: nota, date: todayLocal() });
+    setSaving(false);
+    if (error) { showToast("Versamento non riuscito: " + error.message, "error"); return; }
+    const scelto = conti.find((c) => c.id === contoId);
+    const nome = scelto ? etichetta(scelto) : "l'obiettivo";
+    setFatto({ importo: val, nome });
+    showToast(`${euroPlain(val)} messi in ${nome}`);
+    segnalaDatiCambiati();
+  };
+
+  return (
+    <div style={box}>
+      <div className="flex items-center gap-2" style={{ fontSize: 15, fontWeight: 700 }}>
+        <PiggyBank size={18} style={{ color: C.green }} /> Avanzano {euroPlain(avanzo)}: li mettete da parte?
+      </div>
+      {conti.length > 1 && (
+        <Chips style={{ marginTop: 10 }} value={contoId} onChange={(k) => k && setContoId(k)}
+          options={conti.map((c) => ({ key: c.id, label: etichetta(c), color: C.green }))} />
+      )}
+      <div style={{ marginTop: 10 }}>
+        <AmountInput value={importo} onChange={setImporto} tono="entrata" label="Quanto versare" />
+      </div>
+      <Button full variant="success" loading={saving} disabled={!val || val <= 0} onClick={versa}>
+        Versa {val > 0 ? euroPlain(val) : ""} in {(() => { const c = conti.find((x) => x.id === contoId); return c ? etichetta(c) : ""; })()}
+      </Button>
+    </div>
   );
 }

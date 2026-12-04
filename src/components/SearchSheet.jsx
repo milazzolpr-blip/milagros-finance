@@ -1,41 +1,70 @@
 import React, { useEffect, useState } from "react";
-import { Search as SearchIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Search as SearchIcon, Receipt, CalendarDays, Baby, ListChecks, PiggyBank } from "lucide-react";
 import { C, euroPlain } from "../theme";
 import { Sheet } from "./ui";
-import { TextInput, Hint, EmptyState, Stat, ListGroup } from "./ds";
+import { TextInput, Hint, EmptyState, Stat, ListGroup, ListRow, Chips, SectionHeader, SkeletonList } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
 import RigaTransazione from "./RigaTransazione";
+import { EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
 
+const GRUPPI = [
+  { key: "movimenti", label: "Movimenti", color: C.red },
+  { key: "scadenze", label: "Scadenze", icon: Receipt, color: C.amber },
+  { key: "calendario", label: "Calendario", icon: CalendarDays, color: C.sky },
+  { key: "liste", label: "Liste", icon: ListChecks, color: C.fuchsia },
+  { key: "risparmi", label: "Risparmi", icon: PiggyBank, color: C.green },
+];
+
+/** Cerca in tutta la casa: movimenti, scadenze, appuntamenti, attività dei figli, liste, obiettivi. */
 export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
+  const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null);
   const [aggiorna, setAggiorna] = useState(0);
+  const [filtro, setFiltro] = useState("tutto");
 
   useEffect(() => {
-    if (!query || query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
+    const ricarica = () => setAggiorna((n) => n + 1);
+    window.addEventListener(EVENTO_DATI_CAMBIATI, ricarica);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, ricarica);
+  }, []);
+
+  useEffect(() => {
+    if (!query || query.trim().length < 2) { setRes(null); return; }
     let cancelled = false;
     setLoading(true);
     // Virgole e parentesi rompono il filtro "or" di Supabase: le togliamo dal testo cercato.
     const q = query.trim().replace(/[,()%*]/g, " ").trim();
+    const like = `%${q}%`;
+    const ws = workspace.id;
     const handle = setTimeout(async () => {
-      const { data } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("workspace_id", workspace.id)
-        .or(`voce.ilike.%${q}%,micro_categoria.ilike.%${q}%,macro_categoria.ilike.%${q}%`)
-        .order("date", { ascending: false })
-        .limit(200);
+      const [tx, sc, ev, at, li, co] = await Promise.all([
+        supabase.from("transactions").select("*").eq("workspace_id", ws)
+          .or(`voce.ilike.${like},micro_categoria.ilike.${like},macro_categoria.ilike.${like},note.ilike.${like}`).order("date", { ascending: false }).limit(200),
+        supabase.from("scadenze").select("id, titolo, importo, data_scadenza, stato").eq("workspace_id", ws).or(`titolo.ilike.${like},descrizione.ilike.${like}`).order("data_scadenza", { ascending: false }).limit(20),
+        supabase.from("eventi_generici").select("id, titolo, data, ora_inizio, luogo").eq("workspace_id", ws).or(`titolo.ilike.${like},luogo.ilike.${like},note.ilike.${like}`).order("data", { ascending: false }).limit(20),
+        supabase.from("entita_attivita").select("id, titolo, data, ora, luogo").eq("workspace_id", ws).or(`titolo.ilike.${like},luogo.ilike.${like},note.ilike.${like}`).order("data", { ascending: false }).limit(20),
+        supabase.from("liste_articoli").select("id, testo, completato, liste!inner(nome, workspace_id)").eq("liste.workspace_id", ws).or(`testo.ilike.${like},luogo.ilike.${like}`).limit(20),
+        supabase.from("conti_deposito").select("id, nome, descrizione, target_amount").eq("workspace_id", ws).or(`nome.ilike.${like},descrizione.ilike.${like}`).limit(10),
+      ]);
       if (cancelled) return;
-      setResults(data || []);
+      setRes({
+        movimenti: tx.data || [],
+        scadenze: sc.data || [],
+        calendario: [
+          ...(ev.data || []).map((e) => ({ ...e, tipo: "evento" })),
+          ...(at.data || []).map((a) => ({ ...a, tipo: "attivita", ora_inizio: a.ora })),
+        ].sort((a, b) => b.data.localeCompare(a.data)),
+        liste: li.data || [],
+        risparmi: co.data || [],
+      });
       setLoading(false);
-    }, 350);
+    }, 300);
     return () => { cancelled = true; clearTimeout(handle); };
   }, [query, workspace.id, aggiorna]);
 
@@ -44,35 +73,104 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
     bumpRefresh?.();
     setAggiorna((n) => n + 1);
   };
+  const vai = (path) => { onClose(); navigate(path); };
 
-  const uscite = results.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
-  const entrate = results.filter((t) => t.tipo === "entrata").reduce((x, t) => x + Number(t.importo), 0);
+  const movimenti = res?.movimenti || [];
+  const uscite = movimenti.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
+  const entrate = movimenti.filter((t) => t.tipo === "entrata").reduce((x, t) => x + Number(t.importo), 0);
+  const conteggi = Object.fromEntries(GRUPPI.map((g) => [g.key, res?.[g.key]?.length || 0]));
+  const totale = Object.values(conteggi).reduce((a, b) => a + b, 0);
+  const mostra = (k) => (filtro === "tutto" || filtro === k) && conteggi[k] > 0;
+  const ora = (t) => (t ? t.slice(0, 5) : null);
 
   return (
     <Sheet onClose={onClose} title="Cerca">
-      <TextInput icon={SearchIcon} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Benzina, Esselunga, Casa…" aria-label="Cerca nelle transazioni" />
+      <TextInput icon={SearchIcon} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Benzina, dentista, latte, vacanze…" aria-label="Cerca in tutta la casa" />
 
       <div style={{ minHeight: 8 }} />
       {query.trim().length > 0 && query.trim().length < 2 && <Hint>Scrivi almeno 2 lettere.</Hint>}
-      {loading && <Hint>Ricerca…</Hint>}
-      {!loading && query.trim().length >= 2 && results.length === 0 && (
-        <EmptyState icon={SearchIcon} color={C.muted} title="Nessun risultato" text={`Niente con "${query.trim()}" nel nome o nella categoria.`} />
+      {!query && <Hint style={{ marginTop: 6 }}>Cerca tra spese ed entrate, scadenze, appuntamenti, attività dei figli, liste e obiettivi di risparmio.</Hint>}
+      {loading && !res && <SkeletonList righe={4} style={{ marginTop: 6 }} />}
+      {!loading && res && totale === 0 && (
+        <EmptyState icon={SearchIcon} color={C.muted} title="Nessun risultato" text={`Niente con "${query.trim()}" in tutta la casa.`} />
       )}
-      {!query && <Hint style={{ marginTop: 6 }}>Cerca per nome della voce o per categoria: vedrai anche quanto avete speso in totale.</Hint>}
 
-      {!loading && results.length > 0 && (
-        <>
-          <div className="flex" style={{ gap: 8, margin: "6px 0 12px" }}>
-            <Stat label={`${results.length}${results.length === 200 ? "+" : ""} movimenti · uscite`} value={euroPlain(uscite)} color={C.red} />
-            {entrate > 0 && <Stat label="Entrate" value={euroPlain(entrate)} color={C.green} />}
-          </div>
-          <ListGroup>
-            {results.map((t) => (
-              <RigaTransazione key={t.id} t={t} onApri={setEditing} readOnly={readOnly} onCambiata={handleEditDone}
-                subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"} rightSub={dataBreve(t.date)} />
-            ))}
-          </ListGroup>
-        </>
+      {res && totale > 0 && (
+        <div style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.15s" }}>
+          {GRUPPI.filter((g) => conteggi[g.key]).length > 1 && (
+            <Chips style={{ margin: "4px 0 6px" }} value={filtro} onChange={(k) => setFiltro(k || "tutto")}
+              options={[{ key: "tutto", label: `Tutto · ${totale}` }, ...GRUPPI.filter((g) => conteggi[g.key]).map((g) => ({ key: g.key, label: `${g.label} · ${conteggi[g.key]}`, color: g.color, dot: true }))]} />
+          )}
+
+          {mostra("movimenti") && (
+            <>
+              <SectionHeader title="Movimenti" color={C.red} style={{ margin: "18px 0 10px" }} />
+              <div className="flex" style={{ gap: 8, marginBottom: 10 }}>
+                <Stat label={`${movimenti.length}${movimenti.length === 200 ? "+" : ""} movimenti · uscite`} value={euroPlain(uscite)} color={C.red} />
+                {entrate > 0 && <Stat label="Entrate" value={euroPlain(entrate)} color={C.green} />}
+              </div>
+              <ListGroup>
+                {(filtro === "tutto" ? movimenti.slice(0, 8) : movimenti).map((t) => (
+                  <RigaTransazione key={t.id} t={t} onApri={setEditing} readOnly={readOnly} onCambiata={handleEditDone}
+                    subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"} rightSub={dataBreve(t.date)} />
+                ))}
+                {filtro === "tutto" && movimenti.length > 8 && (
+                  <ListRow title={`Vedi tutti i ${movimenti.length} movimenti`} onClick={() => setFiltro("movimenti")} style={{ color: C.purple }} />
+                )}
+              </ListGroup>
+            </>
+          )}
+
+          {mostra("scadenze") && (
+            <>
+              <SectionHeader title="Scadenze" color={C.amber} style={{ margin: "18px 0 10px" }} />
+              <ListGroup>
+                {res.scadenze.map((s) => (
+                  <ListRow key={s.id} icon={Receipt} color={s.stato === "pagato" ? C.green : C.amber} title={s.titolo}
+                    subtitle={`${s.stato === "pagato" ? "Pagata" : "Da pagare"} · ${dataBreve(s.data_scadenza)}`}
+                    right={s.importo != null ? euroPlain(s.importo) : null} onClick={() => vai("/app/scadenze")} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+
+          {mostra("calendario") && (
+            <>
+              <SectionHeader title="Calendario" color={C.sky} style={{ margin: "18px 0 10px" }} />
+              <ListGroup>
+                {res.calendario.map((e) => (
+                  <ListRow key={e.tipo + e.id} icon={e.tipo === "attivita" ? Baby : CalendarDays} color={e.tipo === "attivita" ? C.violet : C.sky}
+                    title={e.titolo} subtitle={[dataBreve(e.data), ora(e.ora_inizio), e.luogo].filter(Boolean).join(" · ")}
+                    onClick={() => vai(`/app/calendario?giorno=${e.data}`)} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+
+          {mostra("liste") && (
+            <>
+              <SectionHeader title="Liste" color={C.fuchsia} style={{ margin: "18px 0 10px" }} />
+              <ListGroup>
+                {res.liste.map((a) => (
+                  <ListRow key={a.id} icon={ListChecks} color={C.fuchsia} title={a.testo}
+                    subtitle={`${a.liste?.nome || "Lista"} · ${a.completato ? "fatto" : "da fare"}`} onClick={() => vai("/app/attivita")} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+
+          {mostra("risparmi") && (
+            <>
+              <SectionHeader title="Risparmi" color={C.green} style={{ margin: "18px 0 10px" }} />
+              <ListGroup>
+                {res.risparmi.map((c) => (
+                  <ListRow key={c.id} icon={PiggyBank} color={C.green} title={c.nome}
+                    subtitle={c.target_amount ? `Obiettivo ${euroPlain(c.target_amount)}` : c.descrizione || "Obiettivo di risparmio"} onClick={() => vai("/app/risparmi")} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+        </div>
       )}
 
       {editing && (

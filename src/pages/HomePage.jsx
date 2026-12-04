@@ -531,7 +531,7 @@ export default function HomePage() {
       )}
 
       {riepilogoAperto && (
-        <RiepilogoMeseSheet workspace={workspace} meseIniziale={meseDaProporre(todayLocal())} onClose={() => setRiepilogoAperto(false)} />
+        <RiepilogoMeseSheet workspace={workspace} meseIniziale={meseDaProporre(todayLocal())} onClose={() => setRiepilogoAperto(false)} readOnly={isReader} />
       )}
       {editing && (
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={isReader} />
