@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 
 const STORAGE_KEY = "milagros-workspace-id";
+const CACHE_KEY = "milagros-memberships"; // copia delle case: si apre anche senza rete
 
 /**
  * Carica TUTTI i workspace di cui l'utente è membro attivo, gestisce quale sia
@@ -29,11 +30,17 @@ export function useWorkspace() {
       .order("created_at", { ascending: true });
 
     if (err) {
+      // Senza rete (o server in difficoltà): usa l'ultima copia salvata invece di mostrare "nessuna casa".
+      try {
+        const copia = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+        if (copia?.userId === user.id && copia.data?.length) { setMemberships(copia.data); setLoading(false); return; }
+      } catch { /* copia illeggibile */ }
       setError(err.message);
       setLoading(false);
       return;
     }
     setMemberships(data || []);
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ userId: user.id, data: data || [] })); } catch { /* pazienza */ }
     setLoading(false);
   }, [user]);
 

@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowDownRight, Camera, Banknote, CreditCard, Repeat, Wal
 import { C, todayLocal, euroPlain } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
+import { accoda, erroreDiRete } from "../lib/codaOffline";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
@@ -272,7 +273,14 @@ export default function TransactionModal({ workspace, member, existing, prefill,
 
     setSaving(false);
     if (result.error) {
-      setError(result.error.message);
+      // Senza rete una spesa nuova non si perde: resta sul telefono e parte appena c'è connessione.
+      if (!isEdit && erroreDiRete(result.error)) {
+        accoda({ ...payload, created_by: user.id });
+        showToast("Senza rete: la spesa è salvata sul telefono e verrà inviata appena torna la connessione", "success", { duration: 5000 });
+        onSaved();
+        return;
+      }
+      setError(erroreDiRete(result.error) ? "Senza rete: le modifiche si possono salvare solo con la connessione." : result.error.message);
       return;
     }
     invalidateTransactions();

@@ -23,6 +23,8 @@ import { useToast } from "../contexts/ToastContext";
 import { supabase } from "../lib/supabase";
 import { EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
+import { inviaCoda, inAttesa, EVENTO_CODA } from "../lib/codaOffline";
+import { CloudOff, RefreshCw } from "lucide-react";
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -41,6 +43,32 @@ export default function Layout() {
   const remindersChecked = useRef(null);
   const tourChecked = useRef(null);
   const [params, setParams] = useSearchParams();
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [inCoda, setInCoda] = useState(() => inAttesa().length);
+
+  // Senza rete: le spese nuove restano sul telefono; appena torna la connessione partono da sole.
+  useEffect(() => {
+    if (!workspace) return;
+    const prova = () => inviaCoda().then((n) => {
+      if (n > 0) {
+        showToast(`${n} ${n === 1 ? "spesa registrata senza rete è stata inviata" : "spese registrate senza rete sono state inviate"}`);
+        invalidateTransactions();
+        setRefreshKey((k) => k + 1);
+      }
+    });
+    const suOnline = () => { setOnline(true); prova(); };
+    const suOffline = () => setOnline(false);
+    const suCoda = () => setInCoda(inAttesa().length);
+    window.addEventListener("online", suOnline);
+    window.addEventListener("offline", suOffline);
+    window.addEventListener(EVENTO_CODA, suCoda);
+    if (navigator.onLine !== false) prova();
+    return () => {
+      window.removeEventListener("online", suOnline);
+      window.removeEventListener("offline", suOffline);
+      window.removeEventListener(EVENTO_CODA, suCoda);
+    };
+  }, [workspace?.id]); // eslint-disable-line
 
   // Scorciatoie dall'icona dell'app (manifest): /app?nuovo=spesa apre subito la nuova spesa.
   useEffect(() => {
@@ -121,6 +149,22 @@ export default function Layout() {
     });
   }, [workspace, user]); // eslint-disable-line
 
+  // La casa non si carica (rete o server): niente schermata di benvenuto, che farebbe pensare di non averne una.
+  if (!loading && error && workspaces.length === 0) {
+    return (
+      <div style={{ maxWidth: 420, margin: "0 auto", padding: "calc(80px + env(safe-area-inset-top)) 24px", textAlign: "center", color: C.text }}>
+        <CloudOff size={36} style={{ color: C.muted }} />
+        <div className="display" style={{ fontSize: 20, fontWeight: 700, marginTop: 14 }}>Non riesco a caricare la vostra casa</div>
+        <div style={{ fontSize: 14, color: C.muted, marginTop: 8, lineHeight: 1.5 }}>
+          {navigator.onLine === false ? "Il telefono è senza connessione." : "Il server non risponde come dovrebbe."} I vostri dati non sono persi: riprova tra poco.
+        </div>
+        <button onClick={reload} style={{ marginTop: 20, padding: "12px 20px", borderRadius: 18, border: "none", backgroundColor: C.purple, color: C.onFill, fontWeight: 700, fontSize: 15, display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <RefreshCw size={16} /> Riprova
+        </button>
+      </div>
+    );
+  }
+
   if (!loading && workspaces.length === 0) {
     return <OnboardingScreen createWorkspace={createWorkspace} reload={reload} switchWorkspace={switchWorkspace} />;
   }
@@ -135,6 +179,15 @@ export default function Layout() {
           unreadCount={unreadCount}
           workspaceName={workspace?.nome}
         />
+        {(!online || inCoda > 0) && (
+          <div role="status" className="flex items-center" style={{ gap: 8, margin: "-4px 0 14px", padding: "10px 14px", borderRadius: 16, backgroundColor: C.panel2, border: `1px solid ${C.border}`, fontSize: 13, color: C.muted }}>
+            <CloudOff size={16} style={{ color: C.amber, flexShrink: 0 }} />
+            <span>
+              {!online ? "Senza rete: le spese nuove restano sul telefono" : "Invio delle spese registrate senza rete…"}
+              {inCoda > 0 && ` · ${inCoda} in attesa`}
+            </span>
+          </div>
+        )}
 
         <Outlet context={{ workspace, member, refreshKey, bumpRefresh, isReader, restartTour, showToast, apriSwitcherWorkspace: () => setShowSwitcher(true) }} />
       </div>

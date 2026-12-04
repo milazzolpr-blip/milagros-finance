@@ -1,0 +1,43 @@
+// Service worker di F.A.M.: tiene una copia dell'app sul telefono, così si apre anche senza rete.
+// Le pagine si chiedono prima alla rete (sempre la versione nuova), i file dell'app (con l'hash nel nome)
+// si prendono dalla copia. I dati (Supabase, Google) non passano di qui.
+const CACHE = "fam-app-v1";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.json", "/icon-192.png"])).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((chiavi) => Promise.all(chiavi.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Navigazione: rete prima, poi la copia della pagina principale (l'app è una sola pagina).
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req).then((res) => {
+        const copia = res.clone();
+        caches.open(CACHE).then((c) => c.put("/", copia));
+        return res;
+      }).catch(() => caches.match("/")),
+    );
+    return;
+  }
+
+  // File dell'app e immagini: la copia se c'è, altrimenti rete (e la si conserva).
+  if (url.pathname.startsWith("/assets/") || /\.(png|ico|svg|woff2?|json)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(req).then((trovato) => trovato || fetch(req).then((res) => {
+        if (res.ok) { const copia = res.clone(); caches.open(CACHE).then((c) => c.put(req, copia)); }
+        return res;
+      })),
+    );
+  }
+});

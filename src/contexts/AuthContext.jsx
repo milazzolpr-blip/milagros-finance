@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
       options: { data: { full_name: fullName } },
     });
 
-  const signOut = () => supabase.auth.signOut();
+  const signOut = () => { try { localStorage.removeItem("milagros-memberships"); } catch { /* niente */ } return supabase.auth.signOut(); };
 
   const value = {
     session,
