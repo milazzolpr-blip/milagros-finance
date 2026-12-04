@@ -6,6 +6,7 @@ import { Field, TextInput, TextArea, Chips, Button, Notice, Hint } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
+import { rimuoviSincronizzati } from "../lib/googleEsclusi";
 import { useToast } from "../contexts/ToastContext";
 import { useAuth } from "../contexts/AuthContext";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
@@ -67,7 +68,10 @@ export default function EventoGenericoSheet({ workspace, existing, defaultDate, 
 
   const handleDelete = async () => {
     if (!confirmDelete) { setConfirmDelete(true); return; }
-    const { error: delError } = await deleteWithUndo({ table: "eventi_generici", id: existing.id, showToast, messaggio: "Appuntamento eliminato" });
+    // Se arriva da Google, lo si toglie anche dalle prossime sincronizzazioni.
+    const { error: delError } = existing.google_event_id
+      ? await rimuoviSincronizzati({ workspaceId: workspace.id, righe: (existing.member_ids || [existing.member_ids?.[0]]).filter(Boolean).map((m, i) => ({ tabella: "eventi_generici", id: i === 0 ? existing.id : null, google_event_id: existing.google_event_id, member_id: m, titolo: existing.titolo || "Appuntamento", data: existing.data })).map((r) => r.id ? r : { ...r, tabella: "nessuna" }), showToast, messaggio: "Appuntamento eliminato: non tornerà da Google" })
+      : await deleteWithUndo({ table: "eventi_generici", id: existing.id, showToast, messaggio: "Appuntamento eliminato" });
     if (delError) { setError(delError.message); return; }
     onDeleted ? onDeleted() : onSaved();
   };

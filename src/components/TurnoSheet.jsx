@@ -5,6 +5,7 @@ import { Sheet } from "./ui";
 import { Field, TextInput, Segmented, Chips, Toggle, Button, Notice, Hint } from "./ds";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
+import { rimuoviSincronizzati } from "../lib/googleEsclusi";
 import { dateRange, dataBreve } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { useToast } from "../contexts/ToastContext";
@@ -180,7 +181,10 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setDeleting(true);
     setError("");
-    const { error: delError } = await deleteWithUndo({ table: "turni_assegnati", id: existing.id, showToast, messaggio: "Turno eliminato" });
+    // Se arriva da Google, lo si toglie anche dalle prossime sincronizzazioni.
+    const { error: delError } = existing.google_event_id
+      ? await rimuoviSincronizzati({ workspaceId: workspace.id, righe: (existing.member_ids || [existing.member_id]).filter(Boolean).map((m, i) => ({ tabella: "turni_assegnati", id: i === 0 ? existing.id : null, google_event_id: existing.google_event_id, member_id: m, titolo: existing.titolo || "Turno", data: existing.data })).map((r) => r.id ? r : { ...r, tabella: "nessuna" }), showToast, messaggio: "Turno eliminato: non tornerà da Google" })
+      : await deleteWithUndo({ table: "turni_assegnati", id: existing.id, showToast, messaggio: "Turno eliminato" });
     setDeleting(false);
     if (delError) { setError(delError.message); return; }
     onDeleted ? onDeleted() : onSaved();

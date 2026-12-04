@@ -32,7 +32,25 @@ export function normalizzaEventoGoogle(e) {
     ora = inizio.ora;
     if (e.end?.dateTime) oraFine = dataOraLocale(e.end.dateTime).ora;
   }
-  return { id: e.id, titolo: (e.summary || "").trim() || "(Senza titolo)", data, ora, oraFine, luogo: e.location || null };
+  return { id: e.id, titolo: (e.summary || "").trim() || "(Senza titolo)", data, ora, oraFine, luogo: e.location || null, privato: e.visibility === "private" || e.visibility === "confidential" };
+}
+
+/**
+ * Toglie gli eventi da non portare nell'app: quelli tolti a mano (esclusi), quelli con
+ * certe parole nel titolo e, se richiesto, quelli segnati come privati su Google.
+ * Toglie anche i doppioni (stesso evento presente in più calendari).
+ */
+export function filtraEventiGoogle(eventi, { esclusi = new Set(), paroleEscluse = [], escludiPrivati = false } = {}) {
+  const parole = paroleEscluse.map((p) => p.trim().toLowerCase()).filter(Boolean);
+  const visti = new Set();
+  return eventi.filter((e) => {
+    if (!e || visti.has(e.id)) return false;
+    visti.add(e.id);
+    if (esclusi.has(e.id)) return false;
+    if (escludiPrivati && e.privato) return false;
+    const t = e.titolo.toLowerCase();
+    return !parole.some((p) => t.includes(p));
+  });
 }
 
 /** Parole che fanno riconoscere un evento come turno di lavoro. */

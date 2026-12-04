@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { CalendarDays, RefreshCw, Plus, Pencil, Trash2, Clock, CalendarPlus, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { CalendarDays, RefreshCw, Plus, Pencil, Trash2, Clock, CalendarPlus, AlertTriangle, CheckCircle2, ListX, Undo2, ChevronRight } from "lucide-react";
 import { C } from "../theme";
 import { Sheet } from "./ui";
-import { Field, Chips, Select, TextInput, Button, Notice, Hint, Stat, ListGroup, ListRow, Segmented } from "./ds";
+import { Field, Chips, Select, TextInput, Button, Notice, Hint, Stat, ListGroup, ListRow, Segmented, Toggle } from "./ds";
 import { supabase } from "../lib/supabase";
 import { addDaysISO, todayLocal, dataBreve } from "../lib/date";
-import { normalizzaEventoGoogle, pianificaSync, sembraTurno, contaModifiche } from "../lib/googleSync";
+import { normalizzaEventoGoogle, pianificaSync, sembraTurno, contaModifiche, filtraEventiGoogle } from "../lib/googleSync";
+import { rimuoviSincronizzati, riammettiEsclusi } from "../lib/googleEsclusi";
 import { segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { useToast } from "../contexts/ToastContext";
 
@@ -54,6 +55,15 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
   const [giorniPassati, setGiorniPassati] = useState(prefsIniziali.giorniPassati ?? 7);
   const [giorniFuturi, setGiorniFuturi] = useState(prefsIniziali.giorniFuturi ?? 90);
   const [paroleTurno, setParoleTurno] = useState(prefsIniziali.paroleTurno ?? "");
+  const [paroleEscluse, setParoleEscluse] = useState(prefsIniziali.paroleEscluse ?? "");
+  const [escludiPrivati, setEscludiPrivati] = useState(prefsIniziali.escludiPrivati ?? false);
+  const [calendari, setCalendari] = useState(prefsIniziali.calendari ?? null); // id dei calendari scelti (null = non ancora scelti)
+  const [listaCalendari, setListaCalendari] = useState([]);
+  const [scegliCalendari, setScegliCalendari] = useState(false);
+  const [token, setToken] = useState(null);
+  const [sincronizzati, setSincronizzati] = useState({ righe: [], esclusi: [] });
+  const [confermaTutti, setConfermaTutti] = useState(false);
+  const [idsSuGoogle, setIdsSuGoogle] = useState(new Set()); // tutti gli eventi presenti su Google, anche quelli filtrati
   const [fase, setFase] = useState("impostazioni"); // impostazioni | connessione | caricamento | anteprima | applicazione | fatto | errore
   const [errore, setErrore] = useState("");
   const [eventi, setEventi] = useState([]);
@@ -69,10 +79,13 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
       .then(({ data }) => setMembri(data || []));
   }, [workspace.id]);
 
-  const piano = useMemo(
-    () => pianificaSync({ eventiGoogle: eventi, esistentiEventi: esistenti.eventi, esistentiTurni: esistenti.turni, memberId: perChi }),
-    [eventi, esistenti, perChi]
-  );
+  const piano = useMemo(() => {
+    const p = pianificaSync({ eventiGoogle: eventi, esistentiEventi: esistenti.eventi, esistentiTurni: esistenti.turni, memberId: perChi });
+    // Chi è ancora su Google ma non passa i filtri (calendario, parole, privati, tolti a mano) esce per quel motivo.
+    const gid = (x) => (x.tabella === "eventi_generici" ? esistenti.eventi : esistenti.turni).find((r) => r.id === x.id)?.google_event_id;
+    p.elimina = p.elimina.map((x) => (idsSuGoogle.has(gid(x)) ? { ...x, motivo: "escluso dai filtri scelti" } : x));
+    return p;
+  }, [eventi, esistenti, perChi, idsSuGoogle]);
   const nModifiche = contaModifiche(piano);
 
   const intervallo = () => ({ da: addDaysISO(todayLocal(), -giorniPassati), a: addDaysISO(todayLocal(), giorniFuturi) });
@@ -89,7 +102,8 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
         prompt: prefs.ultimaSync ? "" : "consent", // dalla seconda volta niente schermata di consenso, se Google lo permette
         callback: async (risposta) => {
           if (risposta.error) { setErrore("Accesso a Google negato o annullato."); setFase("impostazioni"); return; }
-          await caricaTutto(risposta.access_token);
+          setToken(risposta.access_token);
+          await dopoAccesso(risposta.access_token);
         },
         error_callback: () => { setErrore("La finestra di Google è stata chiusa o bloccata dal browser."); setFase("impostazioni"); },
       });
@@ -100,7 +114,26 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
     }
   };
 
-  const caricaTutto = async (accessToken) => {
+  // Dopo l'accesso: elenco dei calendari; la prima volta (o se richiesto) si scelgono quali sincronizzare.
+  const dopoAccesso = async (accessToken) => {
+    setFase("caricamento");
+    try {
+      const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader", { headers: { Authorization: `Bearer ${accessToken}` } });
+      const lista = res.ok ? ((await res.json()).items || []).map((c) => ({ id: c.primary ? "primary" : c.id, nome: c.summaryOverride || c.summary || "Calendario", colore: c.backgroundColor, principale: !!c.primary })) : [];
+      setListaCalendari(lista);
+      if (lista.length > 1 && (!calendari || scegliCalendari)) {
+        if (!calendari) setCalendari(["primary"]);
+        setFase("calendari");
+        return;
+      }
+      await caricaTutto(accessToken, calendari || ["primary"]);
+    } catch (e) {
+      setErrore(e.message);
+      setFase("errore");
+    }
+  };
+
+  const caricaTutto = async (accessToken, idsCalendari) => {
     setFase("caricamento");
     try {
       const { da, a } = intervallo();
@@ -108,17 +141,23 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
       const timeMin = new Date(da + "T00:00:00").toISOString();
       const timeMax = new Date(a + "T23:59:59").toISOString();
       const grezzi = [];
-      let pageToken = null;
-      do {
-        const params = new URLSearchParams({ timeMin, timeMax, singleEvents: "true", orderBy: "startTime", maxResults: "250" });
-        if (pageToken) params.set("pageToken", pageToken);
-        const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } });
-        if (res.status === 401) throw new Error("L'accesso a Google è scaduto. Riprova.");
-        if (!res.ok) throw new Error(`Google ha risposto con un errore (${res.status}).`);
-        const json = await res.json();
-        grezzi.push(...(json.items || []));
-        pageToken = json.nextPageToken || null;
-      } while (pageToken && grezzi.length < 2500);
+      for (const cal of idsCalendari) {
+        let pageToken = null;
+        do {
+          const params = new URLSearchParams({ timeMin, timeMax, singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+          if (pageToken) params.set("pageToken", pageToken);
+          const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+          if (res.status === 401) throw new Error("L'accesso a Google è scaduto. Riprova.");
+          if (res.status === 404) break; // calendario non più disponibile
+          if (!res.ok) throw new Error(`Google ha risposto con un errore (${res.status}).`);
+          const json = await res.json();
+          grezzi.push(...(json.items || []));
+          pageToken = json.nextPageToken || null;
+        } while (pageToken && grezzi.length < 5000);
+      }
+
+      const { data: esclDb } = await supabase.from("google_sync_esclusi").select("google_event_id").eq("workspace_id", workspace.id).eq("member_id", perChi);
+      const esclusi = new Set((esclDb || []).map((x) => x.google_event_id));
 
       const [{ data: evDb, error: e1 }, { data: tuDb, error: e2 }] = await Promise.all([
         supabase.from("eventi_generici").select("id, titolo, data, ora_inizio, ora_fine, luogo, member_ids, google_event_id").eq("workspace_id", workspace.id).gte("data", da).lte("data", a),
@@ -129,7 +168,11 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
       const idsTurno = new Set((tuDb || []).filter((t) => t.google_event_id).map((t) => t.google_event_id));
       const idsEvento = new Set((evDb || []).filter((e) => e.google_event_id).map((e) => e.google_event_id));
       const parole = paroleTurno.split(",").map((p) => p.trim()).filter(Boolean);
-      const normalizzati = grezzi.map(normalizzaEventoGoogle).filter(Boolean).map((ev) => ({
+      setIdsSuGoogle(new Set(grezzi.map((g) => g.id)));
+      const filtrati = filtraEventiGoogle(grezzi.map(normalizzaEventoGoogle).filter(Boolean), {
+        esclusi, escludiPrivati, paroleEscluse: paroleEscluse.split(","),
+      });
+      const normalizzati = filtrati.map((ev) => ({
         ...ev,
         // tipo: quello scelto l'ultima volta, altrimenti riconosciuto dal titolo
         tipo: idsTurno.has(ev.id) ? "turno" : idsEvento.has(ev.id) ? "appuntamento" : (sembraTurno(ev, parole) ? "turno" : "appuntamento"),
@@ -166,7 +209,7 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
       const err = risposte.find((x) => x.error);
       if (err) throw err.error;
 
-      salvaPreferenze(workspace.id, perChi, { giorniPassati, giorniFuturi, paroleTurno, ultimaSync: new Date().toISOString() });
+      salvaPreferenze(workspace.id, perChi, { giorniPassati, giorniFuturi, paroleTurno, paroleEscluse, escludiPrivati, calendari, ultimaSync: new Date().toISOString() });
       const r = {
         aggiunti: piano.nuoviEventi.length + piano.nuoviTurni.length,
         aggiornati: piano.aggiornaEventi.length + piano.aggiornaTurni.length,
@@ -181,6 +224,43 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
       setErrore("Sincronizzazione non riuscita: " + e.message);
       setFase("errore");
     }
+  };
+
+  // Gestione di quanto già arrivato da Google per questa persona: togliere uno a uno o tutto.
+  const caricaSincronizzati = React.useCallback(async () => {
+    if (!perChi) return;
+    const [{ data: ev }, { data: tu }, { data: es }] = await Promise.all([
+      supabase.from("eventi_generici").select("id, titolo, data, ora_inizio, member_ids, google_event_id").eq("workspace_id", workspace.id).not("google_event_id", "is", null).contains("member_ids", [perChi]),
+      supabase.from("turni_assegnati").select("id, data, ora_inizio, ora_fine, member_id, google_event_id").eq("workspace_id", workspace.id).not("google_event_id", "is", null).eq("member_id", perChi),
+      supabase.from("google_sync_esclusi").select("google_event_id, titolo, data").eq("workspace_id", workspace.id).eq("member_id", perChi).order("data"),
+    ]);
+    const righe = [
+      ...(ev || []).map((e) => ({ tabella: "eventi_generici", id: e.id, google_event_id: e.google_event_id, member_id: perChi, titolo: e.titolo, data: e.data, ora: e.ora_inizio?.slice(0, 5), tipo: "appuntamento" })),
+      ...(tu || []).map((t) => ({ tabella: "turni_assegnati", id: t.id, google_event_id: t.google_event_id, member_id: perChi, titolo: `Turno ${t.ora_inizio?.slice(0, 5) || ""}–${t.ora_fine?.slice(0, 5) || ""}`, data: t.data, ora: t.ora_inizio?.slice(0, 5), tipo: "turno" })),
+    ].sort((a, b) => (a.data + (a.ora || "")).localeCompare(b.data + (b.ora || "")));
+    setSincronizzati({ righe, esclusi: es || [] });
+  }, [workspace.id, perChi]);
+
+  React.useEffect(() => { caricaSincronizzati(); }, [caricaSincronizzati]);
+  // Dopo un "Annulla" i dati cambiano: si rilegge l'elenco.
+  React.useEffect(() => {
+    const f = () => caricaSincronizzati();
+    window.addEventListener("fam:dati-cambiati", f);
+    return () => window.removeEventListener("fam:dati-cambiati", f);
+  }, [caricaSincronizzati]);
+
+  const togli = async (righe, messaggio) => {
+    const { error } = await rimuoviSincronizzati({ workspaceId: workspace.id, righe, showToast, messaggio });
+    if (error) { showToast("Non riuscito: " + error.message, "error"); return; }
+    setConfermaTutti(false);
+    onImported?.();
+    caricaSincronizzati();
+  };
+  const riporta = async (ids) => {
+    const { error } = await riammettiEsclusi(workspace.id, perChi, ids);
+    if (error) { showToast("Non riuscito: " + error.message, "error"); return; }
+    showToast(ids ? "Tornerà alla prossima sincronizzazione" : "Torneranno alla prossima sincronizzazione");
+    caricaSincronizzati();
   };
 
   if (!CLIENT_ID) {
@@ -224,10 +304,91 @@ export default function GoogleCalendarImportSheet({ workspace, member, onClose, 
             <TextInput value={paroleTurno} onChange={(e) => setParoleTurno(e.target.value)} placeholder="IKEA, mattina, notte" />
             <Hint style={{ marginTop: 6 }}>"Turno" e "lavoro" sono già riconosciuti. Potrai comunque cambiare tipo a ogni evento prima di confermare.</Hint>
           </Field>
+          <Field label="Non portare" hint="eventi con queste parole nel titolo, separate da virgola">
+            <TextInput value={paroleEscluse} onChange={(e) => setParoleEscluse(e.target.value)} placeholder="psicoterapia, visita, privato" />
+          </Field>
+          <div style={{ marginBottom: 12 }}>
+            <Toggle checked={escludiPrivati} onChange={setEscludiPrivati} label="Salta gli eventi privati" hint="Quelli segnati come «Privato» su Google restano solo lì" />
+          </div>
+          {calendari && listaCalendari.length > 1 && (
+            <Hint style={{ marginBottom: 10 }}>Calendari: {listaCalendari.filter((c) => calendari.includes(c.id)).map((c) => c.nome).join(", ") || "principale"}</Hint>
+          )}
+          {ultimaSync && (
+            <div style={{ marginBottom: 12 }}>
+              <Toggle checked={scegliCalendari} onChange={setScegliCalendari} label="Scegli di nuovo i calendari" hint="Al prossimo accesso potrai cambiare quali calendari sincronizzare" />
+            </div>
+          )}
+          {(sincronizzati.righe.length > 0 || sincronizzati.esclusi.length > 0) && (
+            <ListGroup style={{ marginBottom: 14 }}>
+              <ListRow icon={ListX} color={C.red} title="Già arrivati da Google"
+                subtitle={`${sincronizzati.righe.length} nell'app${sincronizzati.esclusi.length ? ` · ${sincronizzati.esclusi.length} tolti a mano` : ""} · togli uno o tutti`}
+                onClick={() => setFase("gestione")} />
+            </ListGroup>
+          )}
           {errore && <Notice tone="danger">{errore}</Notice>}
           <Button variant="primary" full icon={RefreshCw} onClick={avvia} disabled={!perChi}>
             {ultimaSync ? "Sincronizza ora" : "Collega Google Calendar"}
           </Button>
+        </>
+      )}
+
+      {fase === "calendari" && (
+        <>
+          <Hint style={{ marginBottom: 12, fontSize: 14 }}>Scegli quali calendari di Google portare nell'app per {nomePerChi}. Gli altri restano solo su Google.</Hint>
+          <ListGroup style={{ marginBottom: 16 }}>
+            {listaCalendari.map((c) => {
+              const scelto = (calendari || []).includes(c.id);
+              return (
+                <ListRow key={c.id} title={c.nome} subtitle={c.principale ? "Calendario principale" : undefined}
+                  leading={<span style={{ width: 14, height: 14, borderRadius: 9999, backgroundColor: c.colore || C.purple, flexShrink: 0, marginLeft: 4 }} />}
+                  right={<span aria-hidden style={{ width: 26, height: 26, borderRadius: 8, border: `2px solid ${scelto ? C.purple : C.border}`, backgroundColor: scelto ? C.purple : "transparent", color: C.onFill, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>{scelto ? "✓" : ""}</span>}
+                  chevron={false}
+                  onClick={() => setCalendari((prev) => (prev || []).includes(c.id) ? prev.filter((x) => x !== c.id) : [...(prev || []), c.id])} />
+              );
+            })}
+          </ListGroup>
+          <Button variant="primary" full icon={ChevronRight} disabled={!calendari?.length} onClick={() => { setScegliCalendari(false); caricaTutto(token, calendari); }}>Continua</Button>
+        </>
+      )}
+
+      {fase === "gestione" && (
+        <>
+          <Hint style={{ marginBottom: 12, fontSize: 14 }}>
+            Eventi e turni di {nomePerChi} arrivati da Google. Quelli che togli non tornano con le prossime sincronizzazioni; su Google restano dove sono.
+          </Hint>
+          {sincronizzati.righe.length === 0 && <Notice tone="ok" icon={CheckCircle2}>Nessun evento di Google nell'app.</Notice>}
+          {sincronizzati.righe.length > 0 && (
+            <>
+              <Button full variant={confermaTutti ? "danger-solid" : "danger"} icon={Trash2} style={{ marginBottom: 6 }}
+                onClick={() => confermaTutti ? togli(sincronizzati.righe, `${sincronizzati.righe.length} eventi tolti`) : setConfermaTutti(true)}>
+                {confermaTutti ? `Conferma: togli tutti i ${sincronizzati.righe.length}` : `Togli tutti (${sincronizzati.righe.length})`}
+              </Button>
+              {confermaTutti && <Hint style={{ textAlign: "center", marginBottom: 10 }}>Potrai annullare subito dopo.</Hint>}
+              <ListGroup style={{ margin: "10px 0 16px" }}>
+                {sincronizzati.righe.map((r) => (
+                  <ListRow key={`${r.tabella}-${r.id}`} icon={r.tipo === "turno" ? Clock : CalendarPlus} color={r.tipo === "turno" ? C.sky : C.violet}
+                    title={r.titolo} subtitle={`${dataBreve(r.data)}${r.ora ? ` · ${r.ora}` : ""}`}
+                    right={<button onClick={() => togli([r], `"${r.titolo}" tolto`)} aria-label={`Togli ${r.titolo}`}
+                      style={{ width: 40, height: 40, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={17} style={{ color: C.red }} /></button>} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+          {sincronizzati.esclusi.length > 0 && (
+            <>
+              <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
+                <span style={{ fontSize: 15, fontWeight: 700 }}>Tolti a mano · {sincronizzati.esclusi.length}</span>
+                <Button size="sm" variant="ghost" icon={Undo2} onClick={() => riporta(null)}>Riporta tutti</Button>
+              </div>
+              <ListGroup style={{ marginBottom: 16 }}>
+                {sincronizzati.esclusi.map((x) => (
+                  <ListRow key={x.google_event_id} icon={ListX} color={C.muted} title={x.titolo || "Evento"} subtitle={x.data ? dataBreve(x.data) : undefined}
+                    right={<Button size="sm" variant="ghost" onClick={() => riporta([x.google_event_id])}>Riporta</Button>} />
+                ))}
+              </ListGroup>
+            </>
+          )}
+          <Button full onClick={() => { setConfermaTutti(false); setFase("impostazioni"); }}>Indietro</Button>
         </>
       )}
 

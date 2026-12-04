@@ -23,7 +23,7 @@ export function useWorkspace() {
     setLoading(true);
     const { data, error: err } = await supabase
       .from("workspace_members")
-      .select("*, workspaces(*)")
+      .select("*, workspaces!workspace_members_workspace_id_fkey(*)")
       .eq("user_id", user.id)
       .eq("status", "active")
       .order("created_at", { ascending: true });

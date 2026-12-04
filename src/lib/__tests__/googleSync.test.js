@@ -84,3 +84,21 @@ describe("pianificaSync", () => {
     expect(op.nuoviTurni[0].member_id).toBe("giulia");
   });
 });
+
+import { filtraEventiGoogle } from "../googleSync";
+describe("filtraEventiGoogle", () => {
+  const ev = [
+    { id: "1", titolo: "Psicoterapia 9:30", privato: false },
+    { id: "2", titolo: "Cena dai nonni", privato: true },
+    { id: "3", titolo: "Turno mattina", privato: false },
+    { id: "3", titolo: "Turno mattina", privato: false },
+    { id: "4", titolo: "Dentista", privato: false },
+  ];
+  it("toglie esclusi, parole, privati e doppioni", () => {
+    const r = filtraEventiGoogle(ev, { esclusi: new Set(["4"]), paroleEscluse: ["psico"], escludiPrivati: true });
+    expect(r.map((e) => e.id)).toEqual(["3"]);
+  });
+  it("senza filtri toglie solo i doppioni", () => {
+    expect(filtraEventiGoogle(ev).map((e) => e.id)).toEqual(["1", "2", "3", "4"]);
+  });
+});
