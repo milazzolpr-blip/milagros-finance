@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from "react";
 import { C } from "../theme";
+import { vibra } from "../lib/vibra";
 
 const ToastContext = createContext(null);
 
@@ -13,6 +14,8 @@ export function ToastProvider({ children }) {
     if (timerRef.current) clearTimeout(timerRef.current);
     const { actionLabel, onAction, duration } = options;
     setToast({ message, type, actionLabel, onAction });
+    // Conferma anche al tatto: un tocco breve se va bene, due se qualcosa non va.
+    vibra(type === "error" ? [30, 60, 30] : 12);
     const durata = duration || (actionLabel ? 6000 : type === "error" ? 4000 : 2400);
     timerRef.current = setTimeout(() => setToast(null), durata);
   }, []);

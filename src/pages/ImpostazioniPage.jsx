@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { LogOut, Sun, Moon, Palette, RefreshCw, Plus } from "lucide-react";
 import { C, applyTheme } from "../theme";
 import { Card } from "../components/ui";
-import { PageTitle, SectionHeader, ListRow } from "../components/ds";
+import { PageTitle, SectionHeader, ListRow, SkeletonList } from "../components/ds";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import MembriTab from "../components/MembriTab";
@@ -429,7 +429,7 @@ function PreferenzeTab({ user, restartTour }) {
     if (error) { showToast("Salvataggio colore non riuscito: " + error.message, "error"); return; }
   };
 
-  if (loading || !profile) return <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "30px 0" }}>Caricamento...</div>;
+  if (loading || !profile) return <SkeletonList righe={5} />;
 
   const notifOptions = [
     { field: "notif_budget_alerts", label: "Alert budget categoria", desc: "Avvisi quando superi le soglie impostate" },

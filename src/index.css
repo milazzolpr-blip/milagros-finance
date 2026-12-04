@@ -132,6 +132,13 @@ input, select, textarea {
 .fam-sheet { animation: fam-sheet-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .fam-backdrop { animation: fam-fade-in 0.2s ease; }
 
+/* Scheletri di caricamento: forme della pagina che pulsano piano mentre arrivano i dati. */
+@keyframes fam-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.fam-skeleton { animation: fam-pulse 1.4s ease-in-out infinite; background-color: var(--panel2); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

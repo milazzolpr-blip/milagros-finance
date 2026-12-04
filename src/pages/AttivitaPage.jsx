@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Plus, MapPin, CheckSquare, Square, Trash2, ListChecks, ExternalLink, Baby, CalendarPlus, Pencil } from "lucide-react";
+import { Plus, MapPin, CheckSquare, Square, Trash2, ListChecks, ExternalLink, Baby, CalendarPlus, Pencil, Receipt } from "lucide-react";
 import { C, todayLocal, tint } from "../theme";
 import { PillTabs, Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
@@ -8,7 +8,8 @@ import { useToast } from "../contexts/ToastContext";
 import AttivitaFiglioSheet from "../components/AttivitaFiglioSheet";
 import TransactionModal from "../components/TransactionModal";
 import { segnalaDatiCambiati, deleteWithUndo, EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
-import { PageTitle, ListGroup, ListRow, TextInput, Button, Notice, Hint, EmptyState, Chips, Field } from "../components/ds";
+import { PageTitle, ListGroup, ListRow, TextInput, Button, Notice, Hint, EmptyState, Chips, Field, SkeletonList, SwipeRow } from "../components/ds";
+import { vibra } from "../lib/vibra";
 import { dataBreve } from "../lib/date";
 import ScadenzePage from "./ScadenzePage";
 
@@ -94,7 +95,7 @@ function FigliTab({ workspace, isReader }) {
     load();
   };
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
+  if (loading) return <SkeletonList righe={4} />;
 
   const conteggioPerEntita = {};
   attivita.forEach((a) => { conteggioPerEntita[a.entita_id] = (conteggioPerEntita[a.entita_id] || 0) + 1; });
@@ -218,7 +219,7 @@ function ListeTab({ workspace, member, isReader }) {
     load();
   };
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
+  if (loading) return <SkeletonList righe={4} />;
 
   return (
     <>
@@ -279,6 +280,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   };
 
   const toggle = async (a) => {
+    vibra();
     const { error } = await supabase.from("liste_articoli").update({ completato: !a.completato }).eq("id", a.id);
     if (error) { showToast("Aggiornamento non riuscito: " + error.message, "error"); return; }
     load();
@@ -351,7 +353,10 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   };
 
   const riga = (x) => (
-    <div key={x.id} className="flex items-center" style={{ gap: 4, minHeight: 56, padding: "2px 4px" }}>
+    <SwipeRow key={x.id} disabled={isReader}
+      azioneDestra={{ label: x.completato ? "Da fare" : "Fatto", icon: x.completato ? Square : CheckSquare, color: C.green, onClick: () => toggle(x) }}
+      azioni={[{ label: "Togli", icon: Trash2, color: C.red, onClick: () => remove(x) }]}>
+    <div className="flex items-center" style={{ gap: 4, minHeight: 56, padding: "2px 4px" }}>
       <button onClick={() => !isReader && toggle(x)} disabled={isReader} aria-label={x.completato ? `Segna "${x.testo}" da fare` : `Segna "${x.testo}" come fatto`}
         style={{ width: 48, height: 48, borderRadius: 14, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         {x.completato ? <CheckSquare size={24} style={{ color: C.green }} /> : <Square size={24} style={{ color: C.fuchsia }} />}
@@ -372,6 +377,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
         </button>
       )}
     </div>
+    </SwipeRow>
   );
 
   return (
@@ -380,6 +386,11 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
         <Notice tone="ok" icon={CheckSquare} action={<Button size="sm" variant="success" onClick={() => setRegistraSpesa(true)}>Registra spesa</Button>}>
           Lista completata! Vuoi registrare la spesa?
         </Notice>
+      )}
+      {!tuttiPresi && fatti.length > 0 && !isReader && workspace && member && !spesaRegistrata && (
+        <Button full size="sm" variant="ghost" icon={Receipt} onClick={() => setRegistraSpesa(true)} style={{ marginBottom: 10 }}>
+          Hai già fatto la spesa? Registrala ({fatti.length} {fatti.length === 1 ? "preso" : "presi"})
+        </Button>
       )}
       {registraSpesa && (
         <TransactionModal workspace={workspace} member={member} prefill={{ voce: voceSuggerita }} zIndex={60}
@@ -462,7 +473,7 @@ function LuoghiTab({ workspace }) {
     });
   }, [workspace.id]);
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
+  if (loading) return <SkeletonList righe={4} />;
 
   return (
     <>

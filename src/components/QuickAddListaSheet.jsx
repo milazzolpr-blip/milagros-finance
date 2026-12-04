@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { C } from "../theme";
 import { Sheet } from "./ui";
-import { Field, TextInput, Chips, Button, Hint, EmptyState } from "./ds";
+import { Field, TextInput, Chips, Button, EmptyState, SkeletonList } from "./ds";
 import { ListChecks, MapPin } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
@@ -40,7 +40,7 @@ export default function QuickAddListaSheet({ workspace, onClose, onSaved }) {
 
   return (
     <Sheet onClose={onClose} title="Aggiungi alla lista">
-      {loading && <Hint style={{ textAlign: "center", padding: "20px 0" }}>Caricamento…</Hint>}
+      {loading && <SkeletonList righe={3} />}
       {!loading && liste.length === 0 && (
         <EmptyState icon={ListChecks} color={C.fuchsia} title="Ancora nessuna lista" text="Creane una da Attività → Liste, poi potrai aggiungere da qui in un tocco." />
       )}

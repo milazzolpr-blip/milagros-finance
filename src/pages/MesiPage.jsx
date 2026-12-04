@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { CalendarCheck, List, TrendingUp, TrendingDown } from "lucide-react";
 import { C, euro, euroPlain, meseLabelFull, todayLocal } from "../theme";
-import { PageTitle, Button, Progress, EmptyState, Carousel, Slide, Hint, Avatar } from "../components/ds";
+import { PageTitle, Button, Progress, EmptyState, Carousel, Slide, Hint, Avatar, SkeletonPage } from "../components/ds";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { daysInMonth } from "../lib/date";
@@ -68,7 +68,7 @@ export default function MesiPage() {
       <PageTitle title="Mesi" subtitle="Scorri di lato per cambiare mese"
         action={sel ? <Button size="sm" icon={CalendarCheck} onClick={() => setRiepilogo(sel.mese)}>Riepilogo</Button> : null} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
+      {loading && <SkeletonPage righe={5} />}
       {!loading && mesi.length === 0 && (
         <EmptyState icon={CalendarCheck} title="Ancora nessun mese" text="Quando registri le prime spese o entrate, qui trovi il bilancio di ogni mese." />
       )}

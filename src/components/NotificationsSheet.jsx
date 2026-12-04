@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet, PiggyBank } from "lucide-react";
 import { C } from "../theme";
 import { Sheet } from "./ui";
-import { Button, Hint, EmptyState, ListGroup, ListRow } from "./ds";
+import { Button, Hint, EmptyState, ListGroup, ListRow, SkeletonList } from "./ds";
 import { dataBreve, toISODate } from "../lib/date";
 import { supabase } from "../lib/supabase";
 
@@ -43,7 +43,7 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
     <Sheet onClose={onClose} title="Notifiche" right={
       notifiche.length > 0 ? <Button size="sm" variant="ghost" onClick={handleSegnaTutteLette}>Segna lette</Button> : null
     }>
-      {loading && <Hint style={{ textAlign: "center", padding: "30px 0" }}>Caricamento…</Hint>}
+      {loading && <SkeletonList righe={3} />}
 
       {!loading && notifiche.length === 0 && (
         <EmptyState icon={BellOff} color={C.muted} title="Tutto letto" text="Qui arrivano promemoria, avvisi sul budget e le novità dagli altri membri della casa." />

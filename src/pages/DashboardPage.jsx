@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { Wallet, ListChecks, ChevronRight, ChevronLeft, Receipt, Clock, Baby, Square, CalendarPlus, CheckCircle2 } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, tint } from "../theme";
-import { SectionHeader, ListGroup, ListRow, Avatar, Hint, Button, Carousel, Slide } from "../components/ds";
+import { SectionHeader, ListGroup, ListRow, Avatar, Hint, Button, Carousel, Slide, SkeletonPage } from "../components/ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -231,7 +231,7 @@ export default function DashboardPage() {
       </h1>
 
       {loading ? (
-        <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>
+        <SkeletonPage righe={3} />
       ) : (
         <>
           <OrbitaGiorno

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { TrendingUp, TrendingDown, Trophy, Flame, CalendarDays, Receipt, ShoppingBag } from "lucide-react";
 import { C, euro, euroPlain, meseLabelFull, todayLocal } from "../theme";
-import { PageTitle, SectionHeader, Carousel, Slide, Progress, Hint, Avatar, EmptyState } from "../components/ds";
+import { PageTitle, SectionHeader, Carousel, Slide, Progress, Hint, Avatar, EmptyState, SkeletonPage } from "../components/ds";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { perAnno, annoSuAnno, tendenzeCategorie, vociFrequenti, record, saldoProgressivo } from "../lib/storico";
@@ -97,7 +97,7 @@ export default function StoricoPage() {
   }, [tx, oggi]);
 
   if (!workspace) return null;
-  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>;
+  if (loading) return <SkeletonPage righe={4} />;
   if (!a) return <EmptyState icon={CalendarDays} title="Ancora niente da analizzare" text="Lo storico si riempie man mano che registrate spese ed entrate." />;
 
   const entrateTot = tx.filter((t) => t.tipo === "entrata").reduce((s, t) => s + Number(t.importo), 0);

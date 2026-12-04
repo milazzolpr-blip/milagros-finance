@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Ticket, X, UserX, Share2, Check } from "lucide-react";
 import { C } from "../theme";
 import { Card } from "./ui";
-import { Avatar, Button, Hint } from "./ds";
+import { Avatar, Button, Hint, SkeletonList } from "./ds";
 import { supabase } from "../lib/supabase";
 import { generateInviteCode } from "../lib/inviteCode";
 import { useToast } from "../contexts/ToastContext";
@@ -93,7 +93,7 @@ export default function MembriTab({ workspace, currentUserId }) {
     showToast("Codice copiato");
   };
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
+  if (loading) return <SkeletonList righe={2} />;
 
   const bottoneIcona = { width: 44, height: 44, borderRadius: 14, backgroundColor: C.panel2, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
 

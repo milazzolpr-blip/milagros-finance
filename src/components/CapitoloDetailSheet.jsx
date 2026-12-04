@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, FolderOpen } from "lucide-react";
 import { C, euro, euroPlain, tint } from "../theme";
 import { Sheet } from "./ui";
-import { Stat, Chips, ListGroup, ListRow, Progress, Notice, Hint, EmptyState } from "./ds";
+import { Stat, Chips, ListGroup, ListRow, Progress, Notice, Hint, EmptyState, SkeletonList } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
@@ -103,7 +103,7 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
       )}
 
       {loading ? (
-        <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>
+        <SkeletonList righe={3} />
       ) : (
         <>
           <div className="flex" style={{ gap: 8, marginBottom: 12 }}>

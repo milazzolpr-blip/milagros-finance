@@ -3,7 +3,7 @@ import { useOutletContext, useNavigate } from "react-router-dom";
 import { CheckCircle2, Circle, Receipt, Clock, Baby, CalendarPlus, ChevronLeft, ChevronRight, Trash2, RefreshCw } from "lucide-react";
 import { C, euroPlain, todayLocal, tint } from "../theme";
 import { Sheet } from "../components/ui";
-import { PageTitle, SectionHeader, Segmented, Chips, ListGroup, ListRow, Button, Hint } from "../components/ds";
+import { PageTitle, SectionHeader, Segmented, Chips, ListGroup, ListRow, Button, Hint, SkeletonList } from "../components/ds";
 import { useSwipe } from "../lib/useSwipe";
 import { deleteWithUndo } from "../lib/deleteWithUndo";
 import { supabase } from "../lib/supabase";
@@ -216,7 +216,7 @@ export default function CalendarioPage() {
       <SectionHeader title={`${titoloGiorno}${eventiOggi.length ? ` · ${eventiOggi.length}` : ""}`} color={C.purple}
         action={!isReader ? "+ Aggiungi" : null} onAction={() => setAddMenuDate(selectedDate)} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "24px 0" }}>Caricamento…</div>}
+      {loading && <SkeletonList righe={3} />}
       {!loading && (
         <div {...swipeGiorno} style={{ touchAction: "pan-y" }}>
         <ListGroup style={{ marginBottom: 12 }}>

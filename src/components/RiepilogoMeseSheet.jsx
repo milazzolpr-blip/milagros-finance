@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Trophy } from "lucide-react";
 import { C, euroPlain, meseLabelFull, todayLocal } from "../theme";
 import { Sheet } from "./ui";
-import { Carousel, Slide, Progress } from "./ds";
+import { Carousel, Slide, Progress, SkeletonPage } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -77,7 +77,7 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose })
         </button>
       </div>
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento...</div>}
+      {loading && <SkeletonPage righe={3} />}
       {errore && <div style={{ color: C.red, fontSize: 14, padding: "20px 0" }}>{errore}</div>}
 
       {!loading && r && r.numTransazioni === 0 && (

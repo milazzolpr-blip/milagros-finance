@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, PiggyBank } from "lucide-react";
 import { C, euroPlain, tint, todayLocal } from "../theme";
-import { PageTitle, Button, Stat, Progress, EmptyState, Notice, Field, Label, TextInput, AmountInput } from "../components/ds";
+import { PageTitle, Button, Stat, Progress, EmptyState, Notice, Field, Label, TextInput, AmountInput, SkeletonPage } from "../components/ds";
 import { dataBreve } from "../lib/date";
 import { Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
@@ -121,7 +121,7 @@ export default function RisparmiPage() {
       <PageTitle title="Risparmi" subtitle="Obiettivi per cui mettete da parte"
         action={!isReader && conti.length > 0 ? <Button size="sm" icon={Plus} onClick={() => setShowNuovo(true)}>Nuovo</Button> : null} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
+      {loading && <SkeletonPage righe={2} />}
       {loadError && <Notice tone="danger">Non riesco a caricare gli obiettivi: {loadError}</Notice>}
       {!loading && conti.length === 0 && (
         <EmptyState icon={PiggyBank} color={C.green} title="Il primo obiettivo"

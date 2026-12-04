@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { C, euro, euroPlain, meseLabelFull, tint } from "../theme";
 import { Sheet } from "./ui";
-import { Chips, Stat, Segmented, ListGroup, ListRow, Progress, EmptyState, Hint } from "./ds";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Search } from "lucide-react";
+import { Chips, Stat, Segmented, ListGroup, Progress, EmptyState, Hint, SkeletonList } from "./ds";
+import { ChevronRight, Search } from "lucide-react";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import TransactionModal from "./TransactionModal";
+import RigaTransazione from "./RigaTransazione";
 
 const PALETTE = [C.sky, C.amber, C.orange, C.green, C.fuchsia, C.violet, C.red];
 
@@ -88,7 +89,7 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
           options={[{ key: "tutti", label: "Tutti" }, ...members.map((m) => ({ key: m.id, label: m.display_name, color: m.colore || C.purple, dot: true }))]} />
       )}
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>}
+      {loading && <SkeletonList righe={5} />}
 
       {!loading && (
         <>
@@ -170,11 +171,8 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
               {items.map((t) => {
                 const member = memberById[t.member_id];
                 return (
-                  <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
-                    icon={t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={t.tipo === "uscita" ? C.red : C.green}
-                    title={t.voce}
+                  <RigaTransazione key={t.id} t={t} onApri={setEditing} readOnly={readOnly} onCambiata={handleEditDone}
                     subtitle={[member?.display_name, t.micro_categoria || t.macro_categoria].filter(Boolean).join(" · ")}
-                    right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightColor={t.tipo === "uscita" ? C.red : C.green}
                     rightSub={t.modalita || null} />
                 );
               })}

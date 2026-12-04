@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Plus, FolderOpen } from "lucide-react";
-import { PageTitle, Button, EmptyState } from "../components/ds";
+import { PageTitle, Button, EmptyState, SkeletonList } from "../components/ds";
 import { dataBreve } from "../lib/date";
 import { C, euro, tint } from "../theme";
 import { supabase } from "../lib/supabase";
@@ -52,7 +52,7 @@ export default function CapitoliPage() {
       <PageTitle title="Capitoli" subtitle="Viaggi, progetti e spese da tenere a parte"
         action={!isReader && capitoli.length > 0 ? <Button size="sm" icon={Plus} onClick={() => setShowNuovo(true)}>Nuovo</Button> : null} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
+      {loading && <SkeletonList righe={3} />}
       {!loading && capitoli.length === 0 && (
         <EmptyState icon={FolderOpen} title="Crea il primo capitolo"
           text="Un capitolo raccoglie le spese di un viaggio, un trasloco o un progetto, per vederne il totale a parte."

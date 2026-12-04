@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, CheckCircle2, Circle, Receipt } from "lucide-react";
+import { ArrowLeft, Plus, CheckCircle2, Circle, Receipt, Pencil, Trash2, Check } from "lucide-react";
 import { C, euroPlain, todayLocal, tint } from "../theme";
-import { PageTitle, Segmented, Stat, ListGroup, ListRow, Button, EmptyState, Hint, Carousel, Slide } from "../components/ds";
+import { PageTitle, Segmented, Stat, ListGroup, ListRow, Button, EmptyState, Hint, Carousel, Slide, SwipeRow, SkeletonList } from "../components/ds";
 import { previsioneScadenze, costoAnnuoScadenze, pagateNellAnno } from "../lib/scadenze";
 import { addDaysISO, dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { pagaScadenza } from "../lib/pagaScadenza";
+import { deleteWithUndo } from "../lib/deleteWithUndo";
 import ScadenzaSheet from "../components/ScadenzaSheet";
 
 export default function ScadenzePage({ inline }) {
@@ -82,8 +83,16 @@ export default function ScadenzePage({ inline }) {
     const quando = x.stato === "pagato"
       ? `Pagata ${x.data_pagamento ? dataBreve(x.data_pagamento).toLowerCase() : ""}`
       : scaduta ? `Scaduta da ${-giorni} ${-giorni === 1 ? "giorno" : "giorni"}` : giorni === 0 ? "Scade oggi" : giorni === 1 ? "Scade domani" : `${dataBreve(x.data_scadenza)} · tra ${giorni} giorni`;
+    const elimina = async () => {
+      const { error } = await deleteWithUndo({ table: "scadenze", id: x.id, showToast, messaggio: `"${x.titolo}" eliminata` });
+      if (error) showToast("Eliminazione non riuscita: " + error.message, "error");
+      load();
+    };
     return (
-      <ListRow key={x.id} onClick={() => setEditing(x)} chevron={false}
+      <SwipeRow key={x.id} disabled={isReader}
+        azioneDestra={x.stato === "da_pagare" && !isPaying ? { label: "Pagata", icon: Check, color: C.green, onClick: () => handleSegnaPagato(x) } : null}
+        azioni={[{ label: "Modifica", icon: Pencil, color: C.sky, onClick: () => setEditing(x) }, { label: "Elimina", icon: Trash2, color: C.red, onClick: elimina }]}>
+      <ListRow onClick={() => setEditing(x)} chevron={false}
         leading={
           <button onClick={(e) => { e.stopPropagation(); if (!isReader && x.stato === "da_pagare") handleSegnaPagato(x); }}
             disabled={isReader || x.stato !== "da_pagare" || isPaying} aria-label={x.stato === "pagato" ? "Pagata" : `Segna "${x.titolo}" come pagata`}
@@ -94,6 +103,7 @@ export default function ScadenzePage({ inline }) {
         title={x.titolo}
         subtitle={[isPaying ? "Registrazione…" : quando, person?.display_name, x.ricorrenza && x.ricorrenza !== "nessuna" ? (x.ricorrenza === "mensile" ? "ogni mese" : "ogni anno") : null].filter(Boolean).join(" · ")}
         right={x.importo != null ? euroPlain(x.importo) : null} rightColor={x.stato === "pagato" ? C.green : scaduta ? C.red : C.text} />
+      </SwipeRow>
     );
   };
 
@@ -161,7 +171,7 @@ export default function ScadenzePage({ inline }) {
 
       <Segmented value={filtro} onChange={setFiltro} options={[{ key: "da_pagare", label: "Da pagare" }, { key: "pagate", label: "Pagate" }, { key: "tutte", label: "Tutte" }]} />
 
-      {loading && <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "40px 0" }}>Caricamento…</div>}
+      {loading && <SkeletonList righe={4} style={{ marginTop: 14 }} />}
       {!loading && filtrate.length === 0 && (
         <EmptyState icon={filtro === "da_pagare" ? CheckCircle2 : Receipt} color={filtro === "da_pagare" ? C.green : C.amber}
           title={filtro === "da_pagare" ? "Tutto pagato" : "Nessuna scadenza"}
@@ -179,7 +189,7 @@ export default function ScadenzePage({ inline }) {
       ))}
 
       {!isReader && filtrate.some((x) => x.stato === "da_pagare") && (
-        <Hint style={{ textAlign: "center" }}>Tocca il cerchio per segnare pagato: la spesa va in Finanza e, se si ripete, viene creata la prossima.</Hint>
+        <Hint style={{ textAlign: "center" }}>Tocca il cerchio o scorri la riga verso destra per segnare pagato: la spesa va in Finanza e, se si ripete, viene creata la prossima. Verso sinistra: modifica o elimina.</Hint>
       )}
       {inline && !isReader && filtrate.length > 0 && (
         <Button full variant="ghost" icon={Plus} onClick={() => setShowNuova(true)} style={{ marginTop: 8 }}>Nuova scadenza</Button>

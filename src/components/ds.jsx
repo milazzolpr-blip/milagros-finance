@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { vibra } from "../lib/vibra";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { C, tint } from "../theme";
 
@@ -210,6 +211,140 @@ export function ListRow({ icon, color, leading, title, subtitle, right, rightSub
       )}
       {chevron && <ChevronRight size={18} style={{ color: C.muted, flexShrink: 0 }} />}
     </Tag>
+  );
+}
+
+// ---------- Riga scorrevole ----------
+// Verso sinistra mostra le azioni (es. Modifica, Elimina); verso destra, se c'è, esegue
+// l'azione principale (es. "Pagata") appena si supera la soglia. Un tocco normale apre la riga.
+const EVENTO_SWIPE = "fam:swipe-aperta";
+const LARGH_AZIONE = 78;
+
+export function SwipeRow({ children, azioni = [], azioneDestra, disabled }) {
+  const id = useId();
+  const [dx, setDx] = useState(0);
+  const [trascina, setTrascina] = useState(false);
+  const start = useRef(null);
+  const mosso = useRef(false);
+  const oltre = useRef(false);
+  const aperto = dx < 0 && !trascina;
+  const maxSinistra = azioni.length * LARGH_AZIONE;
+  const sogliaDestra = 96;
+
+  // Una sola riga aperta alla volta.
+  useEffect(() => {
+    const chiudi = (e) => { if (e.detail !== id) setDx(0); };
+    window.addEventListener(EVENTO_SWIPE, chiudi);
+    return () => window.removeEventListener(EVENTO_SWIPE, chiudi);
+  }, [id]);
+
+  if (disabled || (!azioni.length && !azioneDestra)) return children;
+
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    start.current = { x: t.clientX, y: t.clientY, base: dx, asse: null };
+    mosso.current = false;
+    oltre.current = false;
+  };
+  const onTouchMove = (e) => {
+    const s = start.current;
+    if (!s) return;
+    const t = e.touches[0];
+    const mx = t.clientX - s.x, my = t.clientY - s.y;
+    if (!s.asse) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      s.asse = Math.abs(mx) > Math.abs(my) * 1.2 ? "x" : "y";
+      if (s.asse === "x") { setTrascina(true); window.dispatchEvent(new CustomEvent(EVENTO_SWIPE, { detail: id })); }
+    }
+    if (s.asse !== "x") return;
+    mosso.current = true;
+    let v = s.base + mx;
+    if (v > 0 && !azioneDestra) v = 0;
+    if (v < 0 && !azioni.length) v = 0;
+    if (v < -maxSinistra) v = -maxSinistra - (-maxSinistra - v) * 0.25; // resistenza oltre il fondo
+    if (v > sogliaDestra * 1.4) v = sogliaDestra * 1.4 + (v - sogliaDestra * 1.4) * 0.25;
+    const supera = v >= sogliaDestra;
+    if (supera !== oltre.current) { oltre.current = supera; if (supera) vibra(10); }
+    setDx(v);
+  };
+  const onTouchEnd = () => {
+    const s = start.current;
+    start.current = null;
+    setTrascina(false);
+    if (!s || s.asse !== "x") return;
+    if (dx >= sogliaDestra && azioneDestra) { vibra(18); setDx(0); azioneDestra.onClick(); return; }
+    setDx(dx < -maxSinistra / 2.5 ? -maxSinistra : 0);
+  };
+  // Dopo uno scorrimento il "click" che segue non deve aprire la riga; se è aperta, il tocco la chiude.
+  const onClickCapture = (e) => {
+    if (mosso.current || aperto) { e.stopPropagation(); e.preventDefault(); mosso.current = false; if (aperto) setDx(0); }
+  };
+
+  const destraPiena = dx >= sogliaDestra;
+  return (
+    <div style={{ position: "relative", overflow: "hidden", borderRadius: 18 }}>
+      {dx > 0 && azioneDestra && (
+        <div aria-hidden style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", gap: 8, paddingLeft: 18, borderRadius: 18,
+          backgroundColor: destraPiena ? azioneDestra.color : tint(azioneDestra.color, 0.22), color: destraPiena ? C.onFill : azioneDestra.color, fontWeight: 700, fontSize: 14, transition: "background-color 0.15s" }}>
+          {azioneDestra.icon && <azioneDestra.icon size={20} />}{azioneDestra.label}
+        </div>
+      )}
+      {dx < 0 && (
+        <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, display: "flex" }}>
+          {azioni.map((a) => (
+            <button key={a.label} type="button" tabIndex={aperto ? 0 : -1}
+              onClick={() => { setDx(0); vibra(); a.onClick(); }}
+              style={{ width: LARGH_AZIONE, border: "none", backgroundColor: a.color, color: C.onFill, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontSize: 12, fontWeight: 700 }}>
+              {a.icon && <a.icon size={19} />}{a.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd} onClickCapture={onClickCapture}
+        style={{ position: "relative", transform: dx ? `translateX(${dx}px)` : undefined, transition: trascina ? "none" : "transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)",
+          backgroundColor: C.panel, borderRadius: 18, touchAction: "pan-y" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Scheletri di caricamento ----------
+
+export function Skeleton({ width = "100%", height = 14, radius = 8, style }) {
+  return <div className="fam-skeleton" aria-hidden style={{ width, height, borderRadius: radius, ...style }} />;
+}
+
+/** Righe finte con la stessa forma di ListRow, mentre i dati arrivano. */
+export function SkeletonList({ righe = 4, style }) {
+  return (
+    <div role="status" aria-label="Caricamento" style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: raggio.card, padding: 6, ...style }}>
+      {Array.from({ length: righe }, (_, i) => (
+        <div key={i} className="flex items-center" style={{ gap: 12, minHeight: 60, padding: "10px 12px" }}>
+          <Skeleton width={40} height={40} radius={9999} />
+          <div style={{ flex: 1 }}>
+            <Skeleton width={`${55 + ((i * 17) % 30)}%`} height={14} />
+            <Skeleton width={`${30 + ((i * 11) % 20)}%`} height={11} style={{ marginTop: 7 }} />
+          </div>
+          <Skeleton width={56} height={14} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Blocco finto per numeri/grafici in alto nella pagina. */
+export function SkeletonCard({ height = 120, style }) {
+  return <Skeleton height={height} radius={raggio.card} style={style} />;
+}
+
+/** Pagina in arrivo: un blocco in alto (numeri/grafico) e qualche riga. */
+export function SkeletonPage({ righe = 4, card = true }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 4 }}>
+      {card && <SkeletonCard height={150} />}
+      <SkeletonList righe={righe} />
+    </div>
   );
 }
 

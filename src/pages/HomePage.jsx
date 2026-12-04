@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowUpRight, ArrowDownRight, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
+import { ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
-import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button } from "../components/ds";
+import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button, SkeletonPage } from "../components/ds";
 import { tassoRisparmio, regola503020, spesaMediaMensile, fondoEmergenza, proiezioneMese, anomalieCategorie, piccoleSpese, andamento, costiFissiMensili, suggerimenti, abitudiniSettimana, confrontoAnnoScorso, categorieInCalo, budgetARischio } from "../lib/metriche";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { currentMonthLocal, addMonthsToMonth, dataBreve, addDaysISO } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
+import RigaTransazione from "../components/RigaTransazione";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
 import { calcolaCapacita } from "../lib/capacitaGiornaliera";
@@ -267,7 +268,7 @@ export default function HomePage() {
       <PageTitle title="Finanza" subtitle={nomeMese} />
 
       {loading ? (
-        <div style={{ color: C.muted, fontSize: 14, padding: "40px 0", textAlign: "center" }}>Caricamento…</div>
+        <SkeletonPage />
       ) : allTransactions.length === 0 ? (
         <EmptyState icon={Wallet} title="Inizia a registrare"
           text="Aggiungi la prima spesa o entrata con il + in basso, oppure importa il tuo file Excel da Categorie." />
@@ -513,10 +514,8 @@ export default function HomePage() {
               <SectionHeader title="Ultimi movimenti" color={C.sky} action="Vedi tutti" onAction={() => navigate("/app/finanza/mesi")} />
               <ListGroup>
                 {recenti.map((t) => (
-                  <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
-                    icon={t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={t.tipo === "uscita" ? C.red : C.green}
-                    title={t.voce} subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"}
-                    right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightSub={dataBreve(t.date)} rightColor={t.tipo === "uscita" ? C.red : C.green} />
+                  <RigaTransazione key={t.id} t={t} onApri={setEditing} readOnly={isReader}
+                    subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"} rightSub={dataBreve(t.date)} />
                 ))}
               </ListGroup>
             </>

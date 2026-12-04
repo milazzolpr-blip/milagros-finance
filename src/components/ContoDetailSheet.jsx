@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { C, euroPlain, todayLocal } from "../theme";
 import { Sheet } from "./ui";
-import { Field, TextInput, AmountInput, Segmented, Button, Notice, Hint, Progress, ListGroup, ListRow } from "./ds";
+import { Field, TextInput, AmountInput, Segmented, Button, Notice, Hint, Progress, ListGroup, ListRow, SkeletonList } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
@@ -88,7 +88,7 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
       )}
 
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>Movimenti</div>
-      {loading && <Hint>Caricamento…</Hint>}
+      {loading && <SkeletonList righe={3} />}
       {!loading && movimenti.length === 0 && <Hint>Nessun movimento ancora.</Hint>}
       {movimenti.length > 0 && (
         <ListGroup>

@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { Plus, Download, Upload, FileSpreadsheet, AlertTriangle, CheckCircle2, Search, ChevronRight, Pencil, Trash2, Pause, Play, Repeat, Target, Tags } from "lucide-react";
 import { C, euroPlain, todayLocal } from "../theme";
 import { Sheet } from "../components/ui";
-import { PageTitle, Segmented, TextInput, Field, Button, Hint, Notice, ListGroup, ListRow, Progress, AmountInput, Chips, EmptyState, Stat } from "../components/ds";
+import { PageTitle, Segmented, TextInput, Field, Button, Hint, Notice, ListGroup, ListRow, Progress, AmountInput, Chips, EmptyState, Stat, SkeletonList } from "../components/ds";
 import CategoriaPicker from "../components/CategoriaPicker";
 import { supabase } from "../lib/supabase";
 import { exportTransactionsCsv } from "../lib/exportCsv";
@@ -99,7 +99,7 @@ export default function FinanzaCategorieTab() {
       .sort((a, b) => b.media - a.media || a.macro.localeCompare(b.macro));
   }, [categorie, stat]);
 
-  if (loading) return <div style={{ color: C.muted, fontSize: 14, textAlign: "center", padding: "30px 0" }}>Caricamento…</div>;
+  if (loading) return <SkeletonList righe={6} />;
 
   return (
     <div>

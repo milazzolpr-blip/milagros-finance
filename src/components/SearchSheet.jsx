@@ -2,11 +2,11 @@ import React, { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
 import { C, euroPlain } from "../theme";
 import { Sheet } from "./ui";
-import { TextInput, Hint, EmptyState, Stat, ListGroup, ListRow } from "./ds";
+import { TextInput, Hint, EmptyState, Stat, ListGroup } from "./ds";
 import { dataBreve } from "../lib/date";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
+import RigaTransazione from "./RigaTransazione";
 
 export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly }) {
   const [query, setQuery] = useState("");
@@ -68,10 +68,8 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
           </div>
           <ListGroup>
             {results.map((t) => (
-              <ListRow key={t.id} onClick={() => setEditing(t)} chevron={false}
-                icon={t.tipo === "uscita" ? ArrowDownRight : ArrowUpRight} color={t.tipo === "uscita" ? C.red : C.green}
-                title={t.voce} subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"}
-                right={`${t.tipo === "uscita" ? "−" : "+"}${euroPlain(t.importo)}`} rightSub={dataBreve(t.date)} rightColor={t.tipo === "uscita" ? C.red : C.green} />
+              <RigaTransazione key={t.id} t={t} onApri={setEditing} readOnly={readOnly} onCambiata={handleEditDone}
+                subtitle={t.micro_categoria || t.macro_categoria || "Senza categoria"} rightSub={dataBreve(t.date)} />
             ))}
           </ListGroup>
         </>
