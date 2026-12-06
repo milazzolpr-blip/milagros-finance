@@ -45,6 +45,15 @@ export default function Layout() {
   const [params, setParams] = useSearchParams();
   const [online, setOnline] = useState(() => navigator.onLine !== false);
   const [inCoda, setInCoda] = useState(() => inAttesa().length);
+  const [scrollato, setScrollato] = useState(false);
+
+  // L'intestazione diventa "vetro" appena il contenuto le passa sotto.
+  useEffect(() => {
+    const su = () => setScrollato(window.scrollY > 6);
+    su();
+    window.addEventListener("scroll", su, { passive: true });
+    return () => window.removeEventListener("scroll", su);
+  }, []);
 
   // Senza rete: le spese nuove restano sul telefono; appena torna la connessione partono da sole.
   useEffect(() => {
@@ -171,7 +180,8 @@ export default function Layout() {
 
   return (
     <div style={{ minHeight: "100vh", width: "100%" }}>
-      <div style={{ maxWidth: 420, margin: "0 auto", padding: "calc(16px + env(safe-area-inset-top)) 16px 136px", color: C.text }}>
+      <div style={{ maxWidth: 420, margin: "0 auto", padding: "0 16px 136px", color: C.text }}>
+        <div className="fam-topbar" data-scrollato={scrollato ? "1" : "0"}>
         <Header
           onSearch={() => setShowSearch(true)}
           onWorkspaceClick={() => setShowSwitcher(true)}
@@ -179,6 +189,7 @@ export default function Layout() {
           unreadCount={unreadCount}
           workspaceName={workspace?.nome}
         />
+        </div>
         {(!online || inCoda > 0) && (
           <div role="status" className="flex items-center" style={{ gap: 8, margin: "-4px 0 14px", padding: "10px 14px", borderRadius: 16, backgroundColor: C.panel2, border: `1px solid ${C.border}`, fontSize: 13, color: C.muted }}>
             <CloudOff size={16} style={{ color: C.amber, flexShrink: 0 }} />

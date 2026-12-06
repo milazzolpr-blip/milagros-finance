@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
-import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button, SkeletonPage } from "../components/ds";
+import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button, SkeletonPage, Importo } from "../components/ds";
 import { tassoRisparmio, regola503020, spesaMediaMensile, fondoEmergenza, proiezioneMese, anomalieCategorie, piccoleSpese, andamento, costiFissiMensili, suggerimenti, abitudiniSettimana, confrontoAnnoScorso, categorieInCalo, budgetARischio } from "../lib/metriche";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -277,7 +277,7 @@ export default function HomePage() {
           {/* ===== 1. Consuntivi: da sempre → mese → oggi (scorrendo di lato) ===== */}
           <Carousel label="Consuntivi" titoli={["Da sempre", `${nomeMese.split(" ")[0]}`, "Oggi"]}>
             <Slide titolo="Consuntivo complessivo" accento={C.purple} azione="Storico" onAzione={() => navigate("/app/finanza/storico")}>
-              <div className="display" style={{ fontSize: 34, fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "2px 0 4px" }}>{euro(saldoComplessivo)}</div>
+              <div style={{ margin: "2px 0 4px" }}><Importo valore={saldoComplessivo} segno="piu-meno" size={34} color={saldoComplessivo >= 0 ? C.green : C.red} /></div>
               <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
                 {mesiStorici} {mesiStorici === 1 ? "mese" : "mesi"}{primaData ? ` dal ${dataBreve(primaData).toLowerCase()}` : ""}
                 {entrateComplessive > 0 && <> · messo da parte il <strong style={{ color: C.text }}>{Math.round((saldoComplessivo / entrateComplessive) * 100)}%</strong></>}
@@ -290,7 +290,7 @@ export default function HomePage() {
             </Slide>
 
             <Slide titolo={`Saldo di ${nomeMeseBreve}`} accento={saldo >= 0 ? C.green : C.red} azione="Riepilogo" onAzione={() => setRiepilogoAperto(true)}>
-              <div className="display" style={{ fontSize: 34, fontWeight: 700, color: saldo >= 0 ? C.green : C.red, lineHeight: 1.1, margin: "2px 0 4px" }}>{euro(saldo)}</div>
+              <div style={{ margin: "2px 0 4px" }}><Importo valore={saldo} segno="piu-meno" size={34} color={saldo >= 0 ? C.green : C.red} /></div>
               {hasPrevData && (
                 <div className="flex items-center gap-1.5" style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
                   {deltaSaldo >= 0 ? <TrendingUp size={15} style={{ color: C.green }} /> : <TrendingDown size={15} style={{ color: C.red }} />}
@@ -305,8 +305,8 @@ export default function HomePage() {
             </Slide>
 
             <Slide titolo="Oggi" accento={restaOggi >= 0 ? C.sky : C.red}>
-              <div className="display" style={{ fontSize: 34, fontWeight: 700, color: spesoOggi ? C.red : C.text, lineHeight: 1.1, margin: "2px 0 4px" }}>
-                {spesoOggi ? `−${euroPlain(spesoOggi)}` : "0 €"}
+              <div style={{ margin: "2px 0 4px" }}>
+                <Importo valore={-spesoOggi} size={34} color={spesoOggi ? C.red : C.text} senzaZeri={!spesoOggi} />
               </div>
               <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
                 spesi oggi in {txOggi.length} {txOggi.length === 1 ? "movimento" : "movimenti"}
@@ -323,7 +323,7 @@ export default function HomePage() {
           <Carousel label="Analisi" titoli={["Capacità di spesa", "Fine mese", "Risparmio", "Regola 50/30/20", "Cuscinetto", "Spese fisse", "Andamento"]}>
             <Slide titolo="Da oggi a fine mese puoi spendere">
               <div className="display" style={{ fontSize: 28, fontWeight: 700, color: perGiornoDaQui >= 0 ? C.text : C.red, margin: "2px 0 12px" }}>
-                {perGiornoDaQui >= 0 ? <>{euroPlain(perGiornoDaQui)} <span style={{ fontSize: 15, color: C.muted, fontWeight: 600 }}>al giorno</span></> : `oltre di ${euroPlain(Math.abs(residuoMese))}`}
+                {perGiornoDaQui >= 0 ? <><Importo valore={perGiornoDaQui} size={28} /> <span style={{ fontSize: 15, color: C.muted, fontWeight: 600 }}>al giorno</span></> : `oltre di ${euroPlain(Math.abs(residuoMese))}`}
               </div>
               <Progress auto value={speseMese} max={budgetMese} label={`Speso ${euroPlain(speseMese)}`} right={`su ${euroPlain(budgetMese)}`} />
               <Hint style={{ marginTop: 8 }}>{giorniRimanenti === 1 ? "Ultimo giorno del mese" : `${giorniRimanenti} giorni rimasti`} · entrano in media {euroPlain(baseGiornaliera)} al giorno</Hint>

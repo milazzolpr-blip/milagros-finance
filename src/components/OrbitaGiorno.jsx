@@ -1,5 +1,6 @@
 import React from "react";
 import { C, euroPlain, tint } from "../theme";
+import { Importo } from "./ds";
 
 const MIN_GIORNO = 1440;
 const toMin = (hhmm) => {
@@ -94,9 +95,8 @@ export default function OrbitaGiorno({ impegni = [], capacita, onCentro, adesso 
         {capacita ? (
           <>
             <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{capacita.perGiornoDaQui >= 0 ? "Puoi spendere" : "Oltre il budget"}</span>
-            <span className="display" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.05, color: capacita.perGiornoDaQui >= 0 ? C.text : C.red }}>
-              {euroPlain(Math.abs(capacita.perGiornoDaQui >= 0 ? capacita.perGiornoDaQui : capacita.residuoMese)).replace(",00", "")}
-            </span>
+            <Importo valore={Math.abs(capacita.perGiornoDaQui >= 0 ? capacita.perGiornoDaQui : capacita.residuoMese)} segno="nessuno" daZero
+              size={32} color={capacita.perGiornoDaQui >= 0 ? C.text : C.red} />
             <span style={{ fontSize: 12, color: C.muted }}>{capacita.perGiornoDaQui >= 0 ? "al giorno, fino a fine mese" : "questo mese"}</span>
           </>
         ) : (

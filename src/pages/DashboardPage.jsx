@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { Wallet, ListChecks, ChevronRight, ChevronLeft, Receipt, Clock, Baby, Square, CalendarPlus, CheckCircle2 } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, tint } from "../theme";
-import { SectionHeader, ListGroup, ListRow, Avatar, Hint, Button, Carousel, Slide, SkeletonPage } from "../components/ds";
+import { SectionHeader, ListGroup, ListRow, Avatar, Hint, Button, Carousel, Slide, SkeletonPage, Importo } from "../components/ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
@@ -331,7 +331,7 @@ export default function DashboardPage() {
               schede.push(
                 <Slide key="soldi" titolo="Soldi" azione="Finanza" onAzione={() => navigate("/app/finanza")} accento={saldoMese >= 0 ? C.green : C.red}>
                   <div style={{ fontSize: 13, color: C.muted }}>Saldo del mese</div>
-                  <div className="display" style={{ fontSize: 30, fontWeight: 700, color: saldoMese >= 0 ? C.green : C.red, lineHeight: 1.15 }}>{euro(saldoMese)}</div>
+                  <div style={{ lineHeight: 1.15 }}><Importo valore={saldoMese} segno="piu-meno" size={30} color={saldoMese >= 0 ? C.green : C.red} /></div>
                   {deltaSaldo !== null && <div style={{ fontSize: 13, color: deltaSaldo >= 0 ? C.green : C.red, fontWeight: 600, marginBottom: 10 }}>{euro(deltaSaldo)} sul mese scorso</div>}
                   {saldoComplessivo !== null && (
                     <div className="flex justify-between" style={{ fontSize: 14, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>

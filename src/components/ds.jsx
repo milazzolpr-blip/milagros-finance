@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { vibra } from "../lib/vibra";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { C, tint } from "../theme";
+import { partiImporto, easeOutCubic } from "../lib/importo";
 
 // ============ Design system "Orbita" ============
 // Mattoni comuni per tutte le schermate: usali invece di scrivere stili a mano, così
@@ -11,6 +12,56 @@ import { C, tint } from "../theme";
 // un solo pulsante principale (arancio) per schermata; i colori di stato hanno sempre anche un testo.
 
 const raggio = { campo: 16, bottone: 18, card: 22 };
+
+// ---------- Importi ----------
+
+const riduciMovimento = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Un numero che "scorre" fino al nuovo valore quando cambia (o da zero, con daZero). */
+export function useNumeroAnimato(valore, { durata = 700, daZero = false } = {}) {
+  const target = Number(valore) || 0;
+  const [mostrato, setMostrato] = useState(daZero && !riduciMovimento() ? 0 : target);
+  const attuale = useRef(mostrato);
+  useEffect(() => {
+    const da = attuale.current;
+    if (da === target || riduciMovimento()) { attuale.current = target; setMostrato(target); return; }
+    let raf;
+    const inizio = performance.now();
+    const passo = (ora) => {
+      const t = Math.min(1, (ora - inizio) / durata);
+      const v = da + (target - da) * easeOutCubic(t);
+      attuale.current = t === 1 ? target : v;
+      setMostrato(attuale.current);
+      if (t < 1) raf = requestAnimationFrame(passo);
+    };
+    raf = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(raf);
+  }, [target, durata]);
+  return mostrato;
+}
+
+/**
+ * Importo con la parte intera in evidenza e centesimi ed euro più piccoli: 1.240,50 €.
+ * size: grandezza della parte intera in px. segno: "auto" | "piu-meno" | "nessuno".
+ * anima: scorre fino al nuovo valore quando cambia; daZero: la prima volta parte da 0.
+ */
+export function Importo({ valore, size = 30, color, segno = "auto", senzaZeri, anima = true, daZero, display = true, style }) {
+  const animato = useNumeroAnimato(valore, { daZero });
+  const v = anima ? animato : Number(valore) || 0;
+  const p = partiImporto(v, { segno, senzaZeri });
+  const piccolo = { fontSize: "0.55em", fontWeight: 600, opacity: 0.72, letterSpacing: 0 };
+  return (
+    <span className={display ? "display" : undefined} aria-label={`${p.segno === "−" ? "meno " : ""}${partiImporto(valore, { segno: "nessuno" }).intero}${partiImporto(valore).decimali} euro`}
+      style={{ fontSize: size, fontWeight: 700, color, lineHeight: 1.05, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", letterSpacing: "-0.02em", ...style }}>
+      <span aria-hidden="true">
+        {p.segno && <span style={{ marginRight: "0.04em" }}>{p.segno}</span>}
+        {p.intero}
+        {p.decimali && <span style={piccolo}>{p.decimali}</span>}
+        <span style={{ ...piccolo, marginLeft: "0.18em" }}>€</span>
+      </span>
+    </span>
+  );
+}
 
 // ---------- Testo ----------
 
@@ -517,7 +568,7 @@ export function Carousel({ children, titoli = [], label, style, larghezza = "88%
 /** Scheda standard dentro un carosello: stessa altezza per tutte, titolo in alto. */
 export function Slide({ titolo, azione, onAzione, children, accento, style }) {
   return (
-    <div style={{ height: "100%", boxSizing: "border-box", borderRadius: 26, padding: 18, backgroundColor: C.panel, border: `1px solid ${C.border}`,
+    <div style={{ height: "100%", boxSizing: "border-box", borderRadius: 26, padding: 18, backgroundColor: C.panel, border: `1px solid ${C.border}`, boxShadow: "var(--shadow-card)",
       backgroundImage: accento ? `radial-gradient(130% 100% at 0% 0%, ${tint(accento, 0.16)}, transparent 60%)` : undefined, ...style }}>
       {(titolo || azione) && (
         <div className="flex items-center justify-between" style={{ gap: 8, marginBottom: 6 }}>
