@@ -4,6 +4,7 @@ import { C } from "../theme";
 
 const SUB_NAV = [
   { path: "/app/finanza", label: "Home" },
+  { path: "/app/finanza/futuro", label: "Futuro" },
   { path: "/app/finanza/mesi", label: "Mesi" },
   { path: "/app/finanza/capitoli", label: "Capitoli" },
   { path: "/app/finanza/storico", label: "Storico" },

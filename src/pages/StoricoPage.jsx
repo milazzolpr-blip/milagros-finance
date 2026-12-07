@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { TrendingUp, TrendingDown, Trophy, Flame, CalendarDays, Receipt, ShoppingBag } from "lucide-react";
 import { C, euro, euroPlain, meseLabelFull, todayLocal } from "../theme";
-import { PageTitle, SectionHeader, Carousel, Slide, Progress, Hint, Avatar, EmptyState, SkeletonPage } from "../components/ds";
+import { PageTitle, SectionHeader, Carousel, Slide, Progress, Hint, Avatar, EmptyState, SkeletonPage, useScrub } from "../components/ds";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { perAnno, annoSuAnno, tendenzeCategorie, vociFrequenti, record, saldoProgressivo } from "../lib/storico";
@@ -25,8 +25,9 @@ function Sparkline({ serie, colore, w = 96, h = 30 }) {
   );
 }
 
-// Curva del saldo accumulato (area).
+// Curva del saldo accumulato (area). Tocca o trascina per leggere un mese.
 function Curva({ dati, h = 110 }) {
+  const { sel, props } = useScrub(dati.length, { modo: "punti", iniziale: dati.length - 1 });
   if (dati.length < 2) return null;
   const w = 300;
   const valori = dati.map((d) => d.cumulativo);
@@ -34,18 +35,38 @@ function Curva({ dati, h = 110 }) {
   const y = (v) => h - 4 - ((v - min) / (max - min || 1)) * (h - 8);
   const x = (i) => (i / (dati.length - 1)) * w;
   const linea = dati.map((d, i) => `${x(i).toFixed(1)},${y(d.cumulativo).toFixed(1)}`).join(" ");
+  const d = sel != null ? dati[sel] : null;
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} preserveAspectRatio="none" role="img" aria-label="Andamento del saldo accumulato">
-      <defs>
-        <linearGradient id="fam-curva" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--c-green)" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="var(--c-green)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {min < 0 && <line x1="0" x2={w} y1={y(0)} y2={y(0)} stroke="var(--border-c)" strokeDasharray="4 4" />}
-      <polygon points={`0,${h} ${linea} ${w},${h}`} fill="url(#fam-curva)" />
-      <polyline points={linea} fill="none" stroke="var(--c-green)" strokeWidth="2.5" strokeLinejoin="round" />
-    </svg>
+    <div>
+      {d && (
+        <div aria-live="polite" className="flex items-baseline justify-between" style={{ fontSize: 13, color: C.muted, marginBottom: 4, gap: 8 }}>
+          <span>{meseLabelFull(d.mese)}</span>
+          <span>
+            <strong style={{ color: d.cumulativo >= 0 ? C.text : C.red }}>{euroPlain(d.cumulativo)}</strong>
+            <span style={{ color: d.netto >= 0 ? C.green : C.red, fontWeight: 700 }}> · {euro(d.netto)}</span>
+          </span>
+        </div>
+      )}
+      <div {...props} role="group" aria-label="Saldo accumulato mese per mese: tocca o trascina per leggere un mese" style={{ ...props.style, position: "relative", height: h }}>
+        <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} preserveAspectRatio="none" aria-hidden="true" style={{ display: "block" }}>
+          <defs>
+            <linearGradient id="fam-curva" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--c-green)" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="var(--c-green)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {min < 0 && <line x1="0" x2={w} y1={y(0)} y2={y(0)} stroke="var(--border-c)" strokeDasharray="4 4" />}
+          <polygon points={`0,${h} ${linea} ${w},${h}`} fill="url(#fam-curva)" />
+          <polyline points={linea} fill="none" stroke="var(--c-green)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {d && (
+          <>
+            <span aria-hidden="true" style={{ position: "absolute", top: 0, bottom: 0, left: `${(sel / (dati.length - 1)) * 100}%`, width: 1, backgroundColor: C.muted, opacity: 0.5, transform: "translateX(-0.5px)" }} />
+            <span aria-hidden="true" style={{ position: "absolute", left: `${(sel / (dati.length - 1)) * 100}%`, top: y(d.cumulativo), width: 12, height: 12, borderRadius: 9999, backgroundColor: "var(--c-green)", border: `3px solid ${C.panel}`, transform: "translate(-50%, -50%)" }} />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

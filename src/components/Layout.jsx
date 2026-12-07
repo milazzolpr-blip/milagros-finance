@@ -25,6 +25,7 @@ import { EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { inviaCoda, inAttesa, EVENTO_CODA } from "../lib/codaOffline";
 import { CloudOff, RefreshCw } from "lucide-react";
+import { impostaMembri } from "../lib/membri";
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -109,6 +110,13 @@ export default function Layout() {
   }, [user]);
 
   useEffect(() => { loadUnreadCount(); }, [loadUnreadCount, refreshKey]);
+
+  // Nomi e colori dei membri, per il pallino "chi" nelle righe dei movimenti.
+  useEffect(() => {
+    if (!workspace) return;
+    supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active")
+      .then(({ data, error }) => { if (!error) impostaMembri(data); });
+  }, [workspace?.id, refreshKey]); // eslint-disable-line
 
   // Ricarica tutte le pagine quando qualcosa cambia fuori dal loro controllo (es. "Annulla" su un'eliminazione).
   useEffect(() => {

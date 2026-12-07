@@ -9,6 +9,8 @@ import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { currentMonthLocal, addMonthsToMonth, dataBreve, addDaysISO } from "../lib/date";
 import TransactionModal from "../components/TransactionModal";
 import RigaTransazione from "../components/RigaTransazione";
+import GraficoMesi from "../components/GraficoMesi";
+import ElencoMovimentiSheet from "../components/ElencoMovimentiSheet";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
 import { calcolaCapacita } from "../lib/capacitaGiornaliera";
@@ -51,6 +53,7 @@ export default function HomePage() {
   const [dettagliCapacita, setDettagliCapacita] = useState(false);
   const [riepilogoAperto, setRiepilogoAperto] = useState(false);
   const [periodo, setPeriodo] = useState("mese"); // classifiche: "mese" | "sempre"
+  const [elenco, setElenco] = useState(null); // { titolo, colore, filtro } → movimenti dietro un numero
   const [fissi, setFissi] = useState(null);
   const [scadenzeSettimana, setScadenzeSettimana] = useState(null);
   const [nascosti, setNascosti] = useState(() => {
@@ -151,6 +154,7 @@ export default function HomePage() {
     const righe = members.map((m) => {
       const memTx = tx.filter((t) => t.member_id === m.id);
       return {
+        id: m.id,
         nome: m.display_name,
         colore: m.colore || C.purple,
         entrate: memTx.filter((t) => t.tipo === "entrata").reduce((s, t) => s + Number(t.importo), 0),
@@ -256,7 +260,6 @@ export default function HomePage() {
     setNascosti({});
     try { localStorage.removeItem(`fam-consigli-nascosti-${workspace.id}`); } catch { /* pazienza */ }
   };
-  const maxTrend = Math.max(1, ...trend.map((m) => Math.max(m.entrate, m.uscite)));
   const txOggi = allTransactions.filter((t) => t.date === oggiStr);
   const spesoOggi = txOggi.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
   const restaOggi = perGiornoDaQui - spesoOggi;
@@ -414,17 +417,7 @@ export default function HomePage() {
             </Slide>
 
             <Slide titolo="Ultimi 6 mesi">
-              <div className="flex items-end" style={{ gap: 8, height: 120, margin: "8px 0 6px" }}>
-                {trend.map((m) => (
-                  <div key={m.mese} className="flex items-end" style={{ flex: 1, gap: 2, height: "100%" }} title={`${meseLabelFull(m.mese)}: +${euroPlain(m.entrate)} / −${euroPlain(m.uscite)}`}>
-                    <div style={{ flex: 1, height: `${(m.entrate / maxTrend) * 100}%`, minHeight: 2, borderRadius: 6, backgroundColor: C.green }} />
-                    <div style={{ flex: 1, height: `${(m.uscite / maxTrend) * 100}%`, minHeight: 2, borderRadius: 6, backgroundColor: C.red }} />
-                  </div>
-                ))}
-              </div>
-              <div className="flex" style={{ gap: 8 }}>
-                {trend.map((m) => <span key={m.mese} style={{ flex: 1, textAlign: "center", fontSize: 11, color: C.muted }}>{meseLabelFull(m.mese).slice(0, 3)}</span>)}
-              </div>
+              <GraficoMesi mesi={trend} inCorso={meseCorrenteStr} />
               <div className="flex" style={{ gap: 14, fontSize: 12, color: C.muted, marginTop: 8 }}>
                 <span className="flex items-center gap-1.5"><span style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: C.green }} />Entrate</span>
                 <span className="flex items-center gap-1.5"><span style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: C.red }} />Uscite</span>
@@ -474,19 +467,23 @@ export default function HomePage() {
           {/* ===== 5. Dove vanno i soldi (scorrendo di lato) ===== */}
           <SectionHeader title="Dove vanno i soldi" color={C.violet} />
           <Segmented value={periodo} onChange={setPeriodo} options={[{ key: "mese", label: "Questo mese" }, { key: "sempre", label: "Da sempre" }]} />
+          <Hint style={{ margin: "8px 0 2px" }}>Tocca una voce per vedere i movimenti.</Hint>
           <Carousel label="Dove vanno i soldi" titoli={["Categorie", "Persone", "Metodi"]}>
             <Slide titolo="Categorie principali">
               <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
                 {topCategorie.length === 0 && <Hint>Nessuna spesa {daSempre ? "registrata" : "questo mese"}.</Hint>}
                 {topCategorie.map(([name, amount]) => (
-                  <Progress key={name} value={amount} max={totaleUscitePeriodo || 1} color={coloreCategoria[name]}
-                    label={name} right={`${euroPlain(amount)} · ${Math.round((amount / (totaleUscitePeriodo || 1)) * 100)}%`} />
+                  <BarraToccabile key={name} onClick={() => setElenco({ titolo: name, colore: coloreCategoria[name], filtro: (t) => t.tipo === "uscita" && t.macro_categoria === name })}>
+                    <Progress value={amount} max={totaleUscitePeriodo || 1} color={coloreCategoria[name]}
+                      label={name} right={`${euroPlain(amount)} · ${Math.round((amount / (totaleUscitePeriodo || 1)) * 100)}%`} />
+                  </BarraToccabile>
                 ))}
               </div>
             </Slide>
             <Slide titolo="Per persona">
               {perPersona.righe.map((r) => (
-                <div key={r.nome} className="flex items-center" style={{ gap: 12, margin: "10px 0" }}>
+                <button key={r.id} type="button" onClick={() => setElenco({ titolo: r.nome, colore: r.colore, filtro: (t) => t.member_id === r.id })}
+                  className="w-full flex items-center text-left" style={{ gap: 12, margin: "4px 0", padding: "6px 0", background: "none", border: "none", color: C.text }}>
                   <Avatar name={r.nome} color={r.colore} size={36} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="flex justify-between" style={{ fontSize: 15, fontWeight: 600 }}><span>{r.nome}</span><span style={{ color: C.red }}>−{euroPlain(r.spese)}</span></div>
@@ -495,14 +492,16 @@ export default function HomePage() {
                       <span style={{ color: C.green }}>+{euroPlain(r.entrate)}</span>
                     </div>
                   </div>
-                </div>
+                </button>
               ))}
             </Slide>
             <Slide titolo="Metodi di pagamento">
               <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
                 {topModalita.length === 0 && <Hint>Nessun metodo registrato.</Hint>}
                 {topModalita.map(([name, amount]) => (
-                  <Progress key={name} value={amount} max={totaleModalita} color={coloreModalita[name]} label={name} right={euroPlain(amount)} />
+                  <BarraToccabile key={name} onClick={() => setElenco({ titolo: name, colore: coloreModalita[name], filtro: (t) => t.modalita === name })}>
+                    <Progress value={amount} max={totaleModalita} color={coloreModalita[name]} label={name} right={euroPlain(amount)} />
+                  </BarraToccabile>
                 ))}
               </div>
             </Slide>
@@ -532,6 +531,12 @@ export default function HomePage() {
 
       {riepilogoAperto && (
         <RiepilogoMeseSheet workspace={workspace} meseIniziale={meseDaProporre(todayLocal())} onClose={() => setRiepilogoAperto(false)} readOnly={isReader} />
+      )}
+      {elenco && (
+        <ElencoMovimentiSheet workspace={workspace} titolo={elenco.titolo} colore={elenco.colore} readOnly={isReader}
+          sottotitolo={daSempre ? "da sempre" : nomeMeseBreve}
+          movimenti={(daSempre ? allTransactions : txMeseCorrente).filter(elenco.filtro).sort((a, b) => (b.date || "").localeCompare(a.date || ""))}
+          onClose={() => setElenco(null)} onCambiata={() => bumpRefresh?.()} />
       )}
       {editing && (
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={isReader} />
@@ -569,5 +574,15 @@ function TabellaDettagli({ righe }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Una barra di classifica che si può toccare per vedere i movimenti che la compongono. */
+function BarraToccabile({ onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full text-left"
+      style={{ display: "block", padding: "4px 0", margin: "-4px 0", background: "none", border: "none", color: "inherit", borderRadius: 12 }}>
+      {children}
+    </button>
   );
 }

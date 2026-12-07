@@ -3,6 +3,7 @@ import { vibra } from "../lib/vibra";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { C, tint } from "../theme";
 import { partiImporto, easeOutCubic } from "../lib/importo";
+import { indiceDaPosizione } from "../lib/scrub";
 
 // ============ Design system "Orbita" ============
 // Mattoni comuni per tutte le schermate: usali invece di scrivere stili a mano, così
@@ -61,6 +62,37 @@ export function Importo({ valore, size = 30, color, segno = "auto", senzaZeri, a
       </span>
     </span>
   );
+}
+
+// ---------- Grafici da toccare ----------
+
+/**
+ * Seleziona l'elemento del grafico sotto il dito: tocco o trascinamento orizzontale.
+ * Restituisce { sel, props } — props va messo sul contenitore del grafico.
+ * Lo scorrimento verticale della pagina resta libero (touch-action: pan-y).
+ */
+export function useScrub(n, { modo = "barre", iniziale = null } = {}) {
+  const [sel, setSel] = useState(iniziale);
+  const premuto = useRef(false);
+  const ultimo = useRef(iniziale);
+  useEffect(() => { ultimo.current = iniziale; setSel(iniziale); }, [iniziale, n]);
+  const aggiorna = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = indiceDaPosizione(e.clientX - r.left, r.width, n, modo);
+    if (i == null || i === ultimo.current) return;
+    ultimo.current = i;
+    setSel(i);
+    vibra(6);
+  };
+  const props = {
+    onPointerDown: (e) => { premuto.current = true; aggiorna(e); },
+    onPointerMove: (e) => { if (premuto.current || e.pointerType === "mouse") aggiorna(e); },
+    onPointerUp: () => { premuto.current = false; },
+    onPointerCancel: () => { premuto.current = false; },
+    onPointerLeave: () => { premuto.current = false; },
+    style: { touchAction: "pan-y", cursor: "crosshair", userSelect: "none", WebkitUserSelect: "none" },
+  };
+  return { sel, setSel, props };
 }
 
 // ---------- Testo ----------
