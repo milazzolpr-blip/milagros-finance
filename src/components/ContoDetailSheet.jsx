@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Pencil, Trash2 } from "lucide-react";
 import { C, euroPlain, todayLocal } from "../theme";
 import { Sheet } from "./ui";
-import { Field, TextInput, AmountInput, Segmented, Button, Notice, Hint, Progress, ListGroup, ListRow, SkeletonList } from "./ds";
+import { Field, TextInput, AmountInput, Segmented, Button, Notice, Hint, Progress, ListGroup, ListRow, SkeletonList, SwipeRow } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
+import { deleteWithUndo, segnalaDatiCambiati, EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
+import ContoFormSheet from "./ContoFormSheet";
+import MovimentoDepositoSheet from "./MovimentoDepositoSheet";
 
-export default function ContoDetailSheet({ conto, workspace, onClose, onChanged, readOnly }) {
+export default function ContoDetailSheet({ conto: contoIniziale, workspace, onClose, onChanged, readOnly }) {
+  const [conto, setConto] = useState(contoIniziale);
+  const [modificaConto, setModificaConto] = useState(false);
+  const [modificaMov, setModificaMov] = useState(null);
   const showToast = useToast();
   const [movimenti, setMovimenti] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +32,17 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
   }, [conto.id]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    window.addEventListener(EVENTO_DATI_CAMBIATI, load);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, load);
+  }, [load]);
+
+  const eliminaMov = async (m) => {
+    const { error: e } = await deleteWithUndo({ table: "deposito_movimenti", id: m.id, showToast, messaggio: "Movimento eliminato" });
+    if (e) { showToast("Eliminazione non riuscita: " + e.message, "error"); return; }
+    segnalaDatiCambiati();
+    onChanged?.();
+  };
 
   const saldo = movimenti.reduce((s, m) => s + (m.tipo === "deposito" ? Number(m.importo) : -Number(m.importo)), 0);
 
@@ -53,7 +70,8 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
   const manca = target != null ? Math.max(0, target - saldo) : null;
 
   return (
-    <Sheet onClose={onClose} title={`${conto.icona || "🐷"} ${conto.nome}`} zIndex={55}>
+    <Sheet onClose={onClose} title={`${conto.icona || "🐷"} ${conto.nome}`} zIndex={55}
+      right={!readOnly && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setModificaConto(true)} aria-label="Modifica obiettivo">Modifica</Button>}>
       {conto.descrizione && <Hint style={{ marginBottom: 12 }}>{conto.descrizione}</Hint>}
 
       <div style={{ backgroundColor: C.panel2, border: `1px solid ${C.border}`, borderRadius: 22, padding: 18, marginBottom: 18 }}>
@@ -93,11 +111,28 @@ export default function ContoDetailSheet({ conto, workspace, onClose, onChanged,
       {movimenti.length > 0 && (
         <ListGroup>
           {movimenti.map((m) => (
-            <ListRow key={m.id} icon={m.tipo === "deposito" ? ArrowUpRight : ArrowDownRight} color={m.tipo === "deposito" ? C.green : C.red}
-              title={m.note || (m.tipo === "deposito" ? "Messo da parte" : "Prelievo")} subtitle={dataBreve(m.date)}
-              right={`${m.tipo === "deposito" ? "+" : "−"}${euroPlain(m.importo)}`} rightColor={m.tipo === "deposito" ? C.green : C.red} />
+            <SwipeRow key={m.id} disabled={readOnly} azioni={[
+              { label: "Modifica", icon: Pencil, color: C.sky, onClick: () => setModificaMov(m) },
+              { label: "Elimina", icon: Trash2, color: C.red, onClick: () => eliminaMov(m) },
+            ]}>
+              <ListRow icon={m.tipo === "deposito" ? ArrowUpRight : ArrowDownRight} color={m.tipo === "deposito" ? C.green : C.red}
+                onClick={readOnly ? undefined : () => setModificaMov(m)} chevron={false}
+                title={m.note || (m.tipo === "deposito" ? "Messo da parte" : "Prelievo")} subtitle={dataBreve(m.date)}
+                right={`${m.tipo === "deposito" ? "+" : "−"}${euroPlain(m.importo)}`} rightColor={m.tipo === "deposito" ? C.green : C.red} />
+            </SwipeRow>
           ))}
         </ListGroup>
+      )}
+      {movimenti.length > 0 && !readOnly && <Hint style={{ marginTop: 8 }}>Tocca un movimento per correggerlo, o scorrilo a sinistra.</Hint>}
+
+      {modificaConto && (
+        <ContoFormSheet workspace={workspace} existing={conto} zIndex={60} onClose={() => setModificaConto(false)}
+          onSaved={(c) => { setConto(c); setModificaConto(false); onChanged?.(); }}
+          onDeleted={() => { setModificaConto(false); onChanged?.(); onClose(); }} />
+      )}
+      {modificaMov && (
+        <MovimentoDepositoSheet movimento={modificaMov} onClose={() => setModificaMov(null)}
+          onChanged={() => { setModificaMov(null); load(); onChanged?.(); }} />
       )}
     </Sheet>
   );

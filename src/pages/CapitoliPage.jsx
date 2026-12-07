@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Plus, FolderOpen } from "lucide-react";
-import { PageTitle, Button, EmptyState, SkeletonList } from "../components/ds";
+import { Plus, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { PageTitle, Button, EmptyState, SkeletonList, SwipeRow, Hint } from "../components/ds";
+import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
+import { useToast } from "../contexts/ToastContext";
 import { dataBreve } from "../lib/date";
 import { C, euro, tint } from "../theme";
 import { supabase } from "../lib/supabase";
@@ -15,6 +17,13 @@ export default function CapitoliPage() {
   const [loading, setLoading] = useState(true);
   const [selezionato, setSelezionato] = useState(null);
   const [showNuovo, setShowNuovo] = useState(false);
+  const [modifica, setModifica] = useState(null);
+  const showToast = useToast();
+  const elimina = async (c) => {
+    const { error } = await deleteWithUndo({ table: "capitoli_spesa", id: c.id, showToast, messaggio: `"${c.nome}" eliminato`, collegati: [{ table: "transactions", fk: "capitolo_id" }] });
+    if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+    segnalaDatiCambiati();
+  };
 
   const load = React.useCallback(() => {
     if (!workspace) return;
@@ -63,8 +72,13 @@ export default function CapitoliPage() {
         {capitoli.map((c) => {
           const col = c.colore || C.violet;
           return (
-            <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left"
-              style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: 16, display: "flex", gap: 14, alignItems: "center" }}>
+            <div key={c.id} style={{ borderRadius: 22, overflow: "hidden", border: `1px solid ${C.border}` }}>
+            <SwipeRow disabled={isReader} azioni={[
+              { label: "Modifica", icon: Pencil, color: C.sky, onClick: () => setModifica(c) },
+              { label: "Elimina", icon: Trash2, color: C.red, onClick: () => elimina(c) },
+            ]}>
+            <button onClick={() => setSelezionato(c)} className="w-full text-left"
+              style={{ backgroundColor: C.panel, border: "none", borderRadius: 0, padding: 16, display: "flex", gap: 14, alignItems: "center", color: C.text }}>
               <div style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: tint(col, 0.16), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0 }}>{c.icona || "📁"}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="truncate" style={{ fontSize: 16, fontWeight: 700, color: C.text }}>{c.nome}</div>
@@ -76,15 +90,22 @@ export default function CapitoliPage() {
                 <div style={{ fontSize: 12, color: C.muted }}>{c._count} {c._count === 1 ? "movimento" : "movimenti"}</div>
               </div>
             </button>
+            </SwipeRow>
+            </div>
           );
         })}
       </div>
+      {capitoli.length > 0 && !isReader && <Hint style={{ marginTop: 10, textAlign: "center" }}>Scorri un capitolo verso sinistra per modificarlo o eliminarlo.</Hint>}
 
       {selezionato && (
         <CapitoloDetailSheet capitolo={selezionato} workspace={workspace} members={members} onClose={() => setSelezionato(null)} bumpRefresh={bumpRefresh} readOnly={isReader} />
       )}
       {showNuovo && (
         <NewCapitoloSheet workspaceId={workspace.id} onClose={() => setShowNuovo(false)} onCreated={() => { setShowNuovo(false); load(); }} />
+      )}
+      {modifica && (
+        <NewCapitoloSheet workspaceId={workspace.id} existing={modifica} onClose={() => setModifica(null)}
+          onCreated={() => { setModifica(null); load(); }} onDeleted={() => setModifica(null)} />
       )}
     </div>
   );

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Clock, Building2, Home as HomeIcon, ChevronLeft, ChevronRight, Sun, Trash2 } from "lucide-react";
+import { Clock, Building2, Home as HomeIcon, ChevronLeft, ChevronRight, Sun, Trash2, Pencil } from "lucide-react";
 import { C, todayLocal } from "../theme";
 import { Sheet } from "./ui";
-import { Field, TextInput, Segmented, Chips, Toggle, Button, Notice, Hint } from "./ds";
+import { Field, TextInput, Segmented, Chips, Toggle, Button, Notice, Hint, ListGroup, ListRow } from "./ds";
 import { supabase } from "../lib/supabase";
-import { deleteWithUndo } from "../lib/deleteWithUndo";
+import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { rimuoviSincronizzati } from "../lib/googleEsclusi";
 import { dateRange, dataBreve } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
@@ -42,6 +42,9 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
+  const [gestisci, setGestisci] = useState(null); // "suggeriti" | "aziende"
+  const [ricarica, setRicarica] = useState(0);
+
   useEffect(() => {
     Promise.all([
       supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),
@@ -52,7 +55,7 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
       setAziende(azRes.data || []);
       setSuggeriti(sugRes.data || []);
     });
-  }, [workspace.id]);
+  }, [workspace.id, ricarica]);
 
   const applicaSuggerito = (s) => {
     if (s.ora_inizio) setOraInizio(s.ora_inizio.slice(0, 5));
@@ -215,7 +218,16 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
               </button>
             ))}
           </div>
+          <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setGestisci("suggeriti")} style={{ marginTop: 6 }}>Modifica i turni salvati</Button>
         </Field>
+      )}
+      {gestisci && (
+        <GestisciSheet tipo={gestisci} elementi={gestisci === "suggeriti" ? suggeriti : aziende}
+          onClose={() => setGestisci(null)}
+          onCambiato={(eliminatoId) => {
+            if (gestisci === "aziende" && eliminatoId === aziendaId) setAziendaId(null);
+            setRicarica((n) => n + 1);
+          }} />
       )}
 
       <Field label="Chi lavora">
@@ -305,8 +317,11 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
       {modalita !== "ferie" && (
         <Field label="Dove" hint="facoltativo">
           {aziende.length > 0 && (
-            <Chips style={{ marginBottom: 10 }} value={aziendaId} onChange={(k) => { setAziendaId(k); setNuovaAzienda(""); }}
-              options={aziende.map((a) => ({ key: a.id, label: a.nome, icon: Building2, color: C.sky }))} />
+            <>
+              <Chips style={{ marginBottom: 6 }} value={aziendaId} onChange={(k) => { setAziendaId(k); setNuovaAzienda(""); }}
+                options={aziende.map((a) => ({ key: a.id, label: a.nome, icon: Building2, color: C.sky }))} />
+              <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setGestisci("aziende")} style={{ marginBottom: 8 }}>Modifica i posti</Button>
+            </>
           )}
           <TextInput value={nuovaAzienda} onChange={(e) => { setNuovaAzienda(e.target.value); setAziendaId(null); }}
             placeholder={aziende.length ? "Oppure scrivi un altro posto" : "Nome dell'azienda o del posto"} />
@@ -339,6 +354,80 @@ export default function TurnoSheet({ workspace, member, existing, defaultDate, o
         <Button full icon={Trash2} variant={confirmDelete ? "danger-solid" : "danger"} onClick={handleDelete} loading={deleting} style={{ marginTop: 12 }}>
           {confirmDelete ? "Conferma eliminazione" : "Elimina turno"}
         </Button>
+      )}
+    </Sheet>
+  );
+}
+
+/**
+ * Modifica o elimina i turni salvati (nome e orari) o i posti di lavoro (nome).
+ * Eliminare un posto non cancella i turni: restano, senza posto ("Annulla" li ricollega).
+ */
+function GestisciSheet({ tipo, elementi, onClose, onCambiato }) {
+  const showToast = useToast();
+  const [aperto, setAperto] = useState(null);
+  const [nome, setNome] = useState("");
+  const [inizio, setInizio] = useState("");
+  const [fine, setFine] = useState("");
+  const [saving, setSaving] = useState(false);
+  const suggeriti = tipo === "suggeriti";
+  const tabella = suggeriti ? "turni_suggeriti" : "aziende";
+
+  const apri = (x) => { setAperto(x); setNome(x.nome || ""); setInizio(x.ora_inizio?.slice(0, 5) || ""); setFine(x.ora_fine?.slice(0, 5) || ""); };
+  const salva = async () => {
+    if (!nome.trim()) return;
+    setSaving(true);
+    const campi = suggeriti && aperto.modalita !== "ferie" ? { nome: nome.trim(), ora_inizio: inizio || null, ora_fine: fine || null } : { nome: nome.trim() };
+    const { error } = await supabase.from(tabella).update(campi).eq("id", aperto.id);
+    setSaving(false);
+    if (error) { showToast("Salvataggio non riuscito: " + error.message, "error"); return; }
+    showToast("Aggiornato");
+    setAperto(null);
+    segnalaDatiCambiati();
+    onCambiato();
+  };
+  const elimina = async (x) => {
+    const { error } = await deleteWithUndo({
+      table: tabella, id: x.id, showToast, messaggio: `"${x.nome}" eliminato`,
+      collegati: suggeriti ? [] : [{ table: "turni_assegnati", fk: "azienda_id" }, { table: "turni_suggeriti", fk: "azienda_id" }],
+    });
+    if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+    setAperto(null);
+    segnalaDatiCambiati();
+    onCambiato(x.id);
+  };
+
+  return (
+    <Sheet onClose={onClose} title={suggeriti ? "Turni salvati" : "Posti di lavoro"} zIndex={60}>
+      {elementi.length === 0 && <Hint>Non c'è più niente qui.</Hint>}
+      {!aperto && elementi.length > 0 && (
+        <>
+          <ListGroup>
+            {elementi.map((x) => (
+              <ListRow key={x.id} icon={suggeriti ? Clock : Building2} color={C.sky} title={x.nome} onClick={() => apri(x)}
+                subtitle={suggeriti ? (x.ora_inizio ? `${x.ora_inizio.slice(0, 5)}–${x.ora_fine?.slice(0, 5) || ""}` : "Ferie") + (x.aziende?.nome ? ` · ${x.aziende.nome}` : "") : undefined} />
+            ))}
+          </ListGroup>
+          <Hint style={{ marginTop: 8 }}>{suggeriti ? "Tocca per cambiare nome e orari o per eliminarlo." : "Tocca per rinominarlo o eliminarlo. I turni già inseriti non vengono cancellati."}</Hint>
+        </>
+      )}
+      {aperto && (
+        <>
+          <Field label="Nome"><TextInput value={nome} onChange={(e) => setNome(e.target.value)} autoFocus /></Field>
+          {suggeriti && aperto.modalita !== "ferie" && (
+            <Field label="Orario">
+              <div className="flex" style={{ gap: 8 }}>
+                <TextInput type="time" value={inizio} onChange={(e) => setInizio(e.target.value)} aria-label="Inizio" />
+                <TextInput type="time" value={fine} onChange={(e) => setFine(e.target.value)} aria-label="Fine" />
+              </div>
+            </Field>
+          )}
+          <div className="flex" style={{ gap: 8 }}>
+            <Button full onClick={() => setAperto(null)}>Indietro</Button>
+            <Button full variant="primary" onClick={salva} disabled={!nome.trim()} loading={saving}>Salva</Button>
+          </div>
+          <Button full variant="danger" icon={Trash2} onClick={() => elimina(aperto)} style={{ marginTop: 10 }}>Elimina</Button>
+        </>
       )}
     </Sheet>
   );

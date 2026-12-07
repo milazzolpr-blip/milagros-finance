@@ -67,6 +67,8 @@ function FigliTab({ workspace, isReader }) {
   const [saving, setSaving] = useState(false);
   const [filtro, setFiltro] = useState("tutti");
   const [aperta, setAperta] = useState(null);
+  const [modificaAtt, setModificaAtt] = useState(null);
+  const [modificaEnt, setModificaEnt] = useState(null);
 
   const load = React.useCallback(() => {
     setLoading(true);
@@ -81,6 +83,18 @@ function FigliTab({ workspace, isReader }) {
   }, [workspace.id]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    window.addEventListener(EVENTO_DATI_CAMBIATI, load);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, load);
+  }, [load]);
+
+  const eliminaEntita = async (e) => {
+    const { error } = await deleteWithUndo({ table: "entita_familiari", id: e.id, showToast, messaggio: `"${e.nome}" eliminato`, figli: [{ table: "entita_attivita", fk: "entita_id" }] });
+    if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+    setModificaEnt(null);
+    if (filtro === e.id) setFiltro("tutti");
+    load();
+  };
 
   const handleCreaEntita = async () => {
     if (!nomeEntita.trim()) return;
@@ -144,6 +158,25 @@ function FigliTab({ workspace, isReader }) {
         </div>
       ))}
 
+      {entita.length > 0 && (
+        <>
+          <div style={{ fontSize: 14, fontWeight: 700, color: C.muted, padding: "10px 6px 6px" }}>Chi seguite</div>
+          <ListGroup style={{ marginBottom: 10 }}>
+            {entita.map((e) => (
+              <SwipeRow key={e.id} disabled={isReader} azioni={[
+                { label: "Modifica", icon: Pencil, color: C.sky, onClick: () => setModificaEnt(e) },
+                { label: "Elimina", icon: Trash2, color: C.red, onClick: () => eliminaEntita(e) },
+              ]}>
+                <ListRow onClick={isReader ? undefined : () => setModificaEnt(e)}
+                  leading={<span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 9999, backgroundColor: tint(C.orange, 0.16), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>{e.icona || "👤"}</span>}
+                  title={e.nome} subtitle={TIPI_ENTITA.find((t) => t.key === e.tipo)?.label || "Altro"}
+                  right={conteggioPerEntita[e.id] ? `${conteggioPerEntita[e.id]} in programma` : null} />
+              </SwipeRow>
+            ))}
+          </ListGroup>
+        </>
+      )}
+
       {!isReader && (
         showNuovaEntita ? (
           <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 22, padding: 16, marginTop: 8 }}>
@@ -178,14 +211,85 @@ function FigliTab({ workspace, isReader }) {
             )}
             {aperta.note && <ListRow title="Note" subtitle={aperta.note} />}
           </ListGroup>
-          {!isReader && <Button full variant="danger" icon={Trash2} onClick={() => eliminaAttivita(aperta)}>Elimina attività</Button>}
+          {!isReader && (
+            <div className="flex" style={{ gap: 8 }}>
+              <Button full icon={Pencil} onClick={() => { setModificaAtt(aperta); setAperta(null); }}>Modifica</Button>
+              <Button full variant="danger" icon={Trash2} onClick={() => eliminaAttivita(aperta)}>Elimina</Button>
+            </div>
+          )}
         </Sheet>
+      )}
+      {modificaAtt && (
+        <AttivitaFiglioSheet workspace={workspace} existing={modificaAtt} onClose={() => setModificaAtt(null)}
+          onSaved={() => { setModificaAtt(null); load(); }} onDeleted={() => { setModificaAtt(null); load(); }} />
+      )}
+      {modificaEnt && (
+        <EntitaSheet entita={modificaEnt} onClose={() => setModificaEnt(null)} onSaved={() => { setModificaEnt(null); load(); }}
+          onElimina={() => eliminaEntita(modificaEnt)} numeroAttivita={attivita.filter((a) => a.entita_id === modificaEnt.id).length} />
       )}
 
       {showNuovaAttivita && (
         <AttivitaFiglioSheet workspace={workspace} onClose={() => setShowNuovaAttivita(false)} onSaved={() => { setShowNuovaAttivita(false); load(); }} />
       )}
     </>
+  );
+}
+
+/** Modifica nome e tipo di chi seguite (figlio, animale…), oppure eliminalo con le sue attività. */
+function EntitaSheet({ entita, onClose, onSaved, onElimina, numeroAttivita }) {
+  const showToast = useToast();
+  const [nome, setNome] = useState(entita.nome);
+  const [tipo, setTipo] = useState(entita.tipo || "personalizzato");
+  const [saving, setSaving] = useState(false);
+  const [conferma, setConferma] = useState(false);
+  const salva = async () => {
+    if (!nome.trim()) return;
+    setSaving(true);
+    const t = TIPI_ENTITA.find((x) => x.key === tipo);
+    const { error } = await supabase.from("entita_familiari").update({ nome: nome.trim(), tipo, icona: t?.icona || entita.icona }).eq("id", entita.id);
+    setSaving(false);
+    if (error) { showToast("Salvataggio non riuscito: " + error.message, "error"); return; }
+    showToast("Aggiornato");
+    segnalaDatiCambiati();
+    onSaved();
+  };
+  return (
+    <Sheet title={`Modifica ${entita.nome}`} onClose={onClose}>
+      <Field label="Nome"><TextInput value={nome} onChange={(e) => setNome(e.target.value)} /></Field>
+      <Field label="Chi è">
+        <Chips value={tipo} onChange={(k) => k && setTipo(k)} options={TIPI_ENTITA.map((t) => ({ key: t.key, label: `${t.icona} ${t.label}`, color: C.orange }))} />
+      </Field>
+      <Button variant="primary" full onClick={salva} disabled={!nome.trim()} loading={saving}>Salva le modifiche</Button>
+      <div style={{ marginTop: 20, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+        {!conferma ? (
+          <Button variant="danger" full icon={Trash2} onClick={() => setConferma(true)}>Elimina {entita.nome}</Button>
+        ) : (
+          <>
+            <Hint style={{ marginBottom: 10 }}>Si cancellano anche tutte le sue attività{numeroAttivita ? ` (${numeroAttivita} in programma)` : ""}. Subito dopo potrai ancora annullare.</Hint>
+            <div className="flex" style={{ gap: 8 }}>
+              <Button full onClick={() => setConferma(false)}>No</Button>
+              <Button full variant="danger-solid" icon={Trash2} onClick={onElimina}>Elimina</Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Correggi il testo o il luogo di un elemento della lista. */
+function ArticoloSheet({ articolo, onClose, onSalva, onTogli }) {
+  const [testo, setTesto] = useState(articolo.testo);
+  const [luogo, setLuogo] = useState(articolo.luogo || "");
+  const [saving, setSaving] = useState(false);
+  const salva = async () => { if (!testo.trim()) return; setSaving(true); await onSalva(testo.trim(), luogo.trim()); setSaving(false); };
+  return (
+    <Sheet title="Modifica elemento" onClose={onClose} zIndex={60}>
+      <Field label="Cosa"><TextInput value={testo} onChange={(e) => setTesto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && salva()} /></Field>
+      <Field label="Dove" hint="facoltativo"><TextInput icon={MapPin} value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Esselunga" /></Field>
+      <Button variant="primary" full onClick={salva} disabled={!testo.trim()} loading={saving}>Salva le modifiche</Button>
+      <Button variant="danger" full icon={Trash2} onClick={onTogli} style={{ marginTop: 10 }}>Togli dalla lista</Button>
+    </Sheet>
   );
 }
 
@@ -264,6 +368,7 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   const [testo, setTesto] = useState("");
   const [luogo, setLuogo] = useState("");
   const [mostraLuogo, setMostraLuogo] = useState(false);
+  const [modificaArt, setModificaArt] = useState(null);
 
   const load = React.useCallback(() => {
     supabase.from("liste_articoli").select("*").eq("lista_id", lista.id).order("created_at").then(({ data }) => setArticoli(data || []));
@@ -355,14 +460,16 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   const riga = (x) => (
     <SwipeRow key={x.id} disabled={isReader}
       azioneDestra={{ label: x.completato ? "Da fare" : "Fatto", icon: x.completato ? Square : CheckSquare, color: C.green, onClick: () => toggle(x) }}
-      azioni={[{ label: "Togli", icon: Trash2, color: C.red, onClick: () => remove(x) }]}>
+      azioni={[{ label: "Modifica", icon: Pencil, color: C.sky, onClick: () => setModificaArt(x) }, { label: "Togli", icon: Trash2, color: C.red, onClick: () => remove(x) }]}>
     <div className="flex items-center" style={{ gap: 4, minHeight: 56, padding: "2px 4px" }}>
       <button onClick={() => !isReader && toggle(x)} disabled={isReader} aria-label={x.completato ? `Segna "${x.testo}" da fare` : `Segna "${x.testo}" come fatto`}
         style={{ width: 48, height: 48, borderRadius: 14, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         {x.completato ? <CheckSquare size={24} style={{ color: C.green }} /> : <Square size={24} style={{ color: C.fuchsia }} />}
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 600, color: x.completato ? C.muted : C.text, textDecoration: x.completato ? "line-through" : "none" }}>{x.testo}</div>
+        <div role={isReader ? undefined : "button"} tabIndex={isReader ? undefined : 0} onClick={() => !isReader && setModificaArt(x)}
+          onKeyDown={(e) => !isReader && e.key === "Enter" && setModificaArt(x)}
+          style={{ fontSize: 16, fontWeight: 600, color: x.completato ? C.muted : C.text, textDecoration: x.completato ? "line-through" : "none", cursor: isReader ? "default" : "pointer" }}>{x.testo}</div>
         {x.luogo && (
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.luogo)}`} target="_blank" rel="noreferrer"
             className="flex items-center gap-1" style={{ fontSize: 13, color: C.sky, textDecoration: "none", width: "fit-content" }}>
@@ -380,8 +487,17 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
     </SwipeRow>
   );
 
+  const salvaArticolo = async (testoNuovo, luogoNuovo) => {
+    const { error } = await supabase.from("liste_articoli").update({ testo: testoNuovo, luogo: luogoNuovo || null }).eq("id", modificaArt.id);
+    if (error) { showToast("Salvataggio non riuscito: " + error.message, "error"); return; }
+    setModificaArt(null);
+    load();
+  };
+
   return (
     <Sheet onClose={onClose} title={nomeLista}>
+      {modificaArt && <ArticoloSheet articolo={modificaArt} onClose={() => setModificaArt(null)} onSalva={salvaArticolo}
+        onTogli={() => { remove(modificaArt); setModificaArt(null); }} />}
       {tuttiPresi && !isReader && workspace && member && !spesaRegistrata && (
         <Notice tone="ok" icon={CheckSquare} action={<Button size="sm" variant="success" onClick={() => setRegistraSpesa(true)}>Registra spesa</Button>}>
           Lista completata! Vuoi registrare la spesa?

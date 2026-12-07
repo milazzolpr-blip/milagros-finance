@@ -1,70 +1,23 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, PiggyBank } from "lucide-react";
+import { ArrowLeft, Plus, PiggyBank, Pencil, Trash2 } from "lucide-react";
 import { C, euroPlain, tint, todayLocal } from "../theme";
-import { PageTitle, Button, Stat, Progress, EmptyState, Notice, Field, Label, TextInput, AmountInput, SkeletonPage } from "../components/ds";
+import { PageTitle, Button, Stat, Progress, EmptyState, Notice, SkeletonPage, SwipeRow, Hint } from "../components/ds";
 import { dataBreve } from "../lib/date";
-import { Sheet } from "../components/ui";
 import { supabase } from "../lib/supabase";
-import { useToast } from "../contexts/ToastContext";
 import ContoDetailSheet from "../components/ContoDetailSheet";
+import ContoFormSheet from "../components/ContoFormSheet";
+import { deleteWithUndo, segnalaDatiCambiati, EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
+import { useToast } from "../contexts/ToastContext";
 import { ritmoRisparmio } from "../lib/scadenze";
 
 const MESI_NOMI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const nomeMese = (m) => `${MESI_NOMI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 
-function NewContoSheet({ workspace, onClose, onCreated }) {
-  const showToast = useToast();
-  const [nome, setNome] = useState("");
-  const [descrizione, setDescrizione] = useState("");
-  const [targetAmount, setTargetAmount] = useState("");
-  const [targetDate, setTargetDate] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const valido = nome.trim().length > 0;
-
-  const handleSave = async () => {
-    if (!valido) return;
-    setSaving(true);
-    setError("");
-    const { error: insertError } = await supabase.from("conti_deposito").insert({
-      workspace_id: workspace.id,
-      nome: nome.trim(),
-      descrizione: descrizione.trim() || null,
-      target_amount: targetAmount ? parseFloat(String(targetAmount).replace(",", ".")) || null : null,
-      target_date: targetDate || null,
-      colore: C.green,
-      icona: "🐷",
-    });
-    setSaving(false);
-    if (insertError) { setError(insertError.message); return; }
-    showToast("Obiettivo creato");
-    onCreated();
-  };
-
-  return (
-    <Sheet onClose={onClose} title="Nuovo obiettivo">
-      <Field label="Per cosa">
-        <TextInput value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Vacanza d'estate, fondo emergenze" autoFocus />
-      </Field>
-      <Label hint="facoltativo">Quanto vuoi mettere da parte</Label>
-      <AmountInput value={targetAmount} onChange={setTargetAmount} tono="entrata" label="Obiettivo" />
-      <Field label="Entro quando" hint="facoltativo: così ti diciamo quanto mettere da parte al mese">
-        <TextInput type="date" value={targetDate} min={todayLocal()} onChange={(e) => setTargetDate(e.target.value)} />
-      </Field>
-      <Field label="Note" hint="facoltativo">
-        <TextInput value={descrizione} onChange={(e) => setDescrizione(e.target.value)} placeholder="Due settimane in Sardegna" />
-      </Field>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <Button variant="primary" full onClick={handleSave} disabled={!valido} loading={saving}>Crea obiettivo</Button>
-    </Sheet>
-  );
-}
-
-
 export default function RisparmiPage() {
-  const { workspace, isReader } = useOutletContext();
+  const { workspace, isReader, refreshKey } = useOutletContext();
+  const showToast = useToast();
+  const [modifica, setModifica] = useState(null);
   const navigate = useNavigate();
   const [conti, setConti] = useState([]);
   const [saldi, setSaldi] = useState({});
@@ -96,7 +49,18 @@ export default function RisparmiPage() {
     });
   }, [workspace]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refreshKey]);
+  // Dopo un "Annulla" (o una modifica fatta altrove) rileggi gli obiettivi.
+  useEffect(() => {
+    window.addEventListener(EVENTO_DATI_CAMBIATI, load);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, load);
+  }, [load]);
+
+  const elimina = async (c) => {
+    const { error } = await deleteWithUndo({ table: "conti_deposito", id: c.id, showToast, messaggio: `"${c.nome}" eliminato`, figli: [{ table: "deposito_movimenti", fk: "conto_id" }] });
+    if (error) { showToast("Eliminazione non riuscita: " + error.message, "error"); return; }
+    segnalaDatiCambiati();
+  };
 
   if (!workspace) return null;
 
@@ -142,8 +106,13 @@ export default function RisparmiPage() {
           const ritmo = ritmoRisparmio(movimenti[c.id] || [], saldo, target, oggiISO);
           const inRitardo = ritmo.arrivo && c.target_date && ritmo.arrivo > c.target_date.slice(0, 7);
           return (
-            <button key={c.id} onClick={() => setSelezionato(c)} className="w-full text-left"
-              style={{ backgroundColor: C.panel, border: `1px solid ${raggiunto ? C.green : C.border}`, borderRadius: 22, padding: 16 }}>
+            <div key={c.id} style={{ borderRadius: 22, overflow: "hidden", border: `1px solid ${raggiunto ? C.green : C.border}` }}>
+            <SwipeRow disabled={isReader} azioni={[
+              { label: "Modifica", icon: Pencil, color: C.sky, onClick: () => setModifica(c) },
+              { label: "Elimina", icon: Trash2, color: C.red, onClick: () => elimina(c) },
+            ]}>
+            <button onClick={() => setSelezionato(c)} className="w-full text-left"
+              style={{ backgroundColor: C.panel, border: "none", borderRadius: 0, padding: 16, color: C.text, display: "block" }}>
               <div className="flex items-center" style={{ gap: 12, marginBottom: target ? 12 : 0 }}>
                 <div style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: tint(c.colore || C.green, 0.16), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>{c.icona || "🐷"}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -168,12 +137,16 @@ export default function RisparmiPage() {
                 </div>
               )}
             </button>
+            </SwipeRow>
+            </div>
           );
         })}
       </div>
+      {conti.length > 0 && !isReader && <Hint style={{ marginTop: 10, textAlign: "center" }}>Scorri un obiettivo verso sinistra per modificarlo o eliminarlo.</Hint>}
 
       {selezionato && <ContoDetailSheet conto={selezionato} workspace={workspace} onClose={() => setSelezionato(null)} onChanged={load} readOnly={isReader} />}
-      {showNuovo && <NewContoSheet workspace={workspace} onClose={() => setShowNuovo(false)} onCreated={() => { setShowNuovo(false); load(); }} />}
+      {showNuovo && <ContoFormSheet workspace={workspace} onClose={() => setShowNuovo(false)} onSaved={() => { setShowNuovo(false); load(); }} />}
+      {modifica && <ContoFormSheet workspace={workspace} existing={modifica} onClose={() => setModifica(null)} onSaved={() => { setModifica(null); load(); }} onDeleted={() => setModifica(null)} />}
     </div>
   );
 }

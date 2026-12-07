@@ -304,7 +304,11 @@ export default function CalendarioPage() {
             subtitle={[memberById[apertura.item.member_id]?.display_name, apertura.item.aziende?.nome].filter(Boolean).join(" · ")} />
         </Sheet>
       )}
-      {apertura?.tipo === "figlio" && (
+      {apertura?.tipo === "figlio" && !isReader && (
+        <AttivitaFiglioSheet workspace={workspace} existing={apertura.item} zIndex={56} onClose={() => setApertura(null)}
+          onSaved={() => { setApertura(null); load(); }} onDeleted={() => { setApertura(null); load(); }} />
+      )}
+      {apertura?.tipo === "figlio" && isReader && (
         <Sheet title={apertura.item.titolo} onClose={() => setApertura(null)} zIndex={56}>
           <ListRow icon={Baby} color={C.orange} title={apertura.item.entita_familiari?.nome || "Attività"}
             subtitle={[dataBreve(apertura.item.data), apertura.item.ora?.slice(0, 5), apertura.item.luogo].filter(Boolean).join(" · ")} />

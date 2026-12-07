@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, FolderOpen } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, FolderOpen, Pencil } from "lucide-react";
 import { C, euro, euroPlain, tint } from "../theme";
 import { Sheet } from "./ui";
-import { Stat, Chips, ListGroup, ListRow, Progress, Notice, Hint, EmptyState, SkeletonList } from "./ds";
+import { Button, Stat, Chips, ListGroup, ListRow, Progress, Notice, Hint, EmptyState, SkeletonList } from "./ds";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
+import NewCapitoloSheet from "./NewCapitoloSheet";
 
 /**
  * Rilevamento doppioni: due movimenti della stessa persona, con la stessa voce o la stessa
@@ -37,7 +38,9 @@ export function detectPossibleDuplicates(transazioni) {
   return flagged;
 }
 
-export default function CapitoloDetailSheet({ capitolo, workspace, members, onClose, bumpRefresh, readOnly }) {
+export default function CapitoloDetailSheet({ capitolo: capitoloIniziale, workspace, members, onClose, bumpRefresh, readOnly }) {
+  const [capitolo, setCapitolo] = useState(capitoloIniziale);
+  const [modifica, setModifica] = useState(false);
   const [transazioni, setTransazioni] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
@@ -95,7 +98,13 @@ export default function CapitoloDetailSheet({ capitolo, workspace, members, onCl
   const PALETTE = [C.violet, C.sky, C.amber, C.green, C.fuchsia, C.orange];
 
   return (
-    <Sheet onClose={onClose} title={`${capitolo.icona || "📁"} ${capitolo.nome}`}>
+    <Sheet onClose={onClose} title={`${capitolo.icona || "📁"} ${capitolo.nome}`}
+      right={!readOnly && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setModifica(true)}>Modifica</Button>}>
+      {modifica && (
+        <NewCapitoloSheet workspaceId={workspace.id} existing={capitolo} zIndex={60} onClose={() => setModifica(false)}
+          onCreated={(c) => { setCapitolo(c); setModifica(false); bumpRefresh?.(); }}
+          onDeleted={() => { setModifica(false); onClose(); }} />
+      )}
       {(capitolo.descrizione || capitolo.data_inizio) && (
         <Hint style={{ marginBottom: 12 }}>
           {[capitolo.descrizione, capitolo.data_inizio && capitolo.data_fine ? `${dataBreve(capitolo.data_inizio)} – ${dataBreve(capitolo.data_fine)}` : null].filter(Boolean).join(" · ")}
