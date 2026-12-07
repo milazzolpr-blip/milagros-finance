@@ -136,6 +136,16 @@ input, select, textarea {
   to { opacity: 1; }
 }
 .fam-sheet { animation: fam-sheet-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+/* Cambio di sezione: la pagina entra dal lato verso cui ci si sposta nella barra. */
+@keyframes fam-entra-dx { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes fam-entra-sx { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+.fam-pagina-dx { animation: fam-entra-dx 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.fam-pagina-sx { animation: fam-entra-sx 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.fam-pagina-fade { animation: fam-fade-in 0.22s ease; }
+
+@keyframes fam-gira { to { transform: rotate(360deg); } }
+.fam-gira { animation: fam-gira 0.8s linear infinite; }
 .fam-backdrop { animation: fam-fade-in 0.2s ease; }
 
 /* Scheletri di caricamento: forme della pagina che pulsano piano mentre arrivano i dati. */

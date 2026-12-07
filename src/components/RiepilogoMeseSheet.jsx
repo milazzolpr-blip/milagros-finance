@@ -7,6 +7,7 @@ import { useToast } from "../contexts/ToastContext";
 import { segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
+import { festeggia, festeggiaUnaVolta } from "../lib/festa";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { addMonthsToMonth, currentMonthLocal } from "../lib/date";
 import { calcolaRiepilogo } from "../lib/riepilogoMese";
@@ -50,8 +51,13 @@ export default function RiepilogoMeseSheet({ workspace, meseIniziale, onClose, r
       if (annullato) return;
       const limiti = {};
       (cats || []).forEach((c) => { limiti[c.macro_categoria] = Math.max(limiti[c.macro_categoria] || 0, Number(c.monthly_limit)); });
-      setR(calcolaRiepilogo({ mese, tx, txPrec, limiti, members: mem || [], oggi: todayLocal() }));
+      const riepilogo = calcolaRiepilogo({ mese, tx, txPrec, limiti, members: mem || [], oggi: todayLocal() });
+      setR(riepilogo);
       setLoading(false);
+      // Mese chiuso in attivo: una piccola festa, la prima volta che lo guardate su questo telefono.
+      if (!riepilogo.inCorso && riepilogo.numTransazioni > 0 && riepilogo.risparmio > 0) {
+        setTimeout(() => festeggiaUnaVolta(`mese-${workspace.id}-${mese}`), 450);
+      }
     }).catch((e) => {
       if (annullato) return;
       setErrore("Non riesco a caricare il riepilogo: " + e.message);
@@ -262,6 +268,7 @@ function VersaAvanzo({ workspace, mese, avanzo }) {
     const scelto = conti.find((c) => c.id === contoId);
     const nome = scelto ? etichetta(scelto) : "l'obiettivo";
     setFatto({ importo: val, nome });
+    festeggia({ quanti: 70 });
     showToast(`${euroPlain(val)} messi in ${nome}`);
     segnalaDatiCambiati();
   };

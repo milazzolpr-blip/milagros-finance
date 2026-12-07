@@ -473,11 +473,38 @@ export function Progress({ value, max, color, auto, height = 10, label, right })
 export function EmptyState({ icon, title, text, action, color = C.purple }) {
   return (
     <div style={{ textAlign: "center", padding: "28px 16px" }}>
-      {icon && <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}><IconBubble icon={icon} color={color} size={56} /></div>}
+      {icon && <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><Orbita icon={icon} color={color} /></div>}
       {title && <div className="display" style={{ fontSize: 17, fontWeight: 600, color: C.text, marginBottom: 6 }}>{title}</div>}
       {text && <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, maxWidth: 300, margin: "0 auto" }}>{text}</div>}
       {action && <div style={{ marginTop: 16, display: "flex", justifyContent: "center" }}>{action}</div>}
     </div>
+  );
+}
+
+/**
+ * Illustrazione degli stati vuoti, nello stile "Orbita": l'icona al centro come un pianeta,
+ * due orbite inclinate e qualche piccolo satellite nei colori dell'app. Statica di proposito.
+ */
+function Orbita({ icon: Icon, color = C.purple }) {
+  const satelliti = [
+    { cx: 22, cy: 58, r: 5, c: "var(--c-sky)" },
+    { cx: 132, cy: 40, r: 4, c: "var(--c-amber)" },
+    { cx: 120, cy: 104, r: 6, c: "var(--c-green)" },
+    { cx: 40, cy: 112, r: 3, c: "var(--c-fuchsia)" },
+  ];
+  return (
+    <span aria-hidden="true" style={{ position: "relative", width: 154, height: 140, display: "inline-block" }}>
+      <svg width="154" height="140" viewBox="0 0 154 140" style={{ position: "absolute", inset: 0 }}>
+        <ellipse cx="77" cy="72" rx="68" ry="26" fill="none" stroke={color} strokeOpacity="0.28" strokeWidth="1.5" transform="rotate(-18 77 72)" />
+        <ellipse cx="77" cy="72" rx="58" ry="20" fill="none" stroke="var(--border-c)" strokeWidth="1.2" strokeDasharray="3 5" transform="rotate(24 77 72)" />
+        <circle cx="77" cy="72" r="40" fill={color} fillOpacity="0.07" />
+        {satelliti.map((s, i) => <circle key={i} cx={s.cx} cy={s.cy} r={s.r} fill={s.c} fillOpacity="0.85" />)}
+        <circle cx="77" cy="72" r="31" fill="var(--panel)" />
+      </svg>
+      <span style={{ position: "absolute", left: "50%", top: "51%", transform: "translate(-50%, -50%)" }}>
+        <IconBubble icon={Icon} color={color} size={60} />
+      </span>
+    </span>
   );
 }
 

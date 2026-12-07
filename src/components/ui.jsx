@@ -130,9 +130,11 @@ const NAV_ITEMS = [
  * il "+" per aggiungere. Tocco sul "+": menu "Cosa vuoi aggiungere?".
  * Pressione lunga sul "+" (~0,45 s): nuova spesa diretta (se onAddLong è passato).
  */
-export function BottomNav({ moduli, onAdd, onAddLong }) {
+export function BottomNav({ moduli, onAdd, onAddLong, menuAperto }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const barra = React.useRef(null);
+  const [indicatore, setIndicatore] = React.useState(null);
   const attivitaDisponibile = moduli && (moduli.figli || moduli.liste || moduli.luoghi || moduli.scadenzePagamenti || moduli.turni);
 
   const visibili = NAV_ITEMS.filter((item) => {
@@ -142,21 +144,39 @@ export function BottomNav({ moduli, onAdd, onAddLong }) {
     return true;
   });
 
+  const attivo = visibili.find((item) => !item.add && (item.esatto ? location.pathname === item.path : location.pathname.startsWith(item.path)));
+  // La "pillola" sotto la sezione attiva scivola da una voce all'altra.
+  React.useLayoutEffect(() => {
+    const misura = () => {
+      const el = attivo && barra.current?.querySelector(`[data-nav="${attivo.path}"]`);
+      setIndicatore(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+    };
+    misura();
+    window.addEventListener("resize", misura);
+    return () => window.removeEventListener("resize", misura);
+  }, [attivo?.path, visibili.length]); // eslint-disable-line
+
   return (
     <nav aria-label="Navigazione principale" style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 40, padding: "0 12px calc(12px + env(safe-area-inset-bottom))", pointerEvents: "none" }}>
-      <div className="flex items-center justify-around" style={{
-        maxWidth: 400, margin: "0 auto", pointerEvents: "auto",
+      <div ref={barra} className="flex items-center justify-around" style={{
+        position: "relative", maxWidth: 400, margin: "0 auto", pointerEvents: "auto",
         backgroundColor: "var(--dock)", backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)",
         border: `1px solid ${C.border}`, borderRadius: 30, padding: "6px 6px",
         boxShadow: "0 12px 32px rgba(8, 6, 30, 0.35)",
       }}>
+        {indicatore && (
+          <span aria-hidden="true" style={{
+            position: "absolute", top: 6, bottom: 6, left: 0, width: indicatore.w, borderRadius: 22, backgroundColor: C.purpleSoft,
+            transform: `translateX(${indicatore.x}px)`, transition: "transform 0.32s cubic-bezier(0.3, 1.2, 0.4, 1), width 0.32s ease",
+          }} />
+        )}
         {visibili.map((item) => {
-          if (item.add) return <AddButton key="add" onClick={onAdd} onLongPress={onAddLong} />;
+          if (item.add) return <AddButton key="add" onClick={onAdd} onLongPress={onAddLong} aperto={menuAperto} />;
           const active = item.esatto ? location.pathname === item.path : location.pathname.startsWith(item.path);
           return (
-            <button key={item.path} onClick={() => navigate(item.path)} aria-current={active ? "page" : undefined}
+            <button key={item.path} data-nav={item.path} onClick={() => navigate(item.path)} aria-current={active ? "page" : undefined}
               className="flex flex-col items-center justify-center gap-0.5"
-              style={{ flex: 1, minHeight: 54, borderRadius: 22, border: "none", backgroundColor: active ? C.purpleSoft : "transparent" }}>
+              style={{ position: "relative", flex: 1, minHeight: 54, borderRadius: 22, border: "none", backgroundColor: "transparent" }}>
               <item.icon size={21} color={active ? C.purple : C.muted} strokeWidth={active ? 2.3 : 1.9} />
               <span style={{ fontSize: 11, fontWeight: active ? 700 : 500, color: active ? C.purple : C.muted }}>{item.label}</span>
             </button>
@@ -167,7 +187,7 @@ export function BottomNav({ moduli, onAdd, onAddLong }) {
   );
 }
 
-function AddButton({ onClick, onLongPress }) {
+function AddButton({ onClick, onLongPress, aperto }) {
   const timer = React.useRef(null);
   const lungo = React.useRef(false);
 
@@ -191,6 +211,7 @@ function AddButton({ onClick, onLongPress }) {
       onPointerCancel={fine}
       onContextMenu={(e) => e.preventDefault()}
       aria-label="Aggiungi (tieni premuto per una nuova spesa)"
+      aria-expanded={!!aperto}
       title="Aggiungi"
       style={{
         WebkitTouchCallout: "none", userSelect: "none", touchAction: "manipulation",
@@ -199,7 +220,7 @@ function AddButton({ onClick, onLongPress }) {
         boxShadow: `0 0 0 6px ${tint(C.purple, 0.16)}, 0 8px 20px ${tint(C.purple, 0.45)}`,
       }}
     >
-      <Plus size={28} color={C.onFill} strokeWidth={2.6} />
+      <Plus size={28} color={C.onFill} strokeWidth={2.6} style={{ transform: aperto ? "rotate(135deg)" : "none", transition: "transform 0.3s cubic-bezier(0.3, 1.3, 0.4, 1)" }} />
     </button>
   );
 }

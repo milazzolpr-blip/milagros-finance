@@ -8,6 +8,7 @@ import { supabase } from "../lib/supabase";
 import { useToast } from "../contexts/ToastContext";
 import { deleteWithUndo, segnalaDatiCambiati, EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
 import ContoFormSheet from "./ContoFormSheet";
+import { festeggia } from "../lib/festa";
 import MovimentoDepositoSheet from "./MovimentoDepositoSheet";
 
 export default function ContoDetailSheet({ conto: contoIniziale, workspace, onClose, onChanged, readOnly }) {
@@ -60,7 +61,13 @@ export default function ContoDetailSheet({ conto: contoIniziale, workspace, onCl
     });
     setSaving(false);
     if (insertError) { setError(insertError.message); return; }
-    showToast(tipo === "deposito" ? "Deposito registrato" : "Prelievo registrato");
+    const obiettivo = conto.target_amount ? Number(conto.target_amount) : null;
+    if (tipo === "deposito" && obiettivo && saldo < obiettivo && saldo + val >= obiettivo) {
+      festeggia();
+      showToast(`Obiettivo "${conto.nome}" raggiunto!`);
+    } else {
+      showToast(tipo === "deposito" ? "Deposito registrato" : "Prelievo registrato");
+    }
     setImporto(""); setNote("");
     load();
     onChanged?.();

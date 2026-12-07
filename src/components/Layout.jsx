@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Outlet, useNavigate, useSearchParams } from "react-router-dom";
+import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { C } from "../theme";
 import { Header, BottomNav } from "./ui";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -25,6 +25,7 @@ import { EVENTO_DATI_CAMBIATI } from "../lib/deleteWithUndo";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { inviaCoda, inAttesa, EVENTO_CODA } from "../lib/codaOffline";
 import { CloudOff, RefreshCw } from "lucide-react";
+import { vibra } from "../lib/vibra";
 import { impostaMembri } from "../lib/membri";
 
 export default function Layout() {
@@ -47,6 +48,66 @@ export default function Layout() {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
   const [inCoda, setInCoda] = useState(() => inAttesa().length);
   const [scrollato, setScrollato] = useState(false);
+  const location = useLocation();
+  const sezione = sezioneDi(location.pathname);
+  const sezionePrec = useRef(sezione);
+  const [direzione, setDirezione] = useState("fade");
+  const [tirato, setTirato] = useState(0); // trascina in basso per aggiornare: quanti px
+  const [aggiorno, setAggiorno] = useState(false);
+
+  // Cambio sezione: la nuova pagina entra dal lato verso cui ci si sposta, e si riparte dall'alto.
+  useEffect(() => {
+    if (sezione.nome === sezionePrec.current.nome) return;
+    setDirezione(sezione.ordine > sezionePrec.current.ordine ? "dx" : sezione.ordine < sezionePrec.current.ordine ? "sx" : "fade");
+    sezionePrec.current = sezione;
+    window.scrollTo(0, 0);
+  }, [sezione.nome]); // eslint-disable-line
+
+  // Trascina in basso, dall'alto della pagina, per ricaricare i dati (nell'app installata il browser non lo fa).
+  const bumpRef = useRef(null);
+  useEffect(() => {
+    const SOGLIA = 72;
+    let g = null;
+    const start = (e) => {
+      if (window.scrollY > 0 || e.touches.length !== 1 || document.querySelector(".fam-sheet")) { g = null; return; }
+      if (e.target.closest("input, textarea, select, [data-no-ptr], .fam-carousel")) { g = null; return; }
+      g = { x: e.touches[0].clientX, y: e.touches[0].clientY, asse: null, d: 0, oltre: false };
+    };
+    const move = (e) => {
+      if (!g) return;
+      const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+      if (!g.asse) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        g.asse = dy > Math.abs(dx) ? "giu" : "altro";
+      }
+      if (g.asse !== "giu" || window.scrollY > 0) { g = null; setTirato(0); return; }
+      e.preventDefault();
+      g.d = Math.min(120, dy * 0.5);
+      setTirato(g.d);
+      const oltre = g.d >= SOGLIA;
+      if (oltre !== g.oltre) { g.oltre = oltre; if (oltre) vibra(8); }
+    };
+    const end = () => {
+      if (!g) return;
+      const lancia = g.d >= SOGLIA;
+      g = null;
+      setTirato(0);
+      if (!lancia) return;
+      setAggiorno(true);
+      bumpRef.current?.();
+      setTimeout(() => setAggiorno(false), 900);
+    };
+    document.addEventListener("touchstart", start, { passive: true });
+    document.addEventListener("touchmove", move, { passive: false });
+    document.addEventListener("touchend", end);
+    document.addEventListener("touchcancel", end);
+    return () => {
+      document.removeEventListener("touchstart", start);
+      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchend", end);
+      document.removeEventListener("touchcancel", end);
+    };
+  }, []);
 
   // L'intestazione diventa "vetro" appena il contenuto le passa sotto.
   useEffect(() => {
@@ -96,6 +157,7 @@ export default function Layout() {
   const moduli = workspace?.moduli_attivi || {};
   // Ogni "ricarica" svuota prima la cache delle transazioni, così le pagine rileggono dati freschi.
   const bumpRefresh = () => { invalidateTransactions(); setRefreshKey((k) => k + 1); };
+  bumpRef.current = () => { bumpRefresh(); loadUnreadCount?.(); };
 
   const handleSheetSaved = (msg) => {
     setActiveSheet(null);
@@ -208,12 +270,24 @@ export default function Layout() {
           </div>
         )}
 
-        <Outlet context={{ workspace, member, refreshKey, bumpRefresh, isReader, restartTour, showToast, apriSwitcherWorkspace: () => setShowSwitcher(true) }} />
+        {(tirato > 0 || aggiorno) && (
+          <div aria-live="polite" style={{ display: "flex", justifyContent: "center", height: aggiorno ? 44 : tirato * 0.6, overflow: "visible", transition: tirato ? "none" : "height 0.25s ease" }}>
+            <span style={{ width: 36, height: 36, borderRadius: 9999, backgroundColor: C.panel, border: `1px solid ${C.border}`, boxShadow: "var(--shadow-card)", display: "flex", alignItems: "center", justifyContent: "center", opacity: aggiorno ? 1 : Math.min(1, tirato / 72) }}>
+              <RefreshCw size={17} className={aggiorno ? "fam-gira" : undefined} aria-label={aggiorno ? "Aggiornamento" : "Rilascia per aggiornare"}
+                style={{ color: tirato >= 72 || aggiorno ? C.purple : C.muted, transform: aggiorno ? undefined : `rotate(${tirato * 3}deg)` }} />
+            </span>
+          </div>
+        )}
+
+        <div key={sezione.nome} className={`fam-pagina fam-pagina-${direzione}`}>
+          <Outlet context={{ workspace, member, refreshKey, bumpRefresh, isReader, restartTour, showToast, apriSwitcherWorkspace: () => setShowSwitcher(true) }} />
+        </div>
       </div>
 
       <BottomNav
         moduli={moduli}
         onAdd={isReader ? null : () => setShowAddMenu(true)}
+        menuAperto={showAddMenu}
         onAddLong={!isReader && moduli?.finanza !== false ? () => { setShowAddMenu(false); setActiveSheet("transazione"); } : undefined}
       />
 
@@ -263,4 +337,16 @@ export default function Layout() {
       )}
     </div>
   );
+}
+
+// Le sezioni principali in ordine di barra: serve a far entrare la pagina dal lato giusto.
+const SEZIONI = [
+  { nome: "home", ordine: 0, test: (p) => p === "/app" || p === "/app/" },
+  { nome: "finanza", ordine: 1, test: (p) => p.startsWith("/app/finanza") || p.startsWith("/app/risparmi") },
+  { nome: "calendario", ordine: 2, test: (p) => p.startsWith("/app/calendario") },
+  { nome: "attivita", ordine: 3, test: (p) => p.startsWith("/app/attivita") || p.startsWith("/app/scadenze") },
+  { nome: "impostazioni", ordine: 4, test: (p) => p.startsWith("/app/impostazioni") },
+];
+function sezioneDi(pathname) {
+  return SEZIONI.find((s) => s.test(pathname)) || { nome: pathname, ordine: 2 };
 }

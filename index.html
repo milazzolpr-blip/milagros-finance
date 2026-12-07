@@ -15,7 +15,21 @@
     <title>F.A.M. — Family App Manager</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Schermata d'avvio: visibile solo finché l'app non parte (React la sostituisce). -->
+      <div id="fam-avvio" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#15123A;color:#EEECFF;font-family:system-ui,sans-serif">
+        <img src="/icon-192.png" alt="" width="88" height="88" style="border-radius:26px;box-shadow:0 12px 40px rgba(255,138,61,.25)" />
+        <div style="font-weight:700;font-size:20px;letter-spacing:.04em">F.A.M.</div>
+      </div>
+    </div>
+    <script>
+      // Stesso tema dell'app anche nella schermata d'avvio (chiaro, scuro o automatico).
+      try {
+        var t = localStorage.getItem("milagros-tema");
+        var chiaro = t === "chiaro" || (t === "automatico" && window.matchMedia && !window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (chiaro) { var a = document.getElementById("fam-avvio"); a.style.background = "#F3F1FF"; a.style.color = "#1A1745"; }
+      } catch (e) {}
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
