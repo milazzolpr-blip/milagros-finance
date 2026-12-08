@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet, PiggyBank } from "lucide-react";
+import { Receipt, Clock, CalendarPlus, Baby, BellOff, ShieldAlert, Wallet, PiggyBank, BellRing, CalendarCheck } from "lucide-react";
 import { C } from "../theme";
 import { Sheet } from "./ui";
-import { Button, Hint, EmptyState, ListGroup, ListRow, SkeletonList } from "./ds";
+import { Button, Hint, EmptyState, ListGroup, ListRow, SkeletonList, Notice } from "./ds";
+import { statoPush, attivaPush } from "../lib/push";
+import { useToast } from "../contexts/ToastContext";
 import { dataBreve, toISODate } from "../lib/date";
 import { supabase } from "../lib/supabase";
 
@@ -14,6 +16,16 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
   const navigate = useNavigate();
   const [notifiche, setNotifiche] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [push, setPush] = useState(null);
+  const showToast = useToast();
+  useEffect(() => { statoPush().then(setPush).catch(() => setPush(null)); }, []);
+  const attiva = async () => {
+    try {
+      const s = await attivaPush();
+      setPush(s);
+      if (s === "attivo") showToast("Notifiche attive su questo telefono");
+    } catch (e) { showToast(e.message, "error"); }
+  };
 
   const load = React.useCallback(() => {
     setLoading(true);
@@ -43,6 +55,11 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
     <Sheet onClose={onClose} title="Notifiche" right={
       notifiche.length > 0 ? <Button size="sm" variant="ghost" onClick={handleSegnaTutteLette}>Segna lette</Button> : null
     }>
+      {push === "spento" && (
+        <Notice icon={BellRing} action={<Button size="sm" variant="primary" onClick={attiva}>Attiva</Button>}>
+          Ricevile anche ad app chiusa, su questo telefono.
+        </Notice>
+      )}
       {loading && <SkeletonList righe={3} />}
 
       {!loading && notifiche.length === 0 && (
@@ -52,12 +69,16 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
       {notifiche.length > 0 && (
         <ListGroup>
           {notifiche.map((n) => (
-            <ListRow key={n.id} onClick={() => handleTap(n)} icon={ICONE[n.entity_type] || CalendarPlus} color={COLORI[n.entity_type] || C.violet}
+            <ListRow key={n.id} onClick={() => handleTap(n)} icon={n.type === "riepilogo" ? CalendarCheck : ICONE[n.entity_type] || CalendarPlus} color={n.type === "riepilogo" ? C.green : COLORI[n.entity_type] || C.violet}
               title={n.title} subtitle={n.body} rightSub={n.created_at ? dataBreve(toISODate(new Date(n.created_at))) : null} />
           ))}
         </ListGroup>
       )}
-      <Hint style={{ marginTop: 14, textAlign: "center" }}>Le notifiche compaiono quando apri l'app: non arrivano sul telefono ad app chiusa.</Hint>
+      {push !== "attivo" && push !== "spento" && push && (
+        <Hint style={{ marginTop: 14, textAlign: "center" }}>
+          {push === "ios-installa" ? "Su iPhone, per riceverle ad app chiusa, aggiungi F.A.M. alla schermata Home." : push === "bloccato" ? "Hai bloccato le notifiche per questo sito: riattivale dalle impostazioni del browser." : "Qui le notifiche compaiono quando apri l'app."}
+        </Hint>
+      )}
     </Sheet>
   );
 }

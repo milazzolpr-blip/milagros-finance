@@ -41,3 +41,34 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// ---------- Notifiche push ----------
+// Le manda la funzione "invia-push" del server: { titolo, testo, url, tag }.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { titolo: "F.A.M.", testo: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(d.titolo || "F.A.M.", {
+    body: d.testo || "",
+    icon: "/icon-192.png",
+    badge: "/favicon-32.png",
+    tag: d.tag || undefined,
+    data: { url: d.url || "/app" },
+  }));
+});
+
+// Tocco sulla notifica: se l'app è già aperta la porta in primo piano su quella pagina, altrimenti la apre.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/app", self.location.origin).href;
+  event.waitUntil((async () => {
+    const finestre = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const f of finestre) {
+      if (new URL(f.url).origin === self.location.origin) {
+        await f.focus();
+        if ("navigate" in f) await f.navigate(url);
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
+});

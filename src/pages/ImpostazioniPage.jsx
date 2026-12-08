@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 import MembriTab from "../components/MembriTab";
 import GoogleCalendarImportSheet from "../components/GoogleCalendarImportSheet";
 import { useToast } from "../contexts/ToastContext";
+import { statoPush, attivaPush, disattivaPush } from "../lib/push";
 
 const TEMI = [
   { key: "automatico", nome: "Automatico", desc: "Chiaro o scuro come il telefono", Icon: SunMoon, disponibile: true },
@@ -26,6 +27,46 @@ const MODULI_INFO = [
   { key: "figli", label: "Figli & Famiglia", desc: "Logistica di figli, animali o altro.", bloccato: false },
   { key: "liste", label: "Liste", desc: "Liste della spesa o di progetti condivise.", bloccato: false },
 ];
+
+/** Notifiche sul telefono (anche ad app chiusa): attiva o disattiva per questo dispositivo. */
+function NotifichePush() {
+  const showToast = useToast();
+  const [stato, setStato] = useState(null);
+  const [lavoro, setLavoro] = useState(false);
+  useEffect(() => { statoPush().then(setStato).catch(() => setStato("non-supportato")); }, []);
+  const cambia = async () => {
+    setLavoro(true);
+    try {
+      const nuovo = stato === "attivo" ? await disattivaPush() : await attivaPush();
+      setStato(nuovo);
+      if (nuovo === "attivo") showToast("Notifiche attive su questo telefono");
+      else if (nuovo === "bloccato") showToast("Le notifiche sono bloccate nelle impostazioni del browser", "error");
+    } catch (e) {
+      showToast(e.message || "Non è stato possibile attivarle", "error");
+    }
+    setLavoro(false);
+  };
+  if (!stato) return null;
+  const testi = {
+    attivo: "Arrivano anche ad app chiusa, su questo telefono.",
+    spento: "Promemoria, riepiloghi e novità della casa, anche ad app chiusa.",
+    bloccato: "Le hai bloccate per questo sito: riattivale dalle impostazioni del browser (lucchetto accanto all'indirizzo → Notifiche), poi torna qui.",
+    "ios-installa": "Su iPhone arrivano solo con l'app sulla schermata Home: in Safari tocca Condividi → Aggiungi alla schermata Home, apri F.A.M. da lì e torna qui.",
+    "non-supportato": "Questo browser non le supporta. Su Android usa Chrome; su iPhone installa l'app sulla schermata Home.",
+  };
+  const puoAgire = stato === "attivo" || stato === "spento";
+  return (
+    <Card style={{ marginBottom: 10 }}>
+      <div className="flex items-center justify-between" style={{ gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <div className="text-sm font-medium" style={{ color: C.text }}>Notifiche sul telefono</div>
+          <div className="text-xs" style={{ color: C.muted, marginTop: 2, lineHeight: 1.45 }}>{testi[stato]}</div>
+        </div>
+        {puoAgire && <Toggle on={stato === "attivo"} onClick={lavoro ? undefined : cambia} label="Notifiche sul telefono" disabled={lavoro} />}
+      </div>
+    </Card>
+  );
+}
 
 function Toggle({ on, onClick, label, disabled }) {
   return (
@@ -437,6 +478,8 @@ function PreferenzeTab({ user, restartTour }) {
     { field: "notif_budget_alerts", label: "Alert budget categoria", desc: "Avvisi quando superi le soglie impostate" },
     { field: "notif_workspace_activity", label: "Attività workspace", desc: "Nuove transazioni, modifiche, categorie" },
     { field: "notif_recurring", label: "Transazioni ricorrenti", desc: "Avviso quando viene auto-generata una spesa ricorrente" },
+    { field: "notif_promemoria", label: "Promemoria", desc: "Scadenze, turni, appuntamenti e attività: 24 ore, 8 ore e 1 ora prima" },
+    { field: "notif_riepiloghi", label: "Riepiloghi", desc: "Il lunedì la settimana appena finita, il primo del mese il mese chiuso" },
   ];
 
   return (
@@ -488,6 +531,7 @@ function PreferenzeTab({ user, restartTour }) {
       )}
 
       <div style={{ fontSize: 11, letterSpacing: "0.08em", color: C.muted, fontWeight: 600, marginBottom: 8 }} className="uppercase">Notifiche</div>
+      <NotifichePush />
       <Card>
         {notifOptions.map((n, i) => (
           <div key={n.field} className="flex items-center justify-between" style={{ paddingTop: i > 0 ? 10 : 0, paddingBottom: 10, borderTop: i > 0 ? `1px solid ${C.border}` : "none" }}>
