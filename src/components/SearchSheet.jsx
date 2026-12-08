@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search as SearchIcon, Receipt, CalendarDays, Baby, ListChecks, PiggyBank } from "lucide-react";
+import { Search as SearchIcon, Receipt, CalendarDays, Baby, ListChecks, PiggyBank, History, X } from "lucide-react";
 import { C, euroPlain } from "../theme";
 import { Sheet } from "./ui";
 import { TextInput, Hint, EmptyState, Stat, ListGroup, ListRow, Chips, SectionHeader, SkeletonList } from "./ds";
-import { dataBreve } from "../lib/date";
+import { dataBreve, addDaysISO } from "../lib/date";
+import { todayLocal } from "../theme";
 import { supabase } from "../lib/supabase";
 import TransactionModal from "./TransactionModal";
 import RigaTransazione from "./RigaTransazione";
@@ -19,7 +20,15 @@ const GRUPPI = [
 ];
 
 /** Cerca in tutta la casa: movimenti, scadenze, appuntamenti, attività dei figli, liste, obiettivi. */
-export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly }) {
+const PERIODI = [
+  { key: "sempre", label: "Sempre" },
+  { key: "30", label: "Ultimi 30 giorni" },
+  { key: "anno", label: "Quest'anno" },
+];
+const chiaveRecenti = (ws) => `fam-ricerche-${ws}`;
+const leggiRecenti = (ws) => { try { return JSON.parse(localStorage.getItem(chiaveRecenti(ws)) || "[]"); } catch { return []; } };
+
+export default function SearchSheet({ workspace, member, onClose, bumpRefresh, readOnly }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [res, setRes] = useState(null);
@@ -27,6 +36,16 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
   const [editing, setEditing] = useState(null);
   const [aggiorna, setAggiorna] = useState(0);
   const [filtro, setFiltro] = useState("tutto");
+  const [periodo, setPeriodo] = useState("sempre");
+  const [soloMie, setSoloMie] = useState(false);
+  const [minimo, setMinimo] = useState(null); // importo minimo dei movimenti
+  const [recenti, setRecenti] = useState(() => leggiRecenti(workspace.id));
+  const ricorda = (q) => {
+    const nuove = [q, ...recenti.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 6);
+    setRecenti(nuove);
+    try { localStorage.setItem(chiaveRecenti(workspace.id), JSON.stringify(nuove)); } catch { /* pazienza */ }
+  };
+  const dimentica = () => { setRecenti([]); try { localStorage.removeItem(chiaveRecenti(workspace.id)); } catch { /* pazienza */ } };
 
   useEffect(() => {
     const ricarica = () => setAggiorna((n) => n + 1);
@@ -42,13 +61,20 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
     const q = query.trim().replace(/[,()%*]/g, " ").trim();
     const like = `%${q}%`;
     const ws = workspace.id;
+    const oggi = todayLocal();
+    const da = periodo === "30" ? addDaysISO(oggi, -30) : periodo === "anno" ? `${oggi.slice(0, 4)}-01-01` : null;
+    const dal = (query, col) => (da ? query.gte(col, da) : query);
+    let qTx = supabase.from("transactions").select("*").eq("workspace_id", ws)
+      .or(`voce.ilike.${like},micro_categoria.ilike.${like},macro_categoria.ilike.${like},note.ilike.${like}`);
+    qTx = dal(qTx, "date");
+    if (soloMie && member?.id) qTx = qTx.eq("member_id", member.id);
+    if (minimo) qTx = qTx.gte("importo", minimo);
     const handle = setTimeout(async () => {
       const [tx, sc, ev, at, li, co] = await Promise.all([
-        supabase.from("transactions").select("*").eq("workspace_id", ws)
-          .or(`voce.ilike.${like},micro_categoria.ilike.${like},macro_categoria.ilike.${like},note.ilike.${like}`).order("date", { ascending: false }).limit(200),
-        supabase.from("scadenze").select("id, titolo, importo, data_scadenza, stato").eq("workspace_id", ws).or(`titolo.ilike.${like},descrizione.ilike.${like}`).order("data_scadenza", { ascending: false }).limit(20),
-        supabase.from("eventi_generici").select("id, titolo, data, ora_inizio, luogo").eq("workspace_id", ws).or(`titolo.ilike.${like},luogo.ilike.${like},note.ilike.${like}`).order("data", { ascending: false }).limit(20),
-        supabase.from("entita_attivita").select("id, titolo, data, ora, luogo").eq("workspace_id", ws).or(`titolo.ilike.${like},luogo.ilike.${like},note.ilike.${like}`).order("data", { ascending: false }).limit(20),
+        qTx.order("date", { ascending: false }).limit(200),
+        dal(supabase.from("scadenze").select("id, titolo, importo, data_scadenza, stato").eq("workspace_id", ws).or(`titolo.ilike.${like},descrizione.ilike.${like}`), "data_scadenza").order("data_scadenza", { ascending: false }).limit(20),
+        dal(supabase.from("eventi_generici").select("id, titolo, data, ora_inizio, luogo").eq("workspace_id", ws).or(`titolo.ilike.${like},luogo.ilike.${like},note.ilike.${like}`), "data").order("data", { ascending: false }).limit(20),
+        dal(supabase.from("entita_attivita").select("id, titolo, data, ora, luogo").eq("workspace_id", ws).or(`titolo.ilike.${like},luogo.ilike.${like},note.ilike.${like}`), "data").order("data", { ascending: false }).limit(20),
         supabase.from("liste_articoli").select("id, testo, completato, liste!inner(nome, workspace_id)").eq("liste.workspace_id", ws).or(`testo.ilike.${like},luogo.ilike.${like}`).limit(20),
         supabase.from("conti_deposito").select("id, nome, descrizione, target_amount").eq("workspace_id", ws).or(`nome.ilike.${like},descrizione.ilike.${like}`).limit(10),
       ]);
@@ -66,7 +92,17 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
       setLoading(false);
     }, 300);
     return () => { cancelled = true; clearTimeout(handle); };
-  }, [query, workspace.id, aggiorna]);
+  }, [query, workspace.id, aggiorna, periodo, soloMie, minimo, member?.id]);
+
+  // Una ricerca che trova qualcosa finisce tra le recenti (dopo una breve pausa, non a ogni lettera).
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2 || !res) return;
+    const n = Object.values(res).reduce((t, v) => t + v.length, 0);
+    if (!n) return;
+    const t = setTimeout(() => ricorda(q), 1500);
+    return () => clearTimeout(t);
+  }, [res]); // eslint-disable-line
 
   const handleEditDone = () => {
     setEditing(null);
@@ -89,7 +125,34 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
 
       <div style={{ minHeight: 8 }} />
       {query.trim().length > 0 && query.trim().length < 2 && <Hint>Scrivi almeno 2 lettere.</Hint>}
-      {!query && <Hint style={{ marginTop: 6 }}>Cerca tra spese ed entrate, scadenze, appuntamenti, attività dei figli, liste e obiettivi di risparmio.</Hint>}
+      {!query && recenti.length > 0 && (
+        <div style={{ marginTop: 6 }}>
+          <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
+            <span style={{ fontSize: 13, color: C.muted, fontWeight: 700 }}>Cercate di recente</span>
+            <button type="button" onClick={dimentica} style={{ background: "none", border: "none", color: C.muted, fontSize: 13, padding: 6 }}>Cancella</button>
+          </div>
+          <div className="flex flex-wrap" style={{ gap: 8 }}>
+            {recenti.map((r) => (
+              <button key={r} type="button" onClick={() => setQuery(r)} className="flex items-center gap-1.5"
+                style={{ minHeight: 40, padding: "0 14px", borderRadius: 9999, backgroundColor: C.panel2, border: `1px solid ${C.border}`, color: C.text, fontSize: 14 }}>
+                <History size={14} style={{ color: C.muted }} />{r}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!query && <Hint style={{ marginTop: 14 }}>Cerca tra spese ed entrate, scadenze, appuntamenti, attività dei figli, liste e obiettivi di risparmio.</Hint>}
+      {query.trim().length >= 2 && (
+        <div className="flex" style={{ gap: 6, overflowX: "auto", margin: "2px 0 8px", scrollbarWidth: "none" }}>
+          {PERIODI.map((p) => (
+            <FiltroPillola key={p.key} attivo={periodo === p.key} onClick={() => setPeriodo(p.key)}>{p.label}</FiltroPillola>
+          ))}
+          {member?.id && <FiltroPillola attivo={soloMie} onClick={() => setSoloMie((v) => !v)}>Solo mie</FiltroPillola>}
+          <FiltroPillola attivo={!!minimo} onClick={() => setMinimo((m) => (m === null ? 50 : m === 50 ? 100 : null))}>
+            {minimo ? `Oltre ${minimo} €` : "Qualsiasi importo"}{minimo ? <X size={12} style={{ marginLeft: 4 }} /> : null}
+          </FiltroPillola>
+        </div>
+      )}
       {loading && !res && <SkeletonList righe={4} style={{ marginTop: 6 }} />}
       {!loading && res && totale === 0 && (
         <EmptyState icon={SearchIcon} color={C.muted} title="Nessun risultato" text={`Niente con "${query.trim()}" in tutta la casa.`} />
@@ -177,5 +240,15 @@ export default function SearchSheet({ workspace, onClose, bumpRefresh, readOnly 
         <TransactionModal workspace={workspace} existing={editing} zIndex={55} onClose={() => setEditing(null)} onSaved={handleEditDone} onDeleted={handleEditDone} readOnly={readOnly} />
       )}
     </Sheet>
+  );
+}
+
+function FiltroPillola({ attivo, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={attivo} className="flex items-center"
+      style={{ flexShrink: 0, minHeight: 34, padding: "0 12px", borderRadius: 9999, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap",
+        border: `1px solid ${attivo ? C.purple : C.border}`, backgroundColor: attivo ? C.purpleSoft : "transparent", color: attivo ? C.purple : C.muted }}>
+      {children}
+    </button>
   );
 }

@@ -327,7 +327,7 @@ export default function Layout() {
       )}
 
       {showSearch && workspace && (
-        <SearchSheet workspace={workspace} onClose={() => setShowSearch(false)} bumpRefresh={bumpRefresh} readOnly={isReader} />
+        <SearchSheet workspace={workspace} member={member} onClose={() => setShowSearch(false)} bumpRefresh={bumpRefresh} readOnly={isReader} />
       )}
       {showSwitcher && (
         <WorkspaceSwitcherSheet
