@@ -308,7 +308,7 @@ export default function Layout() {
       )}
 
       {activeSheet === "transazione" && workspace && member && (
-        <TransactionModal workspace={workspace} member={member} onClose={() => setActiveSheet(null)} onSaved={() => handleSheetSaved("Transazione salvata")} />
+        <TransactionModal workspace={workspace} member={member} onClose={() => setActiveSheet(null)} onSaved={() => handleSheetSaved()} />
       )}
       {activeSheet === "scadenza" && workspace && (
         <ScadenzaSheet workspace={workspace} onClose={() => setActiveSheet(null)} onSaved={() => handleSheetSaved("Scadenza creata")} />

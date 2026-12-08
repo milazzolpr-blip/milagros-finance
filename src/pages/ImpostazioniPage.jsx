@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { LogOut, Sun, Moon, Palette, RefreshCw, Plus, SunMoon } from "lucide-react";
+import { LogOut, Sun, Moon, Palette, RefreshCw, Plus, SunMoon, Download } from "lucide-react";
 import { C, applyTheme, applyTextSize, getTextSize } from "../theme";
 import { Card } from "../components/ui";
-import { PageTitle, SectionHeader, ListRow, SkeletonList, Segmented } from "../components/ds";
+import { PageTitle, SectionHeader, ListRow, SkeletonList, Segmented, Button } from "../components/ds";
+import { raccogliBackup, csvMovimenti, scaricaFile } from "../lib/backup";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import MembriTab from "../components/MembriTab";
@@ -109,7 +110,52 @@ export default function ImpostazioniPage() {
           <PreferenzeTab user={user} restartTour={restartTour} />
         </>
       )}
+
+      {workspace && (
+        <>
+          <SezioneLabel>I vostri dati</SezioneLabel>
+          <BackupCard workspace={workspace} />
+        </>
+      )}
     </div>
+  );
+}
+
+/** Backup: tutto in un file (da conservare) e i movimenti in CSV (da aprire con Excel). */
+function BackupCard({ workspace }) {
+  const showToast = useToast();
+  const [lavoro, setLavoro] = useState(null);
+  const giorno = new Date().toISOString().slice(0, 10);
+  const nomeFile = (workspace.nome || "casa").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const scarica = async (formato) => {
+    setLavoro(formato);
+    try {
+      const b = await raccogliBackup(workspace);
+      if (formato === "json") {
+        scaricaFile(`fam-${nomeFile}-${giorno}.json`, JSON.stringify(b, null, 2), "application/json");
+        const n = Object.values(b.dati).reduce((t, v) => t + v.length, 0);
+        showToast(`Backup scaricato: ${n} elementi`);
+      } else {
+        const nomi = Object.fromEntries(b.dati.workspace_members.map((m) => [m.id, m.display_name]));
+        scaricaFile(`movimenti-${nomeFile}-${giorno}.csv`, "\ufeff" + csvMovimenti(b.dati.transactions, nomi), "text/csv;charset=utf-8");
+        showToast(`${b.dati.transactions.length} movimenti scaricati`);
+      }
+    } catch (e) {
+      showToast("Backup non riuscito: " + e.message, "error");
+    }
+    setLavoro(null);
+  };
+  return (
+    <Card style={{ marginBottom: 28 }}>
+      <div className="text-sm" style={{ color: C.text, marginBottom: 4 }}>Una copia di tutto, sul telefono</div>
+      <div className="text-xs" style={{ color: C.muted, marginBottom: 12, lineHeight: 1.5 }}>
+        Movimenti, scadenze, calendario, liste, obiettivi e categorie della casa "{workspace.nome}". Il file completo è da conservare; il CSV si apre con Excel.
+      </div>
+      <div className="flex" style={{ gap: 8, flexWrap: "wrap" }}>
+        <Button size="sm" icon={Download} loading={lavoro === "json"} disabled={!!lavoro} onClick={() => scarica("json")}>Backup completo</Button>
+        <Button size="sm" variant="ghost" icon={Download} loading={lavoro === "csv"} disabled={!!lavoro} onClick={() => scarica("csv")}>Movimenti (Excel)</Button>
+      </div>
+    </Card>
   );
 }
 

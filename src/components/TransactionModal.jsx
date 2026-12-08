@@ -293,7 +293,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
 
     const result = isEdit
       ? await supabase.from("transactions").update(payload).eq("id", existing.id)
-      : await supabase.from("transactions").insert({ ...payload, created_by: user.id });
+      : await supabase.from("transactions").insert({ ...payload, created_by: user.id }).select("id").single();
 
     setSaving(false);
     if (result.error) {
@@ -316,7 +316,21 @@ export default function TransactionModal({ workspace, member, existing, prefill,
         navigateTo: "/app/finanza",
       });
     }
-    showToast(isEdit ? "Transazione aggiornata" : "Transazione salvata");
+    if (isEdit) {
+      showToast("Transazione aggiornata");
+    } else {
+      // Subito dopo il salvataggio si può tornare indietro (tocco sbagliato, importo doppio…).
+      const nuovoId = result.data?.id;
+      showToast(`${payload.tipo === "uscita" ? "Spesa" : "Entrata"} salvata · ${euroPlain(payload.importo)}`, "success", nuovoId ? {
+        actionLabel: "Annulla",
+        onAction: async () => {
+          const { error: e } = await supabase.from("transactions").delete().eq("id", nuovoId);
+          if (e) { showToast("Non sono riuscito ad annullare: " + e.message, "error"); return; }
+          showToast("Annullata");
+          segnalaDatiCambiati();
+        },
+      } : undefined);
+    }
     onSaved();
 
     // Dopo il salvataggio controlla i budget: se questa spesa fa superare una soglia lo dice subito.
