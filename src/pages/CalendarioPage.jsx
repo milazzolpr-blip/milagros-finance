@@ -81,7 +81,6 @@ export default function CalendarioPage() {
 
   const load = React.useCallback(() => {
     if (!workspace) return;
-    setLoading(true);
     const da = vista === "mese" ? meseGrid.celle[0] : giorniSettimana[0];
     const a = vista === "mese" ? meseGrid.celle[meseGrid.celle.length - 1] : giorniSettimana[6];
     Promise.all([

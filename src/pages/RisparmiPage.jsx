@@ -29,7 +29,6 @@ export default function RisparmiPage() {
 
   const load = React.useCallback(() => {
     if (!workspace) return;
-    setLoading(true);
     setLoadError("");
     Promise.all([
       supabase.from("conti_deposito").select("*").eq("workspace_id", workspace.id).order("created_at", { ascending: false }),

@@ -71,7 +71,6 @@ function FigliTab({ workspace, isReader }) {
   const [modificaEnt, setModificaEnt] = useState(null);
 
   const load = React.useCallback(() => {
-    setLoading(true);
     Promise.all([
       supabase.from("entita_familiari").select("*").eq("workspace_id", workspace.id).order("nome"),
       supabase.from("entita_attivita").select("*, entita_familiari(nome, icona)").eq("workspace_id", workspace.id).gte("data", todayLocal()).order("data").limit(30),
@@ -302,7 +301,6 @@ function ListeTab({ workspace, member, isReader }) {
   const [nomeLista, setNomeLista] = useState("");
 
   const load = React.useCallback(() => {
-    setLoading(true);
     supabase.from("liste").select("*, liste_articoli(id, completato)").eq("workspace_id", workspace.id).order("created_at", { ascending: false })
       .then(({ data }) => { setListe(data || []); setLoading(false); });
   }, [workspace.id]);
@@ -375,6 +373,10 @@ function ListaDetailSheet({ lista, isReader, onClose, workspace, member }) {
   }, [lista.id]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    window.addEventListener(EVENTO_DATI_CAMBIATI, load);
+    return () => window.removeEventListener(EVENTO_DATI_CAMBIATI, load);
+  }, [load]);
 
   const handleAdd = async () => {
     if (!testo.trim()) return;

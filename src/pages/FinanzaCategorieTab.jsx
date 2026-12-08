@@ -46,7 +46,6 @@ export default function FinanzaCategorieTab() {
 
   const load = React.useCallback(() => {
     if (!workspace) return; // la casa non è ancora caricata (es. pagina aperta direttamente)
-    setLoading(true);
     Promise.all([
       supabase.from("category_mappings").select("*").eq("workspace_id", workspace.id).order("macro_categoria"),
       supabase.from("recurring_categories").select("*").eq("workspace_id", workspace.id).order("giorno"),

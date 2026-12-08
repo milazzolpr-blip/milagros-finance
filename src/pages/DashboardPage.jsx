@@ -75,7 +75,6 @@ export default function DashboardPage() {
     let cancelled = false;
 
     async function load() {
-      setLoading(true);
       const jobs = [];
 
       // ---------- Nastro del giorno + settimana a colpo d'occhio: un'unica finestra di 7 giorni ----------

@@ -65,7 +65,6 @@ export default function HomePage() {
     let cancelled = false;
 
     async function load() {
-      setLoading(true);
       const [tx, prevTx, allTx, { data: mem }, { data: cats }] = await Promise.all([
         fetchAllTransactions(workspace.id, { mese: currentMonthStr() }),
         fetchAllTransactions(workspace.id, { mese: prevMonthStr() }),

@@ -24,7 +24,6 @@ export default function ScadenzePage({ inline }) {
 
   const load = React.useCallback(() => {
     if (!workspace) return;
-    setLoading(true);
     Promise.all([
       supabase.from("scadenze").select("*").eq("workspace_id", workspace.id).order("data_scadenza", { ascending: true }),
       supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),

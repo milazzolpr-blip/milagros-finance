@@ -25,7 +25,6 @@ export default function MeseDetailSheet({ workspace, mese, members, onClose, bum
   const [editing, setEditing] = useState(null);
 
   const load = React.useCallback(() => {
-    setLoading(true);
     fetchAllTransactions(workspace.id, { mese }).then((data) => {
       setTransazioni(data || []);
       setLoading(false);

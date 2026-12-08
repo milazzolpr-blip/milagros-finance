@@ -27,7 +27,6 @@ export default function CapitoliPage() {
 
   const load = React.useCallback(() => {
     if (!workspace) return;
-    setLoading(true);
     Promise.all([
       supabase.from("capitoli_spesa").select("*").eq("workspace_id", workspace.id).order("data_inizio", { ascending: false }),
       supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),

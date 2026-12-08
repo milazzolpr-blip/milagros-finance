@@ -25,7 +25,6 @@ export default function ContoDetailSheet({ conto: contoIniziale, workspace, onCl
   const [error, setError] = useState("");
 
   const load = React.useCallback(() => {
-    setLoading(true);
     supabase.from("deposito_movimenti").select("*").eq("conto_id", conto.id).order("date", { ascending: false }).then(({ data }) => {
       setMovimenti(data || []);
       setLoading(false);

@@ -28,7 +28,6 @@ export default function MesiPage() {
   useEffect(() => {
     if (!workspace) return;
     let cancelled = false;
-    setLoading(true);
     Promise.all([
       fetchAllTransactions(workspace.id),
       supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),

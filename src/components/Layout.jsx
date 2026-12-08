@@ -27,6 +27,7 @@ import { inviaCoda, inAttesa, EVENTO_CODA } from "../lib/codaOffline";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { vibra } from "../lib/vibra";
 import { impostaMembri } from "../lib/membri";
+import { useTempoReale } from "../lib/tempoReale";
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -172,6 +173,14 @@ export default function Layout() {
   }, [user]);
 
   useEffect(() => { loadUnreadCount(); }, [loadUnreadCount, refreshKey]);
+
+  // In diretta: le modifiche degli altri membri ricaricano le pagine; una notifica nuova aggiorna la campanella.
+  useTempoReale(workspace?.id, user?.id, {
+    onNotifica: (n) => {
+      loadUnreadCount();
+      if (n?.title && document.visibilityState === "visible") showToast(n.title);
+    },
+  });
 
   // Nomi e colori dei membri, per il pallino "chi" nelle righe dei movimenti.
   useEffect(() => {

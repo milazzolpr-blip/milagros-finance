@@ -48,7 +48,6 @@ export default function CapitoloDetailSheet({ capitolo: capitoloIniziale, worksp
   const [filtroCategoria, setFiltroCategoria] = useState("tutte");
 
   const load = React.useCallback(() => {
-    setLoading(true);
     supabase
       .from("transactions")
       .select("*")
