@@ -4,6 +4,7 @@ import { C, todayLocal, euroPlain } from "../theme";
 import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { accoda, erroreDiRete } from "../lib/codaOffline";
+import { TIPI_DETRAZIONE, riconosciDetraibile, avvisoTracciabilita } from "../lib/detrazioni";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
@@ -58,6 +59,9 @@ export default function TransactionModal({ workspace, member, existing, prefill,
   );
   const [metodo, setMetodo] = useState(normalizzaMetodo(existing?.modalita));
   const [capitoloId, setCapitoloId] = useState(existing?.capitolo_id || null);
+  const [detraibile, setDetraibile] = useState(existing?.detraibile || null);
+  const detraibileToccato = useRef(!!existing); // su una spesa esistente non proponiamo nulla da soli
+  const detraibileProposto = useRef(false);
   const [usaCapitolo, setUsaCapitolo] = useState(!!existing?.capitolo_id);
   const [data, setData] = useState(existing?.date || defaultDate || todayLocal());
   const [saving, setSaving] = useState(false);
@@ -247,6 +251,14 @@ export default function TransactionModal({ workspace, member, existing, prefill,
     setReceiptPreviewUrl(null);
   };
 
+  // 730: se la categoria o la descrizione fanno pensare a una spesa detraibile, la proponiamo (finché non la tocchi tu).
+  useEffect(() => {
+    if (detraibileToccato.current || tipo !== "uscita") return;
+    const suggerito = riconosciDetraibile({ tipo, voce: descrizione, macro_categoria: categoriaSel?.macro, micro_categoria: categoriaSel?.micro });
+    detraibileProposto.current = !!suggerito;
+    setDetraibile(suggerito);
+  }, [tipo, descrizione, categoriaSel?.macro, categoriaSel?.micro]);
+
   const handleSave = async () => {
     if (!importoValido) return;
     setSaving(true);
@@ -265,6 +277,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       modalita: metodo,
       capitolo_id: capitoloId,
       receipt_url: receiptPath,
+      detraibile: tipo === "uscita" ? detraibile : null,
     };
 
     const result = isEdit
@@ -416,6 +429,16 @@ export default function TransactionModal({ workspace, member, existing, prefill,
             <TextInput type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} aria-label="Data" style={{ flex: 1, minWidth: 0 }} />
           </div>
         </Field>
+
+        {tipo === "uscita" && (
+          <Field label="Detraibile nel 730" hint={detraibile && detraibileProposto.current && !detraibileToccato.current ? "proposto dalla categoria" : "facoltativo"}>
+            <Chips value={detraibile || "no"} onChange={(k) => { detraibileToccato.current = true; setDetraibile(!k || k === "no" ? null : k); }}
+              options={[{ key: "no", label: "No" }, ...TIPI_DETRAZIONE.map((t) => ({ key: t.key, label: t.breve }))]} />
+            {avvisoTracciabilita({ detraibile, modalita: METODI.find((m) => m.key === metodo)?.label || metodo, voce: descrizione, micro_categoria: categoriaSel?.micro }) && (
+              <Hint tone="warning" style={{ marginTop: 6 }}>{avvisoTracciabilita({ detraibile, modalita: METODI.find((m) => m.key === metodo)?.label || metodo, voce: descrizione, micro_categoria: categoriaSel?.micro })}</Hint>
+            )}
+          </Field>
+        )}
 
         {capitoli.length > 0 && (
           <div style={{ marginBottom: 12 }}>

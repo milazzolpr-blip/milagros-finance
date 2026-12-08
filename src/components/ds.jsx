@@ -107,7 +107,7 @@ export function Label({ children, hint, htmlFor, style }) {
 }
 
 export function Hint({ children, tone, style }) {
-  const color = tone === "danger" ? C.red : tone === "ok" ? C.green : C.muted;
+  const color = tone === "danger" ? C.red : tone === "ok" ? C.green : tone === "warning" ? C.amber : C.muted;
   return <div style={{ fontSize: 13, color, lineHeight: 1.45, ...style }}>{children}</div>;
 }
 
