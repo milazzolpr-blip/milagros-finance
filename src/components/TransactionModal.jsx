@@ -5,10 +5,11 @@ import { supabase } from "../lib/supabase";
 import { deleteWithUndo, segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { accoda, erroreDiRete } from "../lib/codaOffline";
 import { TIPI_DETRAZIONE, riconosciDetraibile, avvisoTracciabilita } from "../lib/detrazioni";
+import { leggiFotoScontrino } from "../lib/scontrino";
 import { invalidateTransactions } from "../lib/fetchAllTransactions";
 import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
-import { currentMonthLocal, addDaysISO } from "../lib/date";
+import { currentMonthLocal, addDaysISO, dataBreve } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
 import { abitudiniVoci, scorciatoie, interpretaDettatura, categoriaPerParole } from "../lib/inserimentoRapido";
 import { vibra } from "../lib/vibra";
@@ -215,14 +216,15 @@ export default function TransactionModal({ workspace, member, existing, prefill,
     r.start();
   };
   useEffect(() => () => ricRef.current?.abort?.(), []);
-  const applicaSeVoceNota = () => {
+  const applicaSeVoceNota = () => applicaVoce(descrizione);
+  const applicaVoce = (voceDaApplicare) => {
     if (isEdit) return;
-    const query = descrizione.trim().toLowerCase();
+    const query = String(voceDaApplicare || "").trim().toLowerCase();
     const match = query && storicoVoci.find((v) => v.voce.toLowerCase() === query);
     if (match) { applicaStorico(match); return; }
     // Voce nuova: categoria (e metodo) della voce più simile, per parole in comune.
-    if (query && !categoriaSel) {
-      const simile = categoriaPerParole(descrizione, storicoVoci.filter((v) => v.tipo === tipo));
+    if (query && !statoRef.current.categoriaSel) {
+      const simile = categoriaPerParole(voceDaApplicare, storicoVoci.filter((v) => v.tipo === tipo));
       if (simile) {
         const gruppo = categorie.find((g) => g.macro === simile.macro);
         setCategoriaSel({ macro: simile.macro, micro: simile.micro, color: gruppo?.color || FALLBACK_COLOR });
@@ -242,9 +244,32 @@ export default function TransactionModal({ workspace, member, existing, prefill,
   const importoNum = parseFloat(String(importo).replace(",", "."));
   const importoValido = importoNum > 0 && personaId;
 
+  // Lettura automatica dello scontrino: compila solo i campi ancora vuoti.
+  const [lettura, setLettura] = useState(null); // { stato: "leggo"|"fatto"|"errore", pct, esito }
+  const statoRef = useRef({});
+  statoRef.current = { importo, descrizione, categoriaSel };
+  const leggiScontrino = async (file) => {
+    setLettura({ stato: "leggo", pct: 0 });
+    try {
+      const esito = await leggiFotoScontrino(file, { oggi: todayLocal(), onAvanzamento: (p) => setLettura({ stato: "leggo", pct: p }) });
+      const { importo: imp, descrizione: desc } = statoRef.current;
+      if (esito.importo && !imp) setImporto(esito.importo.toFixed(2).replace(".", ","));
+      if (esito.data) setData(esito.data);
+      if (esito.negozio && !desc.trim()) {
+        setDescrizione(esito.negozio);
+        applicaVoce(esito.negozio);
+      }
+      setLettura({ stato: esito.importo || esito.negozio || esito.data ? "fatto" : "errore", esito });
+      if (esito.importo) vibra();
+    } catch {
+      setLettura({ stato: "errore" });
+    }
+  };
+
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!isEdit) leggiScontrino(file);
     setUploadingReceipt(true);
     setError("");
     const path = `${workspace.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
@@ -490,9 +515,18 @@ export default function TransactionModal({ workspace, member, existing, prefill,
             </div>
           ) : (
             <Button full icon={Camera} loading={uploadingReceipt} onClick={() => fileInputRef.current?.click()}>
-              {uploadingReceipt ? "Caricamento…" : "Fotografa o allega"}
+              {uploadingReceipt ? "Caricamento…" : isEdit ? "Fotografa o allega" : "Fotografa: lo leggo io"}
             </Button>
           )}
+          {lettura?.stato === "leggo" && (
+            <Hint style={{ marginTop: 8 }}>Leggo lo scontrino… {Math.round((lettura.pct || 0) * 100)}%{!lettura.pct ? " (la prima volta scarico il necessario, un attimo)" : ""}</Hint>
+          )}
+          {lettura?.stato === "fatto" && (
+            <Hint tone="ok" style={{ marginTop: 8 }}>
+              Letto: {[lettura.esito.importo ? euroPlain(lettura.esito.importo) : null, lettura.esito.data ? dataBreve(lettura.esito.data) : null, lettura.esito.negozio].filter(Boolean).join(" · ")}. Controlla prima di salvare.
+            </Hint>
+          )}
+          {lettura?.stato === "errore" && <Hint style={{ marginTop: 8 }}>Non riesco a leggerlo bene: compila a mano, lo scontrino resta allegato.</Hint>}
         </Field>
       </fieldset>
 
