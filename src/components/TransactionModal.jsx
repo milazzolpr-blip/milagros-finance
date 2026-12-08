@@ -10,7 +10,7 @@ import { METODI_PAGAMENTO, normalizzaMetodo } from "../lib/metodiPagamento";
 import { checkBudgetAlerts, testoAvviso } from "../lib/checkBudgetAlerts";
 import { currentMonthLocal, addDaysISO } from "../lib/date";
 import { notificaAltriMembri } from "../lib/notificaAltriMembri";
-import { abitudiniVoci, scorciatoie, interpretaDettatura } from "../lib/inserimentoRapido";
+import { abitudiniVoci, scorciatoie, interpretaDettatura, categoriaPerParole } from "../lib/inserimentoRapido";
 import { vibra } from "../lib/vibra";
 
 // Dettatura: disponibile su Chrome/Android e Safari/iOS recenti.
@@ -58,6 +58,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
     existing?.macro_categoria ? { macro: existing.macro_categoria, micro: existing.micro_categoria || null, color: FALLBACK_COLOR } : null
   );
   const [metodo, setMetodo] = useState(normalizzaMetodo(existing?.modalita));
+  const [categoriaProposta, setCategoriaProposta] = useState(null); // voce simile da cui è stata presa la categoria
   const [capitoloId, setCapitoloId] = useState(existing?.capitolo_id || null);
   const [detraibile, setDetraibile] = useState(existing?.detraibile || null);
   const detraibileToccato = useRef(!!existing); // su una spesa esistente non proponiamo nulla da soli
@@ -218,7 +219,17 @@ export default function TransactionModal({ workspace, member, existing, prefill,
     if (isEdit) return;
     const query = descrizione.trim().toLowerCase();
     const match = query && storicoVoci.find((v) => v.voce.toLowerCase() === query);
-    if (match) applicaStorico(match);
+    if (match) { applicaStorico(match); return; }
+    // Voce nuova: categoria (e metodo) della voce più simile, per parole in comune.
+    if (query && !categoriaSel) {
+      const simile = categoriaPerParole(descrizione, storicoVoci.filter((v) => v.tipo === tipo));
+      if (simile) {
+        const gruppo = categorie.find((g) => g.macro === simile.macro);
+        setCategoriaSel({ macro: simile.macro, micro: simile.micro, color: gruppo?.color || FALLBACK_COLOR });
+        if (simile.modalita && !metodo) setMetodo(simile.modalita);
+        setCategoriaProposta(simile.voce);
+      }
+    }
   };
 
   // Voce precompilata (es. dalla lista della spesa): appena lo storico è caricato, applica categoria e metodo.
@@ -406,8 +417,8 @@ export default function TransactionModal({ workspace, member, existing, prefill,
           </div>
         </Field>
 
-        <Field label="Categoria">
-          <CategoriaPicker categorie={categorie} piuUsate={piuUsate} value={categoriaSel} onChange={setCategoriaSel} loading={loadingRefs} />
+        <Field label="Categoria" hint={categoriaProposta ? `come "${categoriaProposta}"` : undefined}>
+          <CategoriaPicker categorie={categorie} piuUsate={piuUsate} value={categoriaSel} onChange={(c) => { setCategoriaProposta(null); setCategoriaSel(c); }} loading={loadingRefs} />
         </Field>
 
         <Field label={tipo === "uscita" ? "Chi ha pagato" : "Chi ha ricevuto"}>

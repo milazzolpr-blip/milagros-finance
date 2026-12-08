@@ -61,3 +61,35 @@ export function interpretaDettatura(testo, membri = [], oggi = null) {
   const voce = parole.join(" ");
   return { importo, voce: voce ? voce[0].toUpperCase() + voce.slice(1) : "", personaId, tipo, data };
 }
+
+// ---------- Categoria proposta per parole ----------
+const SENZA_ACCENTI = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+const PAROLE_NEUTRE = new Set(["della", "delle", "dello", "degli", "alla", "alle", "allo", "nella", "nelle", "con", "per", "spesa", "spese", "pagamento", "acquisto"]);
+export function paroleDi(testo) {
+  return SENZA_ACCENTI(String(testo || "").toLowerCase()).split(/[^a-z0-9]+/).filter((p) => p.length >= 4 && !PAROLE_NEUTRE.has(p) && !/^\d+$/.test(p));
+}
+
+/**
+ * Per una voce mai usata prima, la categoria più probabile guardando le parole in comune con
+ * le voci già usate (pesate per quante volte le avete usate). Es. "Farmacia comunale" → come "Farmacia".
+ * Restituisce l'abitudine più simile ({ macro, micro, modalita, … }) o null se non c'è un vincitore chiaro.
+ */
+export function categoriaPerParole(voce, abitudini) {
+  const parole = new Set(paroleDi(voce));
+  if (!parole.size) return null;
+  const punteggi = new Map(); // "macro|micro" → { punti, migliore }
+  abitudini.forEach((a) => {
+    if (!a.macro) return;
+    const comuni = paroleDi(a.voce).filter((p) => parole.has(p)).length;
+    if (!comuni) return;
+    const k = `${a.macro}|${a.micro || ""}`;
+    const prima = punteggi.get(k) || { punti: 0, migliore: a };
+    const punti = prima.punti + comuni * Math.log2(1 + (a.volte || 1));
+    punteggi.set(k, { punti, migliore: (a.volte || 0) > (prima.migliore.volte || 0) ? a : prima.migliore });
+  });
+  const ordinati = [...punteggi.values()].sort((x, y) => y.punti - x.punti);
+  if (!ordinati.length) return null;
+  // Serve un vincitore netto: se due categorie sono quasi pari, meglio non proporre nulla.
+  if (ordinati[1] && ordinati[1].punti > ordinati[0].punti * 0.7) return null;
+  return ordinati[0].migliore;
+}

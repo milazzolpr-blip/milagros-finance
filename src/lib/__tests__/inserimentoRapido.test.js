@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { abitudiniVoci, scorciatoie, interpretaDettatura } from "../inserimentoRapido";
+import { abitudiniVoci, scorciatoie, interpretaDettatura, categoriaPerParole } from "../inserimentoRapido";
 
 const membri = [{ id: "l", display_name: "Luca" }, { id: "g", display_name: "Giulia" }];
 
@@ -32,5 +32,24 @@ describe("abitudiniVoci e scorciatoie", () => {
   });
   it("propone solo voci ricorrenti e recenti", () => {
     expect(scorciatoie(abitudiniVoci(tx), "2026-12-01").map((x) => x.voce)).toEqual(["Bar"]);
+  });
+});
+
+describe("categoriaPerParole", () => {
+  const abitudini = [
+    { voce: "Farmacia", macro: "Salute", micro: "Farmaci", volte: 12, modalita: "Bancomat" },
+    { voce: "Farmacia Rossi", macro: "Salute", micro: "Farmaci", volte: 2 },
+    { voce: "Esselunga", macro: "Cibo", micro: "Supermercato", volte: 30 },
+    { voce: "Benzina Kadjar", macro: "Macchine", micro: "Benzina", volte: 20 },
+    { voce: "Benzina Panda", macro: "Macchine", micro: "Benzina Panda", volte: 19 },
+  ];
+  it("propone la categoria delle voci con parole in comune", () => {
+    expect(categoriaPerParole("Farmacia comunale", abitudini)).toMatchObject({ macro: "Salute", micro: "Farmaci", voce: "Farmacia" });
+    expect(categoriaPerParole("Esselunga viale Monza", abitudini)).toMatchObject({ micro: "Supermercato" });
+  });
+  it("tace se non c'è un vincitore chiaro o nessuna parola in comune", () => {
+    expect(categoriaPerParole("Benzina", abitudini)).toBeNull();
+    expect(categoriaPerParole("Cinema", abitudini)).toBeNull();
+    expect(categoriaPerParole("Bar", abitudini)).toBeNull();
   });
 });
