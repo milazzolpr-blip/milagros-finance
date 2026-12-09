@@ -5,6 +5,7 @@ import { C, euroPlain, todayLocal } from "../theme";
 import { Sheet } from "../components/ui";
 import { PageTitle, Segmented, TextInput, Field, Button, Hint, Notice, ListGroup, ListRow, Progress, AmountInput, Chips, EmptyState, Stat, SkeletonList } from "../components/ds";
 import CategoriaPicker from "../components/CategoriaPicker";
+import ImportaFileSheet from "../components/ImportaFileSheet";
 import { supabase } from "../lib/supabase";
 import { exportTransactionsCsv } from "../lib/exportCsv";
 import { fetchAllTransactions, invalidateTransactions } from "../lib/fetchAllTransactions";
@@ -111,7 +112,7 @@ export default function FinanzaCategorieTab() {
       {tab === "categorie" && <SchedaCategorie gruppi={gruppi} stat={stat} isAdmin={isAdmin} workspace={workspace} reload={load} showToast={showToast} />}
       {tab === "budget" && <SchedaBudget gruppi={gruppi} isAdmin={isAdmin} workspace={workspace} reload={load} showToast={showToast} tx={tx} />}
       {tab === "ricorrenti" && <SchedaRicorrenti ricorrenti={ricorrenti} gruppi={gruppi} members={members} member={member} isAdmin={isAdmin} workspace={workspace} reload={load} showToast={showToast} />}
-      {tab === "dati" && <SchedaDati categorie={categorie} members={members} isAdmin={isAdmin} isReader={isReader} workspace={workspace} />}
+      {tab === "dati" && <SchedaDati categorie={categorie} members={members} member={member} isAdmin={isAdmin} isReader={isReader} workspace={workspace} />}
     </div>
   );
 }
@@ -458,7 +459,8 @@ function RicorrenteSheet({ gruppi, members, member, workspace, onClose, onSaved,
 }
 
 /* ============================== DATI (import / export) ============================== */
-function SchedaDati({ categorie, members, isAdmin, isReader, workspace }) {
+function SchedaDati({ categorie, members, member, isAdmin, isReader, workspace }) {
+  const [importaFile, setImportaFile] = useState(false);
   const [excelPreview, setExcelPreview] = useState(null);
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState("");
@@ -523,10 +525,22 @@ function SchedaDati({ categorie, members, isAdmin, isReader, workspace }) {
           <ListRow icon={Download} color={C.sky} title="Esporta in CSV" subtitle="Tutti i movimenti in un'unica tabella" onClick={() => esporta("csv")} right={busy === "csv" ? "…" : null} />
         </ListGroup>
       )}
+      {!isReader && (
+        <>
+          <div style={{ fontSize: 15, fontWeight: 700, margin: "4px 4px 6px" }}>Importa</div>
+          <ListGroup style={{ marginBottom: 18 }}>
+            <ListRow icon={Upload} color={C.purple} title="Da un estratto conto o un'altra app" subtitle="CSV o Excel di qualunque banca: colonne riconosciute da sole, doppioni saltati" onClick={() => setImportaFile(true)} />
+          </ListGroup>
+          {importaFile && (
+            <ImportaFileSheet workspace={workspace} members={members} member={member} categorie={categorie}
+              onClose={() => setImportaFile(false)} onDone={(n) => { setImportaFile(false); setMsg(`Import completato: ${n} movimenti inseriti.`); }} />
+          )}
+        </>
+      )}
       {isAdmin && (
         <>
-          <div style={{ fontSize: 15, fontWeight: 700, margin: "4px 4px 6px" }}>Importa dal vostro Excel</div>
-          <Hint style={{ margin: "0 4px 10px" }}>Un foglio per mese con le colonne Data, Chi, Entrata, Uscita, Voce, Micro Categoria, Modalità. Prima vedete un'anteprima: nulla viene salvato finché non confermate.</Hint>
+          <div style={{ fontSize: 15, fontWeight: 700, margin: "4px 4px 6px" }}>Ripristina da un Excel di F.A.M.</div>
+          <Hint style={{ margin: "0 4px 10px" }}>Il file esportato qui sopra (un foglio per mese con le colonne Data, Chi, Entrata, Uscita, Voce, Micro Categoria, Modalità). Prima vedete un'anteprima: nulla viene salvato finché non confermate.</Hint>
           <input ref={fileInputRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={handleFileSelect} />
           {!excelPreview && <Button full icon={FileSpreadsheet} onClick={() => fileInputRef.current?.click()}>Scegli il file Excel</Button>}
           {excelPreview && (
