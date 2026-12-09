@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, Link } from "react-router-dom";
 import { LogOut, Sun, Moon, Palette, RefreshCw, Plus, SunMoon, Download } from "lucide-react";
 import { C, applyTheme, applyTextSize, getTextSize } from "../theme";
 import { Card } from "../components/ui";
@@ -181,7 +181,9 @@ function AccountCard({ user, signOut }) {
 
   return (
     <Card style={{ marginBottom: 28 }}>
-      <div className="text-xs" style={{ color: C.muted, marginBottom: 12 }}>Accedi come <strong style={{ color: C.text }}>{user.email}</strong></div>
+      <div className="text-xs" style={{ color: C.muted, marginBottom: 12 }}>
+        Accedi come <strong style={{ color: C.text }}>{user.email}</strong> · <Link to="/privacy" style={{ color: C.purple }}>Privacy</Link> · <Link to="/termini" style={{ color: C.purple }}>Termini</Link>
+      </div>
       {aperto !== "password" ? (
         <Button size="sm" variant="ghost" onClick={() => setAperto("password")} style={{ marginBottom: 6 }}>Cambia password</Button>
       ) : (

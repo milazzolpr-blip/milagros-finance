@@ -9,6 +9,7 @@ import FinanzaLayout from "./components/FinanzaLayout";
 import { C } from "./theme";
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
+const LegalePage = lazy(() => import("./pages/LegalePage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const CalendarioPage = lazy(() => import("./pages/CalendarioPage"));
 const AttivitaPage = lazy(() => import("./pages/AttivitaPage"));
@@ -47,6 +48,8 @@ export default function App() {
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/privacy" element={<LegalePage tipo="privacy" />} />
+            <Route path="/termini" element={<LegalePage tipo="termini" />} />
             <Route
               path="/app"
               element={

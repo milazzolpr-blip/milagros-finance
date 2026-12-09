@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { C } from "../theme";
 import { supabase } from "../lib/supabase";
@@ -101,12 +101,21 @@ export default function LoginPage() {
           {mode === "login" && (
             <Button variant="ghost" full onClick={() => cambia("reset")} style={{ marginTop: 6 }}>Password dimenticata?</Button>
           )}
+          {mode === "signup" && (
+            <div style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 10, lineHeight: 1.5 }}>
+              Creando l'account accetti i <Link to="/termini" style={{ color: C.purple }}>termini d'uso</Link> e confermi di aver letto l'<Link to="/privacy" style={{ color: C.purple }}>informativa sulla privacy</Link>.
+            </div>
+          )}
         </form>
 
         <Button variant="ghost" full style={{ marginTop: 12 }}
           onClick={() => cambia(mode === "reset" ? "login" : mode === "login" ? "signup" : "login")}>
           {mode === "reset" ? "Torna all'accesso" : mode === "login" ? "Non hai un account? Registrati" : "Hai già un account? Accedi"}
         </Button>
+        <div className="flex justify-center" style={{ gap: 16, fontSize: 12, marginTop: 8 }}>
+          <Link to="/privacy" style={{ color: C.muted }}>Privacy</Link>
+          <Link to="/termini" style={{ color: C.muted }}>Termini</Link>
+        </div>
       </div>
     </div>
   );
