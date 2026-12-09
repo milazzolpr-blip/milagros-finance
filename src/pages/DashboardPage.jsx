@@ -9,6 +9,8 @@ import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { calcolaCapacita } from "../lib/capacitaGiornaliera";
 import { caricaEntrateFisse } from "../lib/entrateFisse";
 import OrbitaGiorno from "../components/OrbitaGiorno";
+import InvitaCard from "../components/InvitaCard";
+import { useAuth } from "../contexts/AuthContext";
 import { currentMonthLocal, addMonthsToMonth, addDaysISO } from "../lib/date";
 
 const MODULO_COLOR = { calendario: C.violet, finanza: C.green, scadenze: C.amber, turni: C.sky, figli: C.orange, liste: C.fuchsia };
@@ -19,6 +21,7 @@ const addGiorni = addDaysISO;
 
 export default function DashboardPage() {
   const { workspace, member, refreshKey } = useOutletContext();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [nastroOggi, setNastroOggi] = useState([]);
@@ -235,6 +238,7 @@ export default function DashboardPage() {
         <SkeletonPage righe={3} />
       ) : (
         <>
+          <InvitaCard workspace={workspace} member={member} userId={user?.id} />
           <OrbitaGiorno
             impegni={moduli.calendario !== false ? nastroOggi.map((it) => ({ ...it, colore: MODULO_COLOR[it.tipo] })) : []}
             capacita={moduli.finanza !== false ? capacita : null}
