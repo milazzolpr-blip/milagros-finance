@@ -6,6 +6,8 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Arrivati dal link "password dimenticata": prima di tutto si sceglie la nuova password.
+  const [recupero, setRecupero] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -13,8 +15,9 @@ export function AuthProvider({ children }) {
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((evento, newSession) => {
       setSession(newSession);
+      if (evento === "PASSWORD_RECOVERY") setRecupero(true);
     });
 
     return () => listener.subscription.unsubscribe();
@@ -27,7 +30,7 @@ export function AuthProvider({ children }) {
     supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } },
+      options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin + "/app" },
     });
 
   const signOut = () => { try { localStorage.removeItem("milagros-memberships"); } catch { /* niente */ } return supabase.auth.signOut(); };
@@ -39,6 +42,8 @@ export function AuthProvider({ children }) {
     signIn,
     signUp,
     signOut,
+    recupero,
+    fineRecupero: () => setRecupero(false),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

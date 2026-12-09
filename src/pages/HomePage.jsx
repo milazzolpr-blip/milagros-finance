@@ -13,7 +13,8 @@ import GraficoMesi from "../components/GraficoMesi";
 import ElencoMovimentiSheet from "../components/ElencoMovimentiSheet";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
-import { calcolaCapacita } from "../lib/capacitaGiornaliera";
+import { calcolaCapacita, isEntrataStandard } from "../lib/capacitaGiornaliera";
+import { caricaEntrateFisse } from "../lib/entrateFisse";
 
 const currentMonthStr = () => currentMonthLocal();
 const prevMonthStr = () => addMonthsToMonth(currentMonthLocal(), -1);
@@ -55,6 +56,7 @@ export default function HomePage() {
   const [periodo, setPeriodo] = useState("mese"); // classifiche: "mese" | "sempre"
   const [elenco, setElenco] = useState(null); // { titolo, colore, filtro } → movimenti dietro un numero
   const [fissi, setFissi] = useState(null);
+  const [entrateFisse, setEntrateFisse] = useState(null);
   const [scadenzeSettimana, setScadenzeSettimana] = useState(null);
   const [nascosti, setNascosti] = useState(() => {
     try { return JSON.parse(localStorage.getItem(`fam-consigli-nascosti-${workspace?.id}`) || "{}"); } catch { return {}; }
@@ -65,18 +67,20 @@ export default function HomePage() {
     let cancelled = false;
 
     async function load() {
-      const [tx, prevTx, allTx, { data: mem }, { data: cats }] = await Promise.all([
+      const [tx, prevTx, allTx, { data: mem }, { data: cats }, fisse] = await Promise.all([
         fetchAllTransactions(workspace.id, { mese: currentMonthStr() }),
         fetchAllTransactions(workspace.id, { mese: prevMonthStr() }),
         fetchAllTransactions(workspace.id),
         supabase.from("workspace_members").select("id, display_name, colore").eq("workspace_id", workspace.id).eq("status", "active"),
         supabase.from("category_mappings").select("macro_categoria, monthly_limit, alert_thresholds_monthly").eq("workspace_id", workspace.id),
+        caricaEntrateFisse(workspace.id),
       ]);
 
       if (cancelled) return;
       setTransactions(tx || []);
       setPrevTransactions(prevTx || []);
       setAllTransactions(allTx || []);
+      setEntrateFisse(fisse);
       setMembers(mem || []);
 
       const budgetMap = {};
@@ -125,18 +129,10 @@ export default function HomePage() {
   const saldoComplessivo = entrateComplessive - speseComplessive;
 
   const recenti = transactions.slice(0, 5);
+  const isStandard = (t) => isEntrataStandard(t, entrateFisse);
 
-  // ---------- Metriche di spesa/capacità giornaliera (formule verificate contro il file Excel personale) ----------
-  // "Standard" = entrate ricorrenti riconosciute dal testo della voce (stipendio, assegno unico).
-  // Non usiamo categoria_entrata: nei dati reali importati da Base44 quel campo non è mai stato
-  // valorizzato, quindi si riconosce dal testo — copre "Stipendio Luca", "Stipendio Febbraio 2025",
-  // "Assegno Unico"/"Assegno unico", ecc. Tutto il resto (Vendite, Trovati, Rimborsi, lezioni
-  // occasionali...) è considerato non-standard.
-  const isStandard = (t) => {
-    if (t.tipo !== "entrata") return false;
-    const voce = (t.voce || "").toLowerCase();
-    return voce.includes("stipendio") || voce.includes("assegno unico");
-  };
+  // ---------- Metriche di spesa/capacità giornaliera ----------
+  // "Standard" = entrate fisse: le categorie segnate come fisse in Categorie (stipendi, pensioni, assegni).
 
   const meseCorrenteStr = currentMonthStr();
   const [annoCorr, mmCorr] = meseCorrenteStr.split("-").map(Number);
@@ -210,7 +206,7 @@ export default function HomePage() {
   // Base = media giornaliera storica delle entrate fisse (stipendi ecc.) × giorni del mese,
   // così non dipende da quando arriva lo stipendio. Se non ci sono entrate "standard", usa tutte le entrate.
   // Stesso calcolo del quadrante in Home (lib/capacitaGiornaliera.js), così i numeri coincidono.
-  const { baseGiornaliera, budgetMese, giorniRimanenti, residuoMese, perGiornoDaQui } = calcolaCapacita(allTransactions, todayLocal());
+  const { baseGiornaliera, budgetMese, giorniRimanenti, residuoMese, perGiornoDaQui } = calcolaCapacita(allTransactions, todayLocal(), entrateFisse);
 
   const handleEditDone = () => {
     setEditing(null);
@@ -336,7 +332,7 @@ export default function HomePage() {
               </button>
               {dettagliCapacita && (
                 <>
-                  <Hint style={{ marginBottom: 10 }}>Budget del mese = media giornaliera delle entrate fisse (stipendi, assegno unico) × giorni del mese. Le entrate occasionali non contano.</Hint>
+                  <Hint style={{ marginBottom: 10 }}>Budget del mese = media giornaliera delle entrate fisse × giorni del mese. Sono fisse le categorie di entrata segnate così in Finanza → Categorie (stipendi, pensioni, assegni); le entrate occasionali non contano.</Hint>
                   <TabellaDettagli righe={[
                     ["Spesa al giorno", spesaMediaMese, spesaMediaComplessiva, C.red],
                     ["Entrate al giorno", capacitaMese, capacitaComplessiva, C.green],

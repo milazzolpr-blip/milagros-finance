@@ -23,7 +23,7 @@ export const TIPO = Object.fromEntries(TIPI_DETRAZIONE.map((t) => [t.key, t]));
 
 const ANIMALI = /\b(can[ei]|gatt[oi]|animal[ei]|fido)\b/;
 const SPORT = /calcio|nuoto|piscina|danza|ballo|judo|karate|basket|pallavolo|volley|tennis|ginnastica|rugby|scherma|equitazione|atletica|sport/;
-const RAGAZZI = /scuola|figli|bambin|ragazz|\bnoah\b/;
+const RAGAZZI = /scuola|figli|bambin|ragazz/;
 // Cancelleria, libri e materiale non sono detraibili come spese di istruzione.
 const MATERIALE = /materiale|cancelleria|colla|quadern|penn[ae]|matit|zaino|astucc|libr[oi]|grembiul|divisa/;
 

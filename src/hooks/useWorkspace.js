@@ -63,31 +63,16 @@ export function useWorkspace() {
     try { localStorage.setItem(STORAGE_KEY, workspaceId); } catch (e) { /* pazienza */ }
   };
 
-  const createWorkspace = async (nome, scopo) => {
-    const { data: ws, error: wsError } = await supabase
-      .from("workspaces")
-      .insert({ nome, scopo, owner_user_id: user.id })
-      .select()
-      .single();
-    if (wsError) throw wsError;
-
-    const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
-    const displayName = profile?.full_name || user.email.split("@")[0];
-
-    const { error: memberError } = await supabase.from("workspace_members").insert({
-      workspace_id: ws.id,
-      user_id: user.id,
-      user_email: user.email,
-      display_name: displayName,
-      role: "admin",
-      colore: "#8b7cf6",
-      status: "active",
+  // Crea la casa sul server in un colpo solo: casa, chi la crea come amministratore, sezioni e categorie pronte.
+  const createWorkspace = async (nome, scopo, { nomeUtente, moduli, categorie = true } = {}) => {
+    const { data: wsId, error } = await supabase.rpc("crea_casa", {
+      p_nome: nome, p_scopo: scopo || "famiglia", p_nome_utente: nomeUtente || null,
+      p_moduli: moduli || null, p_categorie: categorie,
     });
-    if (memberError) throw memberError;
-
+    if (error) throw error;
     await load();
-    switchWorkspace(ws.id);
-    return ws;
+    switchWorkspace(wsId);
+    return { id: wsId };
   };
 
   const current = memberships.find((m) => m.workspace_id === currentId) || memberships[0] || null;

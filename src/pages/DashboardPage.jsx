@@ -7,6 +7,7 @@ import { dataBreve } from "../lib/date";
 import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { calcolaCapacita } from "../lib/capacitaGiornaliera";
+import { caricaEntrateFisse } from "../lib/entrateFisse";
 import OrbitaGiorno from "../components/OrbitaGiorno";
 import { currentMonthLocal, addMonthsToMonth, addDaysISO } from "../lib/date";
 
@@ -123,7 +124,8 @@ export default function DashboardPage() {
             fetchAllTransactions(workspace.id, { mese: currentMonthStr() }),
             fetchAllTransactions(workspace.id, { mese: addMonthsToMonth(currentMonthLocal(), -1) }),
             fetchAllTransactions(workspace.id),
-          ]).then(([tx, txPrev, txTutte]) => {
+            caricaEntrateFisse(workspace.id),
+          ]).then(([tx, txPrev, txTutte, fisse]) => {
             if (cancelled) return;
             const entrate = tx.filter((t) => t.tipo === "entrata").reduce((s, t) => s + Number(t.importo), 0);
             const spese = tx.filter((t) => t.tipo === "uscita").reduce((s, t) => s + Number(t.importo), 0);
@@ -136,7 +138,7 @@ export default function DashboardPage() {
             const entrateTutte = txTutte.filter((t) => t.tipo === "entrata").reduce((s, t) => s + Number(t.importo), 0);
             const speseTutte = txTutte.filter((t) => t.tipo === "uscita").reduce((s, t) => s + Number(t.importo), 0);
             setSaldoComplessivo(entrateTutte - speseTutte);
-            setCapacita(calcolaCapacita(txTutte, oggi));
+            setCapacita(calcolaCapacita(txTutte, oggi, fisse));
           })
         );
       }

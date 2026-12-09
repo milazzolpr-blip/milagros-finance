@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import NuovaPasswordScreen from "./components/NuovaPasswordScreen";
 import { ToastProvider } from "./contexts/ToastContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
@@ -31,10 +32,17 @@ function PageFallback() {
   );
 }
 
+// Dal link "password dimenticata" si sceglie subito la nuova password, prima di ogni altra pagina.
+function RecuperoPassword({ children }) {
+  const { recupero } = useAuth();
+  return recupero ? <NuovaPasswordScreen /> : children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
+        <RecuperoPassword>
         <BrowserRouter>
         <Suspense fallback={<PageFallback />}>
           <Routes>
@@ -68,6 +76,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
+        </RecuperoPassword>
       </ToastProvider>
     </AuthProvider>
   );

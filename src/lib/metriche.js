@@ -54,7 +54,7 @@ export function tassoRisparmio(tutte, oggi) {
 // sono libere, quindi ciò che non è riconosciuto finisce in "altro" e viene mostrato a parte.
 const NECESSITA = ["casa", "affitto", "mutuo", "bollett", "luce", "gas", "acqua", "condominio", "spesa", "supermercato", "alimentari",
   "cibo", "salute", "farmac", "medic", "dentist", "scuola", "asilo", "libri", "trasport", "macchin", "auto", "benzina", "gasolio",
-  "carburante", "assicura", "bollo", "tasse", "imposte", "f24", "telefon", "internet", "ricaric", "figli", "noah", "bambin", "pannolin", "cani", "veterinar"];
+  "carburante", "assicura", "bollo", "tasse", "imposte", "f24", "telefon", "internet", "ricaric", "figli", "bambin", "pannolin", "cani", "veterinar"];
 const DESIDERI = ["svago", "ristorant", "pizzeria", "bar", "caff", "aperitiv", "viagg", "vacanz", "regal", "abbigliament", "vestit",
   "shopping", "hobby", "sport", "palestra", "fumo", "sigarett", "svapo", "abbonament", "netflix", "spotify", "giochi", "cinema", "feste", "beneficenza", "amazon"];
 

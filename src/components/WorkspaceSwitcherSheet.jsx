@@ -6,8 +6,8 @@ import { Field, TextInput, Chips, Button, Notice, Hint, ListGroup, ListRow } fro
 
 const SCOPI = [
   { key: "famiglia", label: "Famiglia" },
-  { key: "business", label: "Attività / lavoro" },
-  { key: "gruppo", label: "Gruppo" },
+  { key: "coppia", label: "Coppia" },
+  { key: "coinquilini", label: "Coinquilini" },
   { key: "altro", label: "Altro" },
 ];
 

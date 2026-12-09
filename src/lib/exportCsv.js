@@ -30,7 +30,7 @@ export async function exportTransactionsCsv(workspaceId, membersById) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `milagros_export_${todayLocal()}.csv`;
+  a.download = `fam_export_${todayLocal()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

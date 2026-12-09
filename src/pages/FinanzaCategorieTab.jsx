@@ -90,8 +90,9 @@ export default function FinanzaCategorieTab() {
   const gruppi = useMemo(() => {
     const g = {};
     categorie.forEach((c) => {
-      const x = (g[c.macro_categoria] = g[c.macro_categoria] || { macro: c.macro_categoria, color: c.color || PALETTE[Object.keys(g).length % PALETTE.length], micro: [], limite: null });
+      const x = (g[c.macro_categoria] = g[c.macro_categoria] || { macro: c.macro_categoria, color: c.color || PALETTE[Object.keys(g).length % PALETTE.length], micro: [], fisse: [], limite: null });
       if (c.micro_categoria && !x.micro.includes(c.micro_categoria)) x.micro.push(c.micro_categoria);
+      if (c.micro_categoria && c.is_standard) x.fisse.push(c.micro_categoria);
       if (c.monthly_limit != null) x.limite = Math.max(x.limite || 0, Number(c.monthly_limit));
     });
     return Object.values(g).map((x) => ({ ...x, ...(stat.macro[x.macro] || { mese: 0, media: 0, totale: 0 }) }))
@@ -201,6 +202,16 @@ function GruppoSheet({ gruppo, stat, isAdmin, workspace, gruppi, onClose, reload
   };
 
   const voci = gruppo.micro.map((m) => ({ nome: m, ...(stat.micro[`${gruppo.macro}|${m}`] || { volte: 0, tre: 0 }) })).sort((a, b) => b.tre - a.tre || b.volte - a.volte);
+  // Gruppi di entrate: ogni voce si può segnare come "fissa" (conta per la capacità di spesa).
+  const diEntrate = /entrat|reddit|stipend/i.test(gruppo.macro) || gruppo.fisse.length > 0;
+  const [fisse, setFisse] = useState(gruppo.fisse);
+  const cambiaFissa = async (m) => {
+    const nuova = !fisse.includes(m);
+    const { error } = await supabase.from("category_mappings").update({ is_standard: nuova }).eq("workspace_id", workspace.id).eq("macro_categoria", gruppo.macro).eq("micro_categoria", m);
+    if (error) { showToast("Non riuscito: " + error.message, "error"); return; }
+    setFisse((f) => (nuova ? [...f, m] : f.filter((x) => x !== m)));
+    showToast(nuova ? `"${m}" conta come entrata fissa` : `"${m}" non è più un'entrata fissa`);
+  };
 
   return (
     <Sheet title={gruppo.macro} onClose={onClose}>
@@ -209,10 +220,13 @@ function GruppoSheet({ gruppo, stat, isAdmin, workspace, gruppi, onClose, reload
         <Stat label="Media al mese" value={euroPlain(gruppo.media)} sub="ultimi 3 mesi" />
       </div>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>Voci</div>
+      {diEntrate && isAdmin && <Hint style={{ marginBottom: 8 }}>Tocca una voce per segnarla come entrata fissa (stipendio, pensione, assegno): solo queste contano per calcolare quanto potete spendere al giorno.</Hint>}
       <ListGroup style={{ marginBottom: 12 }}>
         {voci.length === 0 && <Hint style={{ padding: 10 }}>Nessuna voce: il gruppo si usa da solo.</Hint>}
         {voci.map((v) => (
-          <ListRow key={v.nome} title={v.nome} subtitle={v.volte ? `${v.volte} movimenti · ${euroPlain(v.tre / 3)} al mese` : "Mai usata"}
+          <ListRow key={v.nome} title={v.nome}
+            subtitle={`${diEntrate && fisse.includes(v.nome) ? "Entrata fissa · " : ""}${v.volte ? `${v.volte} movimenti · ${euroPlain(v.tre / 3)} al mese` : "Mai usata"}`}
+            onClick={isAdmin && diEntrate ? () => cambiaFissa(v.nome) : undefined} chevron={false}
             right={isAdmin ? (daTogliere === v.nome
               ? <Button size="sm" variant="danger-solid" onClick={() => togliVoce(v.nome)}>Togli</Button>
               : <button onClick={() => togliVoce(v.nome)} aria-label={`Togli ${v.nome}`} style={{ width: 40, height: 40, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={17} style={{ color: C.muted }} /></button>) : null} />
@@ -471,7 +485,7 @@ function SchedaDati({ categorie, members, isAdmin, isReader, workspace }) {
     setImporting(true); setMsg("");
     const rows = excelPreview.transazioni.filter((t) => t.member_id).map((t) => ({
       workspace_id: workspace.id, member_id: t.member_id, date: t.date, mese: t.date.slice(0, 7), tipo: t.tipo, importo: t.importo,
-      voce: t.voce, micro_categoria: t.micro_categoria, macro_categoria: t.macro_categoria, modalita: t.modalita, note: "Importato da Excel personale",
+      voce: t.voce, micro_categoria: t.micro_categoria, macro_categoria: t.macro_categoria, modalita: t.modalita, note: "Importato da Excel",
     }));
     let inserite = 0;
     for (let i = 0; i < rows.length; i += 500) {
@@ -493,7 +507,7 @@ function SchedaDati({ categorie, members, isAdmin, isReader, workspace }) {
       } else {
         const tx = await fetchAllTransactions(workspace.id);
         const { exportFinanzaToExcel, downloadWorkbook } = await caricaExcel();
-        downloadWorkbook(exportFinanzaToExcel(tx, membersById), `milagros_finanza_export_${todayLocal()}.xlsx`);
+        downloadWorkbook(exportFinanzaToExcel(tx, membersById), `fam_finanza_export_${todayLocal()}.xlsx`);
         setMsg(`${tx.length} movimenti esportati in Excel.`);
       }
     } catch (err) { setMsg("Export fallito: " + err.message); }

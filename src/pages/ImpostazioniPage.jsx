@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { LogOut, Sun, Moon, Palette, RefreshCw, Plus, SunMoon, Download } from "lucide-react";
 import { C, applyTheme, applyTextSize, getTextSize } from "../theme";
 import { Card } from "../components/ui";
-import { PageTitle, SectionHeader, ListRow, SkeletonList, Segmented, Button } from "../components/ds";
+import { PageTitle, SectionHeader, ListRow, SkeletonList, Segmented, Button, TextInput } from "../components/ds";
 import { raccogliBackup, csvMovimenti, scaricaFile } from "../lib/backup";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
@@ -117,7 +117,103 @@ export default function ImpostazioniPage() {
           <BackupCard workspace={workspace} />
         </>
       )}
+
+      {user && (
+        <>
+          <SezioneLabel>Account</SezioneLabel>
+          <AccountCard user={user} signOut={signOut} />
+        </>
+      )}
     </div>
+  );
+}
+
+/** Cambio password ed eliminazione dell'account (richiesta da App Store e Google Play). */
+function AccountCard({ user, signOut }) {
+  const showToast = useToast();
+  const [aperto, setAperto] = useState(null); // "password" | "elimina"
+  const [password, setPassword] = useState("");
+  const [conferma, setConferma] = useState("");
+  const [lavoro, setLavoro] = useState(false);
+  const [riepilogo, setRiepilogo] = useState(null);
+
+  // Prima di eliminare: in quali case si è da soli (verranno eliminate) e in quali no (si esce).
+  useEffect(() => {
+    if (aperto !== "elimina") return;
+    supabase.from("workspace_members").select("workspace_id, workspaces(nome)").eq("user_id", user.id).eq("status", "active").then(async ({ data }) => {
+      const righe = await Promise.all((data || []).map(async (m) => {
+        const { count } = await supabase.from("workspace_members").select("id", { count: "exact", head: true })
+          .eq("workspace_id", m.workspace_id).eq("status", "active").not("user_id", "is", null);
+        return { nome: m.workspaces?.nome || "Casa", sola: (count || 0) <= 1 };
+      }));
+      setRiepilogo(righe);
+    });
+  }, [aperto, user.id]);
+
+  const cambiaPassword = async () => {
+    if (password.length < 8) return;
+    setLavoro(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setLavoro(false);
+    if (error) { showToast(/weak|pwned|should be/i.test(error.message) ? "Password troppo semplice: scegline un'altra" : error.message, "error"); return; }
+    showToast("Password cambiata");
+    setPassword("");
+    setAperto(null);
+  };
+
+  const elimina = async () => {
+    if (conferma !== "ELIMINA") return;
+    setLavoro(true);
+    const { data, error } = await supabase.functions.invoke("elimina-account", { body: { conferma: "ELIMINA" } });
+    setLavoro(false);
+    if (error || !data?.ok) {
+      let msg = error?.message || data?.errore || "Eliminazione non riuscita";
+      try { msg = (await error?.context?.json())?.errore || msg; } catch { /* resta il messaggio generico */ }
+      showToast(msg, "error");
+      return;
+    }
+    try { localStorage.clear(); } catch { /* niente */ }
+    await signOut();
+  };
+
+  const soloIo = (riepilogo || []).filter((r) => r.sola);
+  const condivise = (riepilogo || []).filter((r) => !r.sola);
+
+  return (
+    <Card style={{ marginBottom: 28 }}>
+      <div className="text-xs" style={{ color: C.muted, marginBottom: 12 }}>Accedi come <strong style={{ color: C.text }}>{user.email}</strong></div>
+      {aperto !== "password" ? (
+        <Button size="sm" variant="ghost" onClick={() => setAperto("password")} style={{ marginBottom: 6 }}>Cambia password</Button>
+      ) : (
+        <div style={{ marginBottom: 14 }}>
+          <TextInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Nuova password (almeno 8 caratteri)" autoComplete="new-password" aria-label="Nuova password" />
+          <div className="flex" style={{ gap: 8, marginTop: 8 }}>
+            <Button size="sm" variant="ghost" onClick={() => { setAperto(null); setPassword(""); }}>Annulla</Button>
+            <Button size="sm" variant="primary" onClick={cambiaPassword} disabled={password.length < 8} loading={lavoro}>Salva</Button>
+          </div>
+        </div>
+      )}
+
+      {aperto !== "elimina" ? (
+        <Button size="sm" variant="danger" onClick={() => setAperto("elimina")}>Elimina l'account</Button>
+      ) : (
+        <div style={{ marginTop: 8, padding: 14, borderRadius: 16, border: `1px solid ${C.red}`, backgroundColor: C.redSoft }}>
+          <div className="text-sm font-medium" style={{ color: C.text, marginBottom: 6 }}>Eliminare l'account è definitivo.</div>
+          <div className="text-xs" style={{ color: C.muted, lineHeight: 1.55, marginBottom: 10 }}>
+            {!riepilogo ? "Controllo le tue case…" : <>
+              {soloIo.length > 0 && <>Verranno eliminate, con tutto quello che contengono: <strong style={{ color: C.text }}>{soloIo.map((r) => r.nome).join(", ")}</strong> (ci sei solo tu). </>}
+              {condivise.length > 0 && <>Uscirai da <strong style={{ color: C.text }}>{condivise.map((r) => r.nome).join(", ")}</strong>: i dati restano agli altri membri e il tuo nome resta sui movimenti passati. </>}
+              Se vuoi una copia, scarica prima il backup qui sopra.
+            </>}
+          </div>
+          <TextInput value={conferma} onChange={(e) => setConferma(e.target.value.toUpperCase())} placeholder="Scrivi ELIMINA per confermare" aria-label="Conferma eliminazione" autoCapitalize="characters" />
+          <div className="flex" style={{ gap: 8, marginTop: 8 }}>
+            <Button size="sm" variant="ghost" onClick={() => { setAperto(null); setConferma(""); }}>Annulla</Button>
+            <Button size="sm" variant="danger-solid" onClick={elimina} disabled={conferma !== "ELIMINA" || !riepilogo} loading={lavoro}>Elimina per sempre</Button>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 

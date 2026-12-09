@@ -35,10 +35,16 @@ export default function LoginPage() {
       return;
     }
 
-    const { error: authError } =
+    const { data, error: authError } =
       mode === "login" ? await signIn(email, password) : await signUp(email, password, fullName);
     setLoading(false);
-    if (authError) setError(authError.message);
+    if (authError) { setError(authError.message); return; }
+    // Registrazione con conferma dell'email: niente sessione finché non si apre il link.
+    if (mode === "signup" && !data?.session) {
+      setMode("login");
+      setPassword("");
+      setInfo(`Ti abbiamo mandato un'email a ${email}: apri il link per confermare l'indirizzo, poi accedi qui (guarda anche nello spam).`);
+    }
   };
 
   const titolo = mode === "login" ? "Bentornati" : mode === "signup" ? "Crea il tuo account" : "Reimposta la password";
@@ -66,17 +72,17 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 26, padding: 20 }}>
           {mode === "signup" && (
             <Field label="Nome">
-              <TextInput icon={User} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Luca Rossi" required autoComplete="name" />
+              <TextInput icon={User} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Mario Rossi" required autoComplete="name" />
             </Field>
           )}
           <Field label="Email">
             <TextInput icon={Mail} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@email.it" required autoComplete="email" inputMode="email" />
           </Field>
           {mode !== "reset" && (
-            <Field label="Password" hint={mode === "signup" ? "almeno 6 caratteri" : undefined}>
+            <Field label="Password" hint={mode === "signup" ? "almeno 8 caratteri" : undefined}>
               <div style={{ position: "relative" }}>
                 <TextInput icon={Lock} type={mostraPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
-                  required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} style={{ paddingRight: 52 }} />
+                  required minLength={mode === "signup" ? 8 : 6} autoComplete={mode === "login" ? "current-password" : "new-password"} style={{ paddingRight: 52 }} />
                 <button type="button" onClick={() => setMostraPassword((v) => !v)} aria-label={mostraPassword ? "Nascondi password" : "Mostra password"}
                   style={{ position: "absolute", right: 4, top: 3, width: 44, height: 44, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   {mostraPassword ? <EyeOff size={18} style={{ color: C.muted }} /> : <Eye size={18} style={{ color: C.muted }} />}
@@ -112,7 +118,8 @@ function traduciErrore(msg) {
   if (m.includes("invalid login")) return "Email o password non corrette.";
   if (m.includes("email not confirmed")) return "Conferma prima l'email: trovi il link nella posta (guarda anche nello spam).";
   if (m.includes("already registered") || m.includes("already exists")) return "Esiste già un account con questa email: prova ad accedere.";
-  if (m.includes("password should be")) return "La password deve avere almeno 6 caratteri.";
+  if (m.includes("password should be")) return "La password è troppo corta o troppo semplice: usane una di almeno 8 caratteri.";
+  if (m.includes("weak") || m.includes("pwned")) return "Questa password è troppo facile da indovinare: scegline un'altra.";
   if (m.includes("rate limit") || m.includes("too many")) return "Troppi tentativi: aspetta qualche minuto e riprova.";
   if (m.includes("network") || m.includes("fetch")) return "Connessione assente: controlla internet e riprova.";
   return msg;

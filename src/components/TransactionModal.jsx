@@ -423,7 +423,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
           </div>
         )}
         {(ascolto || dettato) && !existing && (
-          <Hint style={{ marginBottom: 10 }}>{ascolto && !dettato ? "Dite per esempio: «12 euro e 50 supermercato Luca»" : `«${dettato}»`}</Hint>
+          <Hint style={{ marginBottom: 10 }}>{ascolto && !dettato ? `Dite per esempio: «12 euro e 50 supermercato ${members.find((m) => m.id === personaId)?.display_name || "Anna"}»` : `«${dettato}»`}</Hint>
         )}
 
         <AmountInput value={importo} onChange={setImporto} tono={tipo} autoFocus={!isEdit && !readOnly} />

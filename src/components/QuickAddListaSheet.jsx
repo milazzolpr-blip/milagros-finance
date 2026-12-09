@@ -50,7 +50,7 @@ export default function QuickAddListaSheet({ workspace, onClose, onSaved }) {
             <Chips value={listaId} onChange={(k) => k && setListaId(k)} options={liste.map((l) => ({ key: l.id, label: l.nome, color: C.fuchsia }))} />
           </Field>
           <Field label="Cosa">
-            <TextInput value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Latte, regalo per Noah…" autoFocus onKeyDown={(e) => e.key === "Enter" && handleSave()} />
+            <TextInput value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Latte, regalo per la nonna…" autoFocus onKeyDown={(e) => e.key === "Enter" && handleSave()} />
           </Field>
           <Field label="Dove" hint="facoltativo">
             <TextInput icon={MapPin} value={luogo} onChange={(e) => setLuogo(e.target.value)} placeholder="Esselunga, farmacia" onKeyDown={(e) => e.key === "Enter" && handleSave()} />
