@@ -1,6 +1,6 @@
 // Backup della casa: tutti i dati in un file JSON, e i movimenti anche in CSV per Excel.
 import { supabase } from "./supabase";
-import { fetchAllTransactions } from "./fetchAllTransactions";
+import { scaricaTutte } from "./fetchAllTransactions";
 
 // Tabelle della casa con workspace_id. Liste e obiettivi si portano dietro le loro righe.
 const TABELLE_CASA = ["scadenze", "eventi_generici", "turni_assegnati", "aziende", "turni_suggeriti", "entita_familiari", "entita_attivita",
@@ -21,7 +21,7 @@ export function csvMovimenti(movimenti, nomi = {}) {
 export async function raccogliBackup(workspace) {
   const ws = workspace.id;
   const [movimenti, membri, ...altre] = await Promise.all([
-    fetchAllTransactions(ws),
+    scaricaTutte(ws, { colonne: "*" }), // il backup tiene ogni colonna
     supabase.from("workspace_members").select("id, display_name, colore, role, status").eq("workspace_id", ws),
     ...TABELLE_CASA.map((t) => supabase.from(t).select("*").eq("workspace_id", ws)),
   ]);

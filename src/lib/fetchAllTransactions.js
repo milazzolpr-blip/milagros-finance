@@ -1,34 +1,44 @@
 import { supabase } from "./supabase";
 
-/**
- * Supabase limita ogni query a 1000 righe di default. Con migliaia di
- * transazioni, una query "semplice" ne restituisce solo le prime 1000.
- * Questo helper pagina automaticamente finché non ha letto tutto.
- */
-async function scaricaTutte(workspaceId) {
-  const PAGE_SIZE = 1000;
-  let all = [];
-  let from = 0;
+// Le colonne che servono alle pagine: niente codici interni ripetuti su ogni riga
+// (workspace_id, created_by, recurring_id, updated_at…), così il download pesa meno.
+const COLONNE_APP = "id, member_id, date, mese, tipo, importo, voce, micro_categoria, macro_categoria, modalita, capitolo_id, note, created_at, receipt_url, detraibile";
+const PAGINA = 1000;   // Supabase restituisce al massimo 1000 righe per richiesta
+const IN_PARALLELO = 4;
 
-  while (true) {
-    let query = supabase
-      .from("transactions")
-      .select("*")
-      .eq("workspace_id", workspaceId)
+/**
+ * Tutte le transazioni della casa, più recenti prima.
+ * Prima chiede quante sono, poi scarica le pagine da 1000 in parallelo (4 alla volta)
+ * invece che una dopo l'altra: con molti anni di dati il caricamento è molto più rapido.
+ * colonne: "*" per avere tutto (backup), altrimenti solo quelle usate dall'app.
+ */
+export async function scaricaTutte(workspaceId, { colonne = COLONNE_APP } = {}) {
+  const { count, error: errConto } = await supabase.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+  if (errConto) throw errConto;
+  const pagine = Math.max(1, Math.ceil((count || 0) / PAGINA));
+  const pagina = async (n) => {
+    const { data, error } = await supabase.from("transactions").select(colonne).eq("workspace_id", workspaceId)
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false }) // tiebreaker: senza di esso la paginazione puo' duplicare/saltare righe
-      .range(from, from + PAGE_SIZE - 1);
-
-    const { data, error } = await query;
+      .range(n * PAGINA, n * PAGINA + PAGINA - 1);
     if (error) throw error;
-
-    all = all.concat(data || []);
-    if (!data || data.length < PAGE_SIZE) break;
-    from += PAGE_SIZE;
+    return data || [];
+  };
+  const risultati = [];
+  for (let n = 0; n < pagine; n += IN_PARALLELO) {
+    const gruppo = Array.from({ length: Math.min(IN_PARALLELO, pagine - n) }, (_, k) => pagina(n + k));
+    risultati.push(...(await Promise.all(gruppo)));
   }
-
-  return all;
+  let tutte = risultati.flat();
+  // Se nel frattempo qualcuno ha aggiunto movimenti oltre il conteggio, prendiamo anche la coda.
+  if (tutte.length === pagine * PAGINA) {
+    let n = pagine;
+    for (;;) { const altre = await pagina(n++); tutte = tutte.concat(altre); if (altre.length < PAGINA) break; }
+  }
+  // Doppioni possibili se una riga si è spostata tra due pagine durante il download.
+  const visti = new Set();
+  return tutte.filter((t) => (visti.has(t.id) ? false : (visti.add(t.id), true)));
 }
 
 // ---------- Cache condivisa tra le pagine ----------

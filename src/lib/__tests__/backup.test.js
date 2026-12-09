@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../supabase", () => ({ supabase: {} }));
-vi.mock("../fetchAllTransactions", () => ({ fetchAllTransactions: () => [] }));
+vi.mock("../fetchAllTransactions", () => ({ scaricaTutte: () => [] }));
 import { csvMovimenti } from "../backup";
 
 describe("csvMovimenti", () => {
