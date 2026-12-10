@@ -55,7 +55,7 @@ export default function DetrazioniPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `spese-detraibili-${anno}.csv`;
+    a.download = `quadra-spese-detraibili-${anno}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -74,7 +74,7 @@ export default function DetrazioniPage() {
       table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #EEEBFC}
       th{color:#5F5A91;font-weight:600}.n{text-align:right;white-space:nowrap}small{color:#5F5A91}</style></head>
       <body><h1>Spese detraibili ${anno} · ${esc(workspace.nome || "")}</h1>
-      <p>${r.numero} spese per ${euroPlain(r.totale)} · elenco preparato con F.A.M. da verificare con il CAF.</p>${righe}</body></html>`);
+      <p>${r.numero} spese per ${euroPlain(r.totale)} · elenco preparato con Quadra da verificare con il CAF.</p>${righe}</body></html>`);
     w.document.close();
     w.focus();
     setTimeout(() => w.print(), 300);

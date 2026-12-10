@@ -76,7 +76,7 @@ export default function NotificationsSheet({ userId, onClose, onChanged }) {
       )}
       {push !== "attivo" && push !== "spento" && push && (
         <Hint style={{ marginTop: 14, textAlign: "center" }}>
-          {push === "ios-installa" ? "Su iPhone, per riceverle ad app chiusa, aggiungi F.A.M. alla schermata Home." : push === "bloccato" ? "Hai bloccato le notifiche per questo sito: riattivale dalle impostazioni del browser." : "Qui le notifiche compaiono quando apri l'app."}
+          {push === "ios-installa" ? "Su iPhone, per riceverle ad app chiusa, aggiungi Quadra alla schermata Home." : push === "bloccato" ? "Hai bloccato le notifiche per questo sito: riattivale dalle impostazioni del browser." : "Qui le notifiche compaiono quando apri l'app."}
         </Hint>
       )}
     </Sheet>

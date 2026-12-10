@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- Android "maskable": il segno sta nell'area sicura (cerchio centrale), lo sfondo arriva ai bordi. -->
+  <rect x="0" y="0" width="100" height="100" fill="#15123A"/>
+  <g transform="translate(14 14) scale(0.72)">
+    <path d="M19 45 L50 19 L81 45 Z" fill="#FF8A3D" stroke="#FF8A3D" stroke-width="7" stroke-linejoin="round"/>
+    <rect x="19" y="52" width="29" height="29" rx="7" fill="#5EE6B8"/>
+    <rect x="52" y="52" width="29" height="29" rx="7" fill="#9DB8FF"/>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 {
-  "name": "F.A.M. — Family App Manager",
-  "short_name": "F.A.M.",
-  "description": "Il gestionale familiare per organizzare finanze, calendario, attività e molto altro, insieme.",
+  "name": "Quadra",
+  "short_name": "Quadra",
+  "description": "La casa che quadra: spese, scadenze, calendario, liste e figli, condivisi con chi vive con te.",
   "start_url": "/app",
   "display": "standalone",
   "background_color": "#15123A",
@@ -63,5 +63,6 @@
         }
       ]
     }
-  ]
+  ],
+  "lang": "it"
 }

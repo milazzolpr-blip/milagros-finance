@@ -35,7 +35,7 @@ export async function raccogliBackup(workspace) {
   ]);
   dati.liste_articoli = articoli.data || [];
   dati.deposito_movimenti = versamenti.data || [];
-  return { app: "F.A.M.", versione: 1, creato: new Date().toISOString(), casa: { id: ws, nome: workspace.nome }, dati };
+  return { app: "Quadra", versione: 1, creato: new Date().toISOString(), casa: { id: ws, nome: workspace.nome }, dati };
 }
 
 /** Fa scaricare un file al browser. */

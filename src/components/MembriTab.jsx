@@ -85,7 +85,7 @@ export default function MembriTab({ workspace, currentUserId }) {
 
   // Condivide il codice con WhatsApp / Messaggi (menu del telefono); se non disponibile, lo copia.
   const handleShare = async (code) => {
-    const testo = `Entra nella nostra casa su F.A.M. con questo codice: ${code}`;
+    const testo = `Entra nella nostra casa su Quadra con questo codice: ${code}`;
     if (navigator.share) {
       try { await navigator.share({ text: testo }); return; } catch { /* annullato: si copia */ }
     }

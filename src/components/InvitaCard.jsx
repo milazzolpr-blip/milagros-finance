@@ -29,7 +29,7 @@ export default function InvitaCard({ workspace, member, userId }) {
   if (!visibile) return null;
 
   const chiudi = () => { try { localStorage.setItem(chiave, "1"); } catch { /* niente */ } setVisibile(false); };
-  const testo = (c) => `Entra nella nostra casa "${workspace.nome}" su F.A.M.: apri ${window.location.origin}/login, crea l'account e scegli "Ho un codice invito". Il codice è ${c}`;
+  const testo = (c) => `Entra nella nostra casa "${workspace.nome}" su Quadra: apri ${window.location.origin}/login, crea l'account e scegli "Ho un codice invito". Il codice è ${c}`;
 
   const crea = async () => {
     setLavoro(true);
@@ -41,7 +41,7 @@ export default function InvitaCard({ workspace, member, userId }) {
   };
   const condividi = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: "Invito a F.A.M.", text: testo(codice) }); return; } catch { /* annullato */ return; }
+      try { await navigator.share({ title: "Invito a Quadra", text: testo(codice) }); return; } catch { /* annullato */ return; }
     }
     copia();
   };

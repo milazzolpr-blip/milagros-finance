@@ -1,7 +1,8 @@
-// Service worker di F.A.M.: tiene una copia dell'app sul telefono, così si apre anche senza rete.
+// Service worker di Quadra: tiene una copia dell'app sul telefono, così si apre anche senza rete.
 // Le pagine si chiedono prima alla rete (sempre la versione nuova), i file dell'app (con l'hash nel nome)
 // si prendono dalla copia. I dati (Supabase, Google) non passano di qui.
-const CACHE = "fam-app-v1";
+// v2: nuove icone e nome Quadra (le vecchie copie si cancellano all'attivazione).
+const CACHE = "quadra-app-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.json", "/icon-192.png"])).then(() => self.skipWaiting()));
@@ -46,8 +47,8 @@ self.addEventListener("fetch", (event) => {
 // Le manda la funzione "invia-push" del server: { titolo, testo, url, tag }.
 self.addEventListener("push", (event) => {
   let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch { d = { titolo: "F.A.M.", testo: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(d.titolo || "F.A.M.", {
+  try { d = event.data ? event.data.json() : {}; } catch { d = { titolo: "Quadra", testo: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(d.titolo || "Quadra", {
     body: d.testo || "",
     icon: "/icon-192.png",
     badge: "/favicon-32.png",

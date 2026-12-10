@@ -55,16 +55,9 @@ export default function LoginPage() {
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px 16px" }}>
       <div style={{ width: "100%", maxWidth: 380 }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
-          {/* Il logo in orbita: richiama il quadrante della Home */}
-          <div style={{ position: "relative", width: 132, height: 132, margin: "0 auto 14px" }}>
-            <svg viewBox="0 0 132 132" width="132" height="132" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
-              <circle cx="66" cy="66" r="62" fill="none" stroke="var(--ring-track)" strokeWidth="6" />
-              <circle cx="66" cy="66" r="62" fill="none" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray="90 400" transform="rotate(-70 66 66)" />
-              <circle cx="66" cy="66" r="62" fill="none" stroke="var(--c-sky)" strokeWidth="6" strokeLinecap="round" strokeDasharray="40 400" transform="rotate(60 66 66)" />
-              <circle cx="66" cy="66" r="50" fill="none" stroke="var(--c-green)" strokeWidth="3" strokeLinecap="round" strokeDasharray="200 400" transform="rotate(-90 66 66)" opacity="0.8" />
-            </svg>
-            <img src="/icon-192.png" alt="" style={{ position: "absolute", left: 34, top: 34, width: 64, height: 64, borderRadius: 20 }} />
-          </div>
+          {/* Il marchio Quadra: la casa fatta di tessere, e il nome */}
+          <img src="/icon-512.png" alt="" style={{ width: 96, height: 96, borderRadius: 26, display: "block", margin: "0 auto 10px", boxShadow: "0 0 0 1px color-mix(in srgb, var(--text-c) 12%, transparent), 0 14px 36px rgba(5, 3, 22, 0.45)" }} />
+          <div className="display" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", color: C.muted, marginBottom: 18 }}>quadra</div>
           <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0 }}>{titolo}</h1>
           <p style={{ color: C.muted, fontSize: 15, margin: "6px auto 0", maxWidth: 300, lineHeight: 1.45 }}>{sottotitolo}</p>
         </div>

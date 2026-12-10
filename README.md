@@ -1,6 +1,20 @@
-# F.A.M. — Family App Manager
+# Quadra — la casa che quadra
 
 App di famiglia (PWA, React + Vite + Supabase) per finanza, calendario, turni, attività, liste e scadenze.
+Fino a dicembre 2026 si chiamava F.A.M.: alcune chiavi interne (`milagros-…`, `fam-…` in localStorage) restano così apposta, per non far perdere preferenze e accesso a chi la usa già.
+
+## Marchio
+
+I disegni sorgente sono in `brand/` (SVG, `viewBox` 100×100):
+
+- `quadra-icona.svg` — icona con angoli arrotondati (web, favicon);
+- `quadra-icona-piena.svg` — a tutto quadrato, per iPhone e store (gli angoli li arrotonda il sistema);
+- `quadra-icona-maschera.svg` — Android "maskable", segno nell'area sicura;
+- `quadra-logo.svg` — segno + nome in Unbounded Bold (per usi esterni, convertire il testo in tracciati);
+- `quadra-store-1024.png` — icona 1024×1024 per gli store (l'App Store la vuole senza trasparenza: da appiattire in fase di pubblicazione).
+
+Le icone in `public/` si rigenerano su macOS con `qlmanage -t -s <lato> -o <cartella> brand/<file>.svg`.
+Colori: Notte `#15123A`, Sole `#FF8A3D`, Menta `#5EE6B8`, Cielo `#9DB8FF`, Latte `#F3F1FF`. Caratteri: Unbounded (titoli, numeri) e Manrope (testi).
 
 ## Avvio locale
 

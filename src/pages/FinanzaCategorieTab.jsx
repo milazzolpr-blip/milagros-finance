@@ -509,7 +509,7 @@ function SchedaDati({ categorie, members, member, isAdmin, isReader, workspace }
       } else {
         const tx = await fetchAllTransactions(workspace.id);
         const { exportFinanzaToExcel, downloadWorkbook } = await caricaExcel();
-        downloadWorkbook(exportFinanzaToExcel(tx, membersById), `fam_finanza_export_${todayLocal()}.xlsx`);
+        downloadWorkbook(exportFinanzaToExcel(tx, membersById), `quadra_finanza_${todayLocal()}.xlsx`);
         setMsg(`${tx.length} movimenti esportati in Excel.`);
       }
     } catch (err) { setMsg("Export fallito: " + err.message); }
@@ -539,7 +539,7 @@ function SchedaDati({ categorie, members, member, isAdmin, isReader, workspace }
       )}
       {isAdmin && (
         <>
-          <div style={{ fontSize: 15, fontWeight: 700, margin: "4px 4px 6px" }}>Ripristina da un Excel di F.A.M.</div>
+          <div style={{ fontSize: 15, fontWeight: 700, margin: "4px 4px 6px" }}>Ripristina da un Excel di Quadra</div>
           <Hint style={{ margin: "0 4px 10px" }}>Il file esportato qui sopra (un foglio per mese con le colonne Data, Chi, Entrata, Uscita, Voce, Micro Categoria, Modalità). Prima vedete un'anteprima: nulla viene salvato finché non confermate.</Hint>
           <input ref={fileInputRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={handleFileSelect} />
           {!excelPreview && <Button full icon={FileSpreadsheet} onClick={() => fileInputRef.current?.click()}>Scegli il file Excel</Button>}

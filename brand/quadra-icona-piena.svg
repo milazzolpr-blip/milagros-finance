@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- Quadra a tutto quadrato: per iPhone (gli angoli li arrotonda il sistema) e App Store. -->
+  <rect x="0" y="0" width="100" height="100" fill="#15123A"/>
+  <path d="M19 45 L50 19 L81 45 Z" fill="#FF8A3D" stroke="#FF8A3D" stroke-width="7" stroke-linejoin="round"/>
+  <rect x="19" y="52" width="29" height="29" rx="7" fill="#5EE6B8"/>
+  <rect x="52" y="52" width="29" height="29" rx="7" fill="#9DB8FF"/>
+</svg>

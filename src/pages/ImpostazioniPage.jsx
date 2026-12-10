@@ -52,7 +52,7 @@ function NotifichePush() {
     attivo: "Arrivano anche ad app chiusa, su questo telefono.",
     spento: "Promemoria, riepiloghi e novità della casa, anche ad app chiusa.",
     bloccato: "Le hai bloccate per questo sito: riattivale dalle impostazioni del browser (lucchetto accanto all'indirizzo → Notifiche), poi torna qui.",
-    "ios-installa": "Su iPhone arrivano solo con l'app sulla schermata Home: in Safari tocca Condividi → Aggiungi alla schermata Home, apri F.A.M. da lì e torna qui.",
+    "ios-installa": "Su iPhone arrivano solo con l'app sulla schermata Home: in Safari tocca Condividi → Aggiungi alla schermata Home, apri Quadra da lì e torna qui.",
     "non-supportato": "Questo browser non le supporta. Su Android usa Chrome; su iPhone installa l'app sulla schermata Home.",
   };
   const puoAgire = stato === "attivo" || stato === "spento";
@@ -230,12 +230,12 @@ function BackupCard({ workspace }) {
     try {
       const b = await raccogliBackup(workspace);
       if (formato === "json") {
-        scaricaFile(`fam-${nomeFile}-${giorno}.json`, JSON.stringify(b, null, 2), "application/json");
+        scaricaFile(`quadra-backup-${nomeFile}-${giorno}.json`, JSON.stringify(b, null, 2), "application/json");
         const n = Object.values(b.dati).reduce((t, v) => t + v.length, 0);
         showToast(`Backup scaricato: ${n} elementi`);
       } else {
         const nomi = Object.fromEntries(b.dati.workspace_members.map((m) => [m.id, m.display_name]));
-        scaricaFile(`movimenti-${nomeFile}-${giorno}.csv`, "\ufeff" + csvMovimenti(b.dati.transactions, nomi), "text/csv;charset=utf-8");
+        scaricaFile(`quadra-movimenti-${nomeFile}-${giorno}.csv`, "\ufeff" + csvMovimenti(b.dati.transactions, nomi), "text/csv;charset=utf-8");
         showToast(`${b.dati.transactions.length} movimenti scaricati`);
       }
     } catch (e) {

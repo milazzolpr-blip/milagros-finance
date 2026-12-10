@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 100" width="840" height="200">
+  <!-- Logo orizzontale: segno + nome. Il nome è in Unbounded Bold: per usi fuori dall'app convertirlo in tracciati. -->
+  <rect x="0" y="0" width="100" height="100" rx="23" fill="#15123A"/>
+  <path d="M19 45 L50 19 L81 45 Z" fill="#FF8A3D" stroke="#FF8A3D" stroke-width="7" stroke-linejoin="round"/>
+  <rect x="19" y="52" width="29" height="29" rx="7" fill="#5EE6B8"/>
+  <rect x="52" y="52" width="29" height="29" rx="7" fill="#9DB8FF"/>
+  <text x="124" y="70" font-family="Unbounded, sans-serif" font-weight="700" font-size="56" letter-spacing="-1.5" fill="#15123A">quadra</text>
+</svg>
