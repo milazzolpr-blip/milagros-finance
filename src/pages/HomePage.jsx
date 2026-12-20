@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
-import { ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet } from "lucide-react";
+import { ChevronRight, TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarCheck, Wallet, Repeat } from "lucide-react";
 import { C, euro, euroPlain, todayLocal, meseLabelFull, tint } from "../theme";
 import { PageTitle, SectionHeader, Segmented, Progress, ListGroup, ListRow, Avatar, EmptyState, Hint, Carousel, Slide, Button, SkeletonPage, Importo } from "../components/ds";
 import { tassoRisparmio, regola503020, spesaMediaMensile, fondoEmergenza, proiezioneMese, anomalieCategorie, piccoleSpese, andamento, costiFissiMensili, suggerimenti, abitudiniSettimana, confrontoAnnoScorso, categorieInCalo, budgetARischio } from "../lib/metriche";
@@ -14,6 +14,7 @@ import ElencoMovimentiSheet from "../components/ElencoMovimentiSheet";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 import { meseDaProporre } from "../lib/riepilogoMese";
 import { calcolaCapacita, isEntrataStandard } from "../lib/capacitaGiornaliera";
+import { rilevaRicorrenti, riepilogoRadar } from "../lib/radar";
 import { caricaEntrateFisse } from "../lib/entrateFisse";
 
 const currentMonthStr = () => currentMonthLocal();
@@ -259,6 +260,7 @@ export default function HomePage() {
   const spesoOggi = txOggi.filter((t) => t.tipo === "uscita").reduce((x, t) => x + Number(t.importo), 0);
   const restaOggi = perGiornoDaQui - spesoOggi;
   const TONI = { allarme: C.red, attenzione: C.amber, info: C.sky, ok: C.green };
+  const radar = riepilogoRadar(rilevaRicorrenti(allTransactions, oggiStr), oggiStr);
   const nomeMeseBreve = nomeMese.split(" ")[0].toLowerCase();
 
   return (
@@ -444,6 +446,21 @@ export default function HomePage() {
           )}
 
           <RiepilogoCard onClick={() => setRiepilogoAperto(true)} />
+          {radar.attivi > 0 && (
+            <button type="button" onClick={() => navigate("/app/finanza/abbonamenti")} className="w-full flex items-center gap-3 text-left"
+              style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginBottom: 16, color: C.text }}>
+              <span style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: tint(C.violet, 0.16), display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Repeat size={18} style={{ color: C.violet }} />
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="block font-semibold" style={{ fontSize: 15 }}>Abbonamenti e bollette: {euroPlain(radar.alMese)} al mese</span>
+                <span className="block truncate" style={{ fontSize: 13, color: radar.aumentati ? C.amber : C.muted }}>
+                  {radar.aumentati ? `${radar.aumentati} ${radar.aumentati === 1 ? "è aumentato" : "sono aumentati"} · ` : ""}{radar.aBreve.length ? `in arrivo: ${radar.aBreve.map((r) => r.voce).join(", ")}` : `${radar.attivi} voci, ${euroPlain(radar.allAnno)} l'anno`}
+                </span>
+              </span>
+              <ChevronRight size={18} style={{ color: C.muted }} />
+            </button>
+          )}
 
           {/* ===== 4. Budget per categoria ===== */}
           {budgetList.length > 0 && (

@@ -8,6 +8,8 @@ import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { baseProiezione, proiezione, saldoAttuale, straordinarieDaScadenze, rischi as calcolaRischi, proveDiStress, quoteEntrate, ORIZZONTI } from "../lib/prospettive";
 import { costiFissiMensili } from "../lib/metriche";
 import { previsioneScadenze, ritmoRisparmio } from "../lib/scadenze";
+import { caricaEntrateFisse } from "../lib/entrateFisse";
+import Prossimi30 from "../components/Prossimi30";
 
 const LIVELLI = {
   alto: { colore: C.red, nome: "Rischio alto" },
@@ -36,17 +38,18 @@ export default function FuturoPage() {
     if (!workspace) return;
     let cancelled = false;
     (async () => {
-      const [tx, mem, sc, ric, conti] = await Promise.all([
+      const [tx, mem, sc, ric, conti, fisse] = await Promise.all([
         fetchAllTransactions(workspace.id),
         supabase.from("workspace_members").select("id, display_name").eq("workspace_id", workspace.id),
         supabase.from("scadenze").select("id, titolo, importo, data_scadenza, ricorrenza, stato").eq("workspace_id", workspace.id),
         supabase.from("recurring_categories").select("nome, importo, frequenza, status").eq("workspace_id", workspace.id),
         supabase.from("conti_deposito").select("id, nome, target_amount, target_date").eq("workspace_id", workspace.id),
+        caricaEntrateFisse(workspace.id),
       ]);
       const ids = (conti.data || []).map((c) => c.id);
       const mov = ids.length ? await supabase.from("deposito_movimenti").select("conto_id, importo, tipo, date").in("conto_id", ids) : { data: [] };
       if (cancelled) return;
-      setDati({ tx: tx || [], membri: mem.data || [], scadenze: sc.data || [], ricorrenti: ric.data || [], conti: conti.data || [], movimenti: mov.data || [] });
+      setDati({ tx: tx || [], membri: mem.data || [], scadenze: sc.data || [], ricorrenti: ric.data || [], conti: conti.data || [], movimenti: mov.data || [], fisse });
     })();
     return () => { cancelled = true; };
   }, [workspace, refreshKey]);
@@ -79,6 +82,7 @@ export default function FuturoPage() {
     return (
       <div>
         <PageTitle title="Futuro" subtitle="Proiezioni a 6, 12 e 24 mesi" />
+        {dati.tx.length > 0 && <Prossimi30 workspaceId={workspace.id} tx={dati.tx} scadenze={dati.scadenze} fisse={dati.fisse} oggi={oggi} />}
         <EmptyState icon={Telescope} title="Servono ancora un po' di mesi"
           text="Per fare previsioni serie servono almeno 3 mesi completi di spese ed entrate. Continuate a registrarle: questa pagina si accenderà da sola." />
       </div>
@@ -92,6 +96,10 @@ export default function FuturoPage() {
   return (
     <div>
       <PageTitle title="Futuro" subtitle={`Stime basate su ${base.mesi} mesi della vostra storia`} />
+
+      <Prossimi30 workspaceId={workspace.id} tx={dati.tx} scadenze={dati.scadenze} fisse={dati.fisse} oggi={oggi} />
+
+      <SectionHeader title="I prossimi mesi" color={C.purple} style={{ margin: "4px 0 12px" }} />
 
       <Segmented value={orizzonte} onChange={setOrizzonte} options={ORIZZONTI.map((n) => ({ key: n, label: `${n} mesi` }))} />
 

@@ -2,11 +2,26 @@ import React, { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { Header, BottomNav, Card, SectionLabel, PillTabs, Sheet } from "../components/ui";
 import OrbitaGiorno from "../components/OrbitaGiorno";
+import Prossimi30 from "../components/Prossimi30";
+import { chiaveCategoria } from "../lib/capacitaGiornaliera";
 import { C } from "../theme";
 import { Clock, Receipt, Baby, ChevronRight } from "lucide-react";
 
 // Pagina SOLO per sviluppo (/anteprima): mostra i componenti del tema con dati finti,
 // per controllare l'aspetto senza dover accedere. Non viene inclusa nella build di produzione.
+// Dati finti per i prossimi 30 giorni: stipendio il 27, abbonamenti mensili, spesa di tutti i giorni.
+const OGGI = new Date().toISOString().slice(0, 10);
+const giorno = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const TX_FINTI = [
+  ...[-150, -120, -90, -60, -30].map((n) => ({ tipo: "entrata", date: giorno(n).slice(0, 8) + "27", importo: 1800, macro_categoria: "Entrate", micro_categoria: "Stipendio", voce: "Stipendio" })),
+  ...[-150, -120, -90, -60, -30].map((n, i) => ({ tipo: "uscita", date: giorno(n + 3), importo: i < 4 ? 12.99 : 13.99, voce: "Netflix", micro_categoria: "Streaming" })),
+  ...[-150, -120, -90, -60, -30].map((n) => ({ tipo: "uscita", date: giorno(n + 8), importo: 21.96, voce: "Bolletta internet", micro_categoria: "Casa - Internet" })),
+  ...Array.from({ length: 80 }, (_, i) => ({ tipo: "uscita", date: giorno(-i), importo: 18 + (i % 5) * 4, voce: "Spesa", micro_categoria: "Supermercato" })),
+  { tipo: "entrata", date: giorno(-200), importo: 900, voce: "Saldo iniziale", micro_categoria: "Altro" },
+];
+const SCADENZE_FINTE = [{ titolo: "Rata condominio", importo: 146, data_scadenza: giorno(5), stato: "da_pagare" }];
+const FISSE_FINTE = new Set([chiaveCategoria("Entrate", "Stipendio")]);
+
 export default function Anteprima() {
   const [tab, setTab] = useState("mese");
   const [sheet, setSheet] = useState(false);
@@ -34,6 +49,8 @@ export default function Anteprima() {
             </button>
           ))}
         </div>
+        <div style={{ height: 20 }} />
+        <Prossimi30 workspaceId="anteprima" tx={TX_FINTI} scadenze={SCADENZE_FINTE} fisse={FISSE_FINTE} oggi={OGGI} />
         <SectionLabel color={C.green}>Uno sguardo d'insieme</SectionLabel>
         <PillTabs value={tab} onChange={setTab} options={[{ key: "mese", label: "Questo mese" }, { key: "sempre", label: "Da sempre" }]} />
         <Card eyebrow="Saldo del mese"><div className="display" style={{ fontSize: 24, fontWeight: 700, color: C.green }}>+ 1.284 €</div></Card>
