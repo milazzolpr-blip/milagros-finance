@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 
 // Le colonne che servono alle pagine: niente codici interni ripetuti su ogni riga
 // (workspace_id, created_by, recurring_id, updated_at…), così il download pesa meno.
-const COLONNE_APP = "id, member_id, date, mese, tipo, importo, voce, micro_categoria, macro_categoria, modalita, capitolo_id, note, created_at, receipt_url, detraibile";
+const COLONNE_APP = "id, member_id, date, mese, tipo, importo, voce, micro_categoria, macro_categoria, modalita, capitolo_id, note, created_at, receipt_url, detraibile, personale";
 const PAGINA = 1000;   // Supabase restituisce al massimo 1000 righe per richiesta
 const IN_PARALLELO = 4;
 

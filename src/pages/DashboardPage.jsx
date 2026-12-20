@@ -9,6 +9,7 @@ import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { calcolaCapacita } from "../lib/capacitaGiornaliera";
 import { caricaEntrateFisse } from "../lib/entrateFisse";
 import OrbitaGiorno from "../components/OrbitaGiorno";
+import ConflittiSettimana from "../components/ConflittiSettimana";
 import InvitaCard from "../components/InvitaCard";
 import { useAuth } from "../contexts/AuthContext";
 import { currentMonthLocal, addMonthsToMonth, addDaysISO } from "../lib/date";
@@ -20,7 +21,7 @@ const currentMonthStr = () => currentMonthLocal();
 const addGiorni = addDaysISO;
 
 export default function DashboardPage() {
-  const { workspace, member, refreshKey } = useOutletContext();
+  const { workspace, member, refreshKey, isReader } = useOutletContext();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -273,6 +274,8 @@ export default function DashboardPage() {
               })}
             </div>
           )}
+
+          {moduli.calendario !== false && <ConflittiSettimana workspace={workspace} moduli={moduli} refreshKey={refreshKey} readOnly={isReader} />}
 
           {/* ---------- La settimana ---------- */}
           {moduli.calendario !== false && (

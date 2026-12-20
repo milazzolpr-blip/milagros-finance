@@ -65,6 +65,9 @@ export default function TransactionModal({ workspace, member, existing, prefill,
   const detraibileToccato = useRef(!!existing); // su una spesa esistente non proponiamo nulla da soli
   const detraibileProposto = useRef(false);
   const [usaCapitolo, setUsaCapitolo] = useState(!!existing?.capitolo_id);
+  // Conti tra voi: se la casa divide le spese, una spesa può essere "solo mia" (non si divide).
+  const [personale, setPersonale] = useState(!!existing?.personale);
+  const [divisioneAttiva, setDivisioneAttiva] = useState(false);
   const [data, setData] = useState(existing?.date || defaultDate || todayLocal());
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -75,6 +78,14 @@ export default function TransactionModal({ workspace, member, existing, prefill,
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!workspace) return;
+    let annullato = false;
+    supabase.from("divisione_spese").select("workspace_id").eq("workspace_id", workspace.id).maybeSingle()
+      .then(({ data }) => { if (!annullato) setDivisioneAttiva(!!data); });
+    return () => { annullato = true; };
+  }, [workspace]);
 
   useEffect(() => {
     if (!workspace) return;
@@ -314,6 +325,7 @@ export default function TransactionModal({ workspace, member, existing, prefill,
       capitolo_id: capitoloId,
       receipt_url: receiptPath,
       detraibile: tipo === "uscita" ? detraibile : null,
+      personale: tipo === "uscita" && divisioneAttiva ? personale : !!existing?.personale && tipo === "uscita",
     };
 
     const result = isEdit
@@ -488,6 +500,13 @@ export default function TransactionModal({ workspace, member, existing, prefill,
               <Hint tone="warning" style={{ marginTop: 6 }}>{avvisoTracciabilita({ detraibile, modalita: METODI.find((m) => m.key === metodo)?.label || metodo, voce: descrizione, micro_categoria: categoriaSel?.micro })}</Hint>
             )}
           </Field>
+        )}
+
+        {tipo === "uscita" && divisioneAttiva && (
+          <div style={{ marginBottom: 12 }}>
+            <Toggle checked={personale} onChange={setPersonale} label="Solo mia, non si divide"
+              hint={personale ? "Non entra nei conti tra voi" : "Si divide con gli altri secondo le quote"} />
+          </div>
         )}
 
         {capitoli.length > 0 && (

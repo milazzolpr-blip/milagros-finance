@@ -6,6 +6,7 @@ const SUB_NAV = [
   { path: "/app/finanza", label: "Home" },
   { path: "/app/finanza/futuro", label: "Futuro" },
   { path: "/app/finanza/abbonamenti", label: "Abbonamenti" },
+  { path: "/app/finanza/tra-voi", label: "Tra voi" },
   { path: "/app/finanza/mesi", label: "Mesi" },
   { path: "/app/finanza/capitoli", label: "Capitoli" },
   { path: "/app/finanza/storico", label: "Storico" },
