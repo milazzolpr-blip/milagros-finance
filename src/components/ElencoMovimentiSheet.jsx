@@ -23,10 +23,12 @@ export default function ElencoMovimentiSheet({ workspace, titolo, sottotitolo, m
   return (
     <Sheet onClose={onClose} title={titolo}>
       <div style={{ marginBottom: 14 }}>
-        <Importo valore={-uscite} size={30} color={uscite ? colore : C.text} />
+        {uscite === 0 && entrate > 0
+          ? <Importo valore={entrate} size={30} color={C.green} />
+          : <Importo valore={-uscite} size={30} color={uscite ? colore : C.text} />}
         <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>
           {movimenti.length} {movimenti.length === 1 ? "movimento" : "movimenti"}{sottotitolo ? ` · ${sottotitolo}` : ""}
-          {entrate > 0 && <> · <span style={{ color: C.green, fontWeight: 700 }}>entrate +{entrate.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span></>}
+          {entrate > 0 && uscite > 0 && <> · <span style={{ color: C.green, fontWeight: 700 }}>entrate +{entrate.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span></>}
         </div>
       </div>
       {movimenti.length === 0 ? (

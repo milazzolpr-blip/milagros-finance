@@ -20,19 +20,20 @@ const fraGiorni = (oggi, d) => Math.round((Date.parse(d) - Date.parse(oggi)) / 8
  * Quanto costano al mese e all'anno, quando arriva il prossimo addebito, quali sono aumentate
  * e quali non si vedono da un po' (forse disdette).
  */
-export default function AbbonamentiPage() {
+export default function AbbonamentiPage({ inline = false, tx: txDato = null }) {
   const { workspace, refreshKey, isReader } = useOutletContext();
   const oggi = todayLocal();
-  const [tx, setTx] = useState(null);
+  const [txLocale, setTx] = useState(null);
+  const tx = txDato ?? txLocale;
   const [aperto, setAperto] = useState(null);
   const [mostraFermi, setMostraFermi] = useState(false);
 
   useEffect(() => {
-    if (!workspace) return;
+    if (!workspace || txDato) return;
     let annullato = false;
     fetchAllTransactions(workspace.id).then((d) => { if (!annullato) setTx(d || []); });
     return () => { annullato = true; };
-  }, [workspace, refreshKey]);
+  }, [workspace, refreshKey, txDato]);
 
   const ricorrenti = useMemo(() => (tx ? rilevaRicorrenti(tx, oggi) : []), [tx, oggi]);
   const tot = useMemo(() => riepilogoRadar(ricorrenti, oggi), [ricorrenti, oggi]);
@@ -50,7 +51,7 @@ export default function AbbonamentiPage() {
 
   return (
     <div>
-      <PageTitle title="Abbonamenti" subtitle="Abbonamenti e bollette, riconosciuti da soli" />
+      {!inline && <PageTitle title="Abbonamenti" subtitle="Abbonamenti e bollette, riconosciuti da soli" />}
 
       {ricorrenti.length === 0 ? (
         <EmptyState icon={Repeat} color={C.violet} title="Ancora nessun ricorrente"

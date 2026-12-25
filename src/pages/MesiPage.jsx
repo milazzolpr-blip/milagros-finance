@@ -7,6 +7,7 @@ import { supabase } from "../lib/supabase";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { daysInMonth } from "../lib/date";
 import MeseDetailSheet from "../components/MeseDetailSheet";
+import ElencoMovimentiSheet from "../components/ElencoMovimentiSheet";
 import RiepilogoMeseSheet from "../components/RiepilogoMeseSheet";
 
 const GIORNI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
@@ -118,7 +119,7 @@ export default function MesiPage() {
           {/* Barra dei mesi: un tocco per saltare, i colori dicono come è andato ciascuno */}
           <MesiStriscia mesi={mesi} attivo={indice ?? mesi.length - 1} onScegli={vaiAlMese} />
 
-          {sel && <DettagliMese key={sel.mese} mese={sel.mese} tx={tx} mesi={mesi} members={members} />}
+          {sel && <DettagliMese key={sel.mese} mese={sel.mese} tx={tx} mesi={mesi} members={members} workspace={workspace} isReader={isReader} onCambiata={() => bumpRefresh?.()} />}
 
           <Button full icon={List} onClick={() => setDettaglio(sel.mese)} style={{ marginTop: 4 }}>Tutti i movimenti di {meseLabelFull(sel.mese).split(" ")[0].toLowerCase()}</Button>
         </>
@@ -167,7 +168,20 @@ function MesiStriscia({ mesi, attivo, onScegli }) {
 }
 
 // Dettagli del mese scelto, in schede laterali.
-function DettagliMese({ mese, tx, mesi, members }) {
+// Una riga che si può toccare per vedere i movimenti dietro il numero.
+function Tocca({ onClick, children, etichetta, style }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={etichetta} className="w-full text-left"
+      style={{ display: "block", background: "none", border: "none", padding: 0, color: "inherit", ...style }}>
+      {children}
+    </button>
+  );
+}
+
+function DettagliMese({ mese, tx, mesi, members, workspace, isReader, onCambiata }) {
+  const [elenco, setElenco] = useState(null); // { titolo, colore, filtro }
+  const apri = (titolo, colore, filtro) => setElenco({ titolo, colore, filtro });
+  const delleCat = (c) => (t) => t.tipo === "uscita" && (t.macro_categoria || "Senza categoria") === c;
   const delMese = tx.filter((t) => t.mese === mese);
   const uscite = delMese.filter((t) => t.tipo === "uscita");
   const spese = uscite.reduce((x, t) => x + Number(t.importo), 0);
@@ -199,32 +213,42 @@ function DettagliMese({ mese, tx, mesi, members }) {
 
   const titoli = ["Categorie", "Rispetto alla media", "Giorni", ...(perPersona.length > 1 ? ["Persone"] : [])];
   return (
+    <>
     <Carousel label="Dettagli del mese" titoli={titoli}>
       <Slide titolo="Dove sono andati">
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 6 }}>
           {perCat.length === 0 && <Hint>Nessuna uscita.</Hint>}
           {perCat.slice(0, 5).map(([c, v], i) => (
-            <Progress key={c} value={v} max={spese || 1} color={PALETTE[i % PALETTE.length]} label={c} right={`${euroPlain(v)} · ${Math.round((v / (spese || 1)) * 100)}%`} />
+            <Tocca key={c} etichetta={`${c}: vedi i movimenti`} onClick={() => apri(c, PALETTE[i % PALETTE.length], delleCat(c))}>
+              <Progress value={v} max={spese || 1} color={PALETTE[i % PALETTE.length]} label={c} right={`${euroPlain(v)} · ${Math.round((v / (spese || 1)) * 100)}%`} />
+            </Tocca>
           ))}
+          {perCat.length > 0 && <Hint>Tocca una categoria per vedere i movimenti.</Hint>}
         </div>
       </Slide>
 
       <Slide titolo={`Rispetto alla media${precedenti.length ? ` di ${precedenti.length} mesi` : ""}`}>
         {!precedenti.length ? <Hint>È il primo mese con dati: niente da confrontare.</Hint> : (
           <>
+            <Tocca etichetta="Uscite del mese: vedi i movimenti" onClick={() => apri("Uscite", C.red, (t) => t.tipo === "uscita")}>
             <div className="flex justify-between" style={{ fontSize: 14, margin: "6px 0" }}>
               <span style={{ color: C.muted }}>Uscite</span>
               <span style={{ fontWeight: 700, color: spese > mediaUscite ? C.red : C.green }}>{spese > mediaUscite ? "+" : "−"}{euroPlain(Math.abs(spese - mediaUscite))} ({Math.round(((spese - mediaUscite) / (mediaUscite || 1)) * 100)}%)</span>
             </div>
+            </Tocca>
+            <Tocca etichetta="Entrate del mese: vedi i movimenti" onClick={() => apri("Entrate", C.green, (t) => t.tipo === "entrata")}>
             <div className="flex justify-between" style={{ fontSize: 14, margin: "6px 0 10px" }}>
               <span style={{ color: C.muted }}>Entrate</span>
               <span style={{ fontWeight: 700 }}>{euroPlain(delMese.filter((t) => t.tipo === "entrata").reduce((x, t) => x + Number(t.importo), 0))} <span style={{ color: C.muted, fontWeight: 500 }}>/ media {euroPlain(mediaEntrate)}</span></span>
             </div>
+            </Tocca>
             {scarti.map((x) => (
-              <div key={x.cat} className="flex justify-between items-center" style={{ fontSize: 14, padding: "5px 0", borderTop: `1px solid ${C.border}` }}>
-                <span className="flex items-center gap-1.5">{x.delta > 0 ? <TrendingUp size={15} style={{ color: C.red }} /> : <TrendingDown size={15} style={{ color: C.green }} />}{x.cat}</span>
-                <span style={{ fontWeight: 700, color: x.delta > 0 ? C.red : C.green }}>{x.delta > 0 ? "+" : "−"}{euroPlain(Math.abs(x.delta))}</span>
-              </div>
+              <Tocca key={x.cat} etichetta={`${x.cat}: vedi i movimenti`} onClick={() => apri(x.cat, x.delta > 0 ? C.red : C.green, delleCat(x.cat))}>
+                <div className="flex justify-between items-center" style={{ fontSize: 14, padding: "5px 0", borderTop: `1px solid ${C.border}` }}>
+                  <span className="flex items-center gap-1.5">{x.delta > 0 ? <TrendingUp size={15} style={{ color: C.red }} /> : <TrendingDown size={15} style={{ color: C.green }} />}{x.cat}</span>
+                  <span style={{ fontWeight: 700, color: x.delta > 0 ? C.red : C.green }}>{x.delta > 0 ? "+" : "−"}{euroPlain(Math.abs(x.delta))}</span>
+                </div>
+              </Tocca>
             ))}
           </>
         )}
@@ -234,26 +258,37 @@ function DettagliMese({ mese, tx, mesi, members }) {
         <div style={{ fontSize: 13, color: C.muted, margin: "4px 0 10px" }}>In media {euroPlain(spese / Math.max(1, giorniContati))} al giorno</div>
         {topGiorni.length === 0 && <Hint>Nessuna uscita.</Hint>}
         {topGiorni.map(([d, v], i) => (
-          <div key={d} className="flex justify-between" style={{ fontSize: 14, padding: "6px 0", borderTop: i ? `1px solid ${C.border}` : "none" }}>
-            <span>{GIORNI[new Date(d + "T00:00:00").getDay()]} {Number(d.slice(8, 10))}{i === 0 && <span style={{ color: C.amber, fontWeight: 700 }}> · il più caro</span>}</span>
-            <span style={{ fontWeight: 700, color: C.red }}>−{euroPlain(v)}</span>
-          </div>
+          <Tocca key={d} etichetta="Vedi i movimenti del giorno" onClick={() => apri(`${GIORNI[new Date(d + "T00:00:00").getDay()]} ${Number(d.slice(8, 10))}`, C.red, (t) => t.date === d)}>
+            <div className="flex justify-between" style={{ fontSize: 14, padding: "6px 0", borderTop: i ? `1px solid ${C.border}` : "none" }}>
+              <span>{GIORNI[new Date(d + "T00:00:00").getDay()]} {Number(d.slice(8, 10))}{i === 0 && <span style={{ color: C.amber, fontWeight: 700 }}> · il più caro</span>}</span>
+              <span style={{ fontWeight: 700, color: C.red }}>−{euroPlain(v)}</span>
+            </div>
+          </Tocca>
         ))}
       </Slide>
 
       {perPersona.length > 1 && (
         <Slide titolo="Persone">
           {perPersona.map((p) => (
-            <div key={p.id} className="flex items-center" style={{ gap: 12, margin: "10px 0" }}>
+            <Tocca key={p.id} etichetta={`${p.display_name}: vedi i movimenti`} onClick={() => apri(p.display_name, p.colore || C.purple, (t) => t.member_id === p.id)}>
+            <div className="flex items-center" style={{ gap: 12, margin: "10px 0" }}>
               <Avatar name={p.display_name} color={p.colore || C.purple} size={36} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="flex justify-between" style={{ fontSize: 15, fontWeight: 600 }}><span>{p.display_name}</span><span style={{ color: C.red }}>−{euroPlain(p.spese)}</span></div>
                 <div className="flex justify-between" style={{ fontSize: 13, color: C.muted }}><span>{spese ? Math.round((p.spese / spese) * 100) : 0}% delle uscite</span><span style={{ color: C.green }}>+{euroPlain(p.entrate)}</span></div>
               </div>
             </div>
+            </Tocca>
           ))}
         </Slide>
       )}
     </Carousel>
+    {elenco && (
+      <ElencoMovimentiSheet workspace={workspace} titolo={elenco.titolo} colore={elenco.colore} readOnly={isReader}
+        sottotitolo={meseLabelFull(mese).split(" ")[0].toLowerCase()}
+        movimenti={delMese.filter(elenco.filtro).sort((a, b) => (b.date || "").localeCompare(a.date || ""))}
+        onClose={() => setElenco(null)} onCambiata={onCambiata} />
+    )}
+    </>
   );
 }

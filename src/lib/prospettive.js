@@ -12,7 +12,7 @@ import { addMonthsToMonth } from "./date";
 import { mesiCompleti } from "./metriche";
 
 const num = (t) => Number(t.importo) || 0;
-export const ORIZZONTI = [6, 12, 24];
+export const ORIZZONTI = [3, 6, 12];
 const INFLAZIONE_ANNUA = 0.02;
 
 export function media(v) {

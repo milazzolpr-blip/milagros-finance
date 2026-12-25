@@ -282,7 +282,7 @@ export default function HomePage() {
                 {mesiStorici} {mesiStorici === 1 ? "mese" : "mesi"}{primaData ? ` dal ${dataBreve(primaData).toLowerCase()}` : ""}
                 {entrateComplessive > 0 && <> · messo da parte il <strong style={{ color: C.text }}>{Math.round((saldoComplessivo / entrateComplessive) * 100)}%</strong></>}
               </div>
-              <RigheTotali entrate={entrateComplessive} uscite={speseComplessive} />
+              <RigheTotali entrate={entrateComplessive} uscite={speseComplessive} onApri={(tipo, l, col) => setElenco({ titolo: l, colore: col, ambito: "sempre", filtro: (t) => t.tipo === tipo })} />
               <div className="flex justify-between" style={{ fontSize: 13, marginTop: 10, color: C.muted }}>
                 <span>Media al mese</span>
                 <span style={{ fontWeight: 700, color: saldoComplessivo >= 0 ? C.green : C.red }}>{euro(mesiStorici ? saldoComplessivo / mesiStorici : 0)}</span>
@@ -297,7 +297,7 @@ export default function HomePage() {
                   <span><strong style={{ color: deltaSaldo >= 0 ? C.green : C.red }}>{euro(deltaSaldo)}</strong> rispetto a {meseLabelFull(prevMonthStr()).split(" ")[0].toLowerCase()}</span>
                 </div>
               )}
-              <RigheTotali entrate={entrate} uscite={spese} />
+              <RigheTotali entrate={entrate} uscite={spese} onApri={(tipo, l, col) => setElenco({ titolo: l, colore: col, ambito: "mese", filtro: (t) => t.tipo === tipo })} />
               <div className="flex justify-between" style={{ fontSize: 13, marginTop: 10, color: C.muted }}>
                 <span>Previsto a fine mese</span>
                 <span style={{ fontWeight: 700, color: proiezione.saldoPrevisto >= 0 ? C.green : C.red }}>{euro(proiezione.saldoPrevisto)}</span>
@@ -305,12 +305,16 @@ export default function HomePage() {
             </Slide>
 
             <Slide titolo="Oggi" accento={restaOggi >= 0 ? C.sky : C.red}>
-              <div style={{ margin: "2px 0 4px" }}>
-                <Importo valore={-spesoOggi} size={34} color={spesoOggi ? C.red : C.text} senzaZeri={!spesoOggi} />
-              </div>
-              <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
-                spesi oggi in {txOggi.length} {txOggi.length === 1 ? "movimento" : "movimenti"}
-              </div>
+              <button type="button" onClick={() => txOggi.length > 0 && setElenco({ titolo: "Oggi", colore: C.red, ambito: "oggi", filtro: () => true })}
+                aria-label="Vedi i movimenti di oggi" className="w-full text-left"
+                style={{ display: "block", background: "none", border: "none", padding: 0, color: "inherit", cursor: txOggi.length ? "pointer" : "default" }}>
+                <div style={{ margin: "2px 0 4px" }}>
+                  <Importo valore={-spesoOggi} size={34} color={spesoOggi ? C.red : C.text} senzaZeri={!spesoOggi} />
+                </div>
+                <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>
+                  spesi oggi in {txOggi.length} {txOggi.length === 1 ? "movimento" : "movimenti"}{txOggi.length > 0 ? " · tocca per vederli" : ""}
+                </div>
+              </button>
               <Progress auto value={spesoOggi} max={Math.max(perGiornoDaQui, 0.01)} label="Budget di oggi" right={`${euroPlain(Math.max(perGiornoDaQui, 0))}`} />
               <div style={{ fontSize: 14, marginTop: 10, color: restaOggi >= 0 ? C.text : C.red, fontWeight: 600 }}>
                 {perGiornoDaQui <= 0 ? "Questo mese il budget è già finito." : restaOggi >= 0 ? `Puoi ancora spendere ${euroPlain(restaOggi)} oggi` : `Oggi sei oltre di ${euroPlain(-restaOggi)}`}
@@ -546,8 +550,8 @@ export default function HomePage() {
       )}
       {elenco && (
         <ElencoMovimentiSheet workspace={workspace} titolo={elenco.titolo} colore={elenco.colore} readOnly={isReader}
-          sottotitolo={daSempre ? "da sempre" : nomeMeseBreve}
-          movimenti={(daSempre ? allTransactions : txMeseCorrente).filter(elenco.filtro).sort((a, b) => (b.date || "").localeCompare(a.date || ""))}
+          sottotitolo={elenco.ambito === "oggi" ? "oggi" : (elenco.ambito ? elenco.ambito === "sempre" : daSempre) ? "da sempre" : nomeMeseBreve}
+          movimenti={(elenco.ambito === "oggi" ? txOggi : (elenco.ambito ? elenco.ambito === "sempre" : daSempre) ? allTransactions : txMeseCorrente).filter(elenco.filtro).sort((a, b) => (b.date || "").localeCompare(a.date || ""))}
           onClose={() => setElenco(null)} onCambiata={() => bumpRefresh?.()} />
       )}
       {editing && (
@@ -558,15 +562,20 @@ export default function HomePage() {
 }
 
 // Entrate e uscite in due righe a tutta larghezza: i numeri lunghi restano interi.
-function RigheTotali({ entrate, uscite }) {
+function RigheTotali({ entrate, uscite, onApri }) {
   return (
     <div style={{ backgroundColor: C.panel2, borderRadius: 16, padding: "4px 14px" }}>
-      {[["Entrate", entrate, C.green, "+"], ["Uscite", uscite, C.red, "−"]].map(([l, v, col, segno], i) => (
-        <div key={l} className="flex justify-between items-center" style={{ minHeight: 40, borderTop: i ? `1px solid ${C.border}` : "none", fontSize: 15 }}>
-          <span style={{ color: C.muted, fontWeight: 600 }}>{l}</span>
-          <span style={{ color: col, fontWeight: 800 }}>{segno}{euroPlain(v)}</span>
-        </div>
-      ))}
+      {[["Entrate", entrate, C.green, "+", "entrata"], ["Uscite", uscite, C.red, "−", "uscita"]].map(([l, v, col, segno, tipo], i) => {
+        const Tag = onApri ? "button" : "div";
+        return (
+          <Tag key={l} type={onApri ? "button" : undefined} onClick={onApri ? () => onApri(tipo, l, col) : undefined} aria-label={onApri ? `${l}: vedi i movimenti` : undefined}
+            className="flex justify-between items-center w-full text-left"
+            style={{ minHeight: 44, borderTop: i ? `1px solid ${C.border}` : "none", fontSize: 15, background: "none", borderLeft: "none", borderRight: "none", borderBottom: "none", padding: 0, color: "inherit" }}>
+            <span style={{ color: C.muted, fontWeight: 600 }}>{l}</span>
+            <span style={{ color: col, fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 4 }}>{segno}{euroPlain(v)}{onApri && <ChevronRight size={16} style={{ color: C.muted }} />}</span>
+          </Tag>
+        );
+      })}
     </div>
   );
 }

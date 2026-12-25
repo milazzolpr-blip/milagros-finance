@@ -10,6 +10,7 @@ import { costiFissiMensili } from "../lib/metriche";
 import { previsioneScadenze, ritmoRisparmio } from "../lib/scadenze";
 import { caricaEntrateFisse } from "../lib/entrateFisse";
 import Prossimi30 from "../components/Prossimi30";
+import AbbonamentiPage from "./AbbonamentiPage";
 
 const LIVELLI = {
   alto: { colore: C.red, nome: "Rischio alto" },
@@ -29,7 +30,9 @@ export default function FuturoPage() {
   const { workspace, refreshKey } = useOutletContext();
   const navigate = useNavigate();
   const [dati, setDati] = useState(null);
-  const [orizzonte, setOrizzonte] = useState(12);
+  // "30g" = prossimi 30 giorni giorno per giorno; un numero = quanti mesi guardare avanti.
+  const [vista, setVista] = useState("30g");
+  const orizzonte = vista === "30g" ? ORIZZONTI[0] : vista;
   const [extra, setExtra] = useState(0);
   const [metodo, setMetodo] = useState(false);
   const oggi = todayLocal();
@@ -81,7 +84,7 @@ export default function FuturoPage() {
   if (!calcoli.base) {
     return (
       <div>
-        <PageTitle title="Futuro" subtitle="Proiezioni a 6, 12 e 24 mesi" />
+        <PageTitle title="Futuro" subtitle="Proiezioni a 30 giorni, 3, 6 e 12 mesi" />
         {dati.tx.length > 0 && <Prossimi30 workspaceId={workspace.id} tx={dati.tx} scadenze={dati.scadenze} fisse={dati.fisse} oggi={oggi} />}
         <EmptyState icon={Telescope} title="Servono ancora un po' di mesi"
           text="Per fare previsioni serie servono almeno 3 mesi completi di spese ed entrate. Continuate a registrarle: questa pagina si accenderà da sola." />
@@ -97,12 +100,11 @@ export default function FuturoPage() {
     <div>
       <PageTitle title="Futuro" subtitle={`Stime basate su ${base.mesi} mesi della vostra storia`} />
 
-      <Prossimi30 workspaceId={workspace.id} tx={dati.tx} scadenze={dati.scadenze} fisse={dati.fisse} oggi={oggi} />
+      <Segmented value={vista} onChange={setVista} options={[{ key: "30g", label: "30 giorni" }, ...ORIZZONTI.map((n) => ({ key: n, label: `${n} mesi` }))]} />
 
-      <SectionHeader title="I prossimi mesi" color={C.purple} style={{ margin: "4px 0 12px" }} />
+      {vista === "30g" && <Prossimi30 workspaceId={workspace.id} tx={dati.tx} scadenze={dati.scadenze} fisse={dati.fisse} oggi={oggi} />}
 
-      <Segmented value={orizzonte} onChange={setOrizzonte} options={ORIZZONTI.map((n) => ({ key: n, label: `${n} mesi` }))} />
-
+      {vista !== "30g" && (<>
       {/* ===== Il numero e il grafico ===== */}
       <div style={{ backgroundColor: C.panel, border: `1px solid ${C.border}`, borderRadius: 26, padding: 18, boxShadow: "var(--shadow-card)",
         backgroundImage: `radial-gradient(130% 100% at 0% 0%, ${tint(p.atteso >= saldo ? C.green : C.red, 0.14)}, transparent 60%)` }}>
@@ -135,7 +137,7 @@ export default function FuturoPage() {
         {extra !== 0 && (
           <div style={{ fontSize: 14, marginTop: 12, lineHeight: 1.5 }}>
             Tra {orizzonte} mesi avreste <strong style={{ color: extra > 0 ? C.green : C.red }}>{euro(extra * orizzonte)}</strong> rispetto ad ora
-            {orizzonte < 24 && <> · in 24 mesi <strong style={{ color: extra > 0 ? C.green : C.red }}>{euro(extra * 24)}</strong></>}.
+            {orizzonte < 12 && <> · in 12 mesi <strong style={{ color: extra > 0 ? C.green : C.red }}>{euro(extra * 12)}</strong></>}.
             <button type="button" onClick={() => setExtra(0)} style={{ marginLeft: 8, background: "none", border: "none", color: C.purple, fontWeight: 700, padding: 0, fontSize: 14 }}>Azzera</button>
           </div>
         )}
@@ -143,6 +145,12 @@ export default function FuturoPage() {
           <Hint style={{ marginTop: 8 }}>Sono circa {Math.round((extra / base.U) * 100)}% delle vostre spese mensili ({tondo(base.U)} in media).</Hint>
         )}
       </div>
+
+      </>)}
+
+      {/* ===== Abbonamenti e bollette ===== */}
+      <SectionHeader title="Abbonamenti e bollette" color={C.violet} />
+      <AbbonamentiPage inline tx={dati.tx} />
 
       {/* ===== Rischi ===== */}
       <SectionHeader title="Rischi e punti di forza" color={C.red} />
