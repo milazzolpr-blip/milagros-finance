@@ -4,11 +4,13 @@ import { Telescope, ShieldAlert, Receipt, ChevronDown } from "lucide-react";
 import { C, euro, euroPlain, meseLabelFull, todayLocal, tint } from "../theme";
 import { PageTitle, SectionHeader, Segmented, ListGroup, ListRow, Hint, EmptyState, SkeletonPage, Importo, Progress, useScrub } from "../components/ds";
 import { supabase } from "../lib/supabase";
+import { segnalaDatiCambiati } from "../lib/deleteWithUndo";
 import { fetchAllTransactions } from "../lib/fetchAllTransactions";
 import { baseProiezione, proiezione, saldoAttuale, straordinarieDaScadenze, rischi as calcolaRischi, proveDiStress, quoteEntrate, ORIZZONTI } from "../lib/prospettive";
 import { costiFissiMensili } from "../lib/metriche";
 import { previsioneScadenze, ritmoRisparmio } from "../lib/scadenze";
 import { caricaEntrateFisse } from "../lib/entrateFisse";
+import MesiPesanti from "../components/MesiPesanti";
 import Prossimi30 from "../components/Prossimi30";
 import AbbonamentiPage from "./AbbonamentiPage";
 
@@ -27,7 +29,7 @@ const meseBreve = (m) => meseLabelFull(m).split(" ")[0].toLowerCase() + " " + m.
  * un simulatore "E se…", i rischi principali, prove di stress, obiettivi e pagamenti in arrivo.
  */
 export default function FuturoPage() {
-  const { workspace, refreshKey } = useOutletContext();
+  const { workspace, refreshKey, isReader } = useOutletContext();
   const navigate = useNavigate();
   const [dati, setDati] = useState(null);
   // "30g" = prossimi 30 giorni giorno per giorno; un numero = quanti mesi guardare avanti.
@@ -145,6 +147,10 @@ export default function FuturoPage() {
           <Hint style={{ marginTop: 8 }}>Sono circa {Math.round((extra / base.U) * 100)}% delle vostre spese mensili ({tondo(base.U)} in media).</Hint>
         )}
       </div>
+
+      {/* ===== Mesi pesanti ===== */}
+      <SectionHeader title="Mesi pesanti" color={C.amber} />
+      <MesiPesanti workspace={workspace} tx={dati.tx} oggi={oggi} readOnly={isReader} onCambiata={segnalaDatiCambiati} />
 
       </>)}
 

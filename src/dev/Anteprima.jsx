@@ -1,7 +1,12 @@
 import React, { useState } from "react";
+import { ToastProvider } from "../contexts/ToastContext";
+import { AuthProvider } from "../contexts/AuthContext";
 import { MemoryRouter } from "react-router-dom";
 import { Header, BottomNav, Card, SectionLabel, PillTabs, Sheet } from "../components/ui";
 import OrbitaGiorno from "../components/OrbitaGiorno";
+import MesiPesanti from "../components/MesiPesanti";
+import { PatrimonioVista } from "../pages/PatrimonioPage";
+import { addMonthsToMonth } from "../lib/date";
 import Prossimi30 from "../components/Prossimi30";
 import { chiaveCategoria } from "../lib/capacitaGiornaliera";
 import { C } from "../theme";
@@ -22,6 +27,26 @@ const TX_FINTI = [
 const SCADENZE_FINTE = [{ titolo: "Rata condominio", importo: 146, data_scadenza: giorno(5), stato: "da_pagare" }];
 const FISSE_FINTE = new Set([chiaveCategoria("Entrate", "Stipendio")]);
 
+// Due anni di spese con agosto e dicembre più cari, per i mesi pesanti e il patrimonio.
+const ANNI_FINTI = Array.from({ length: 26 }, (_, i) => addMonthsToMonth(OGGI.slice(0, 7), -26 + i)).flatMap((m, i) => {
+  const n = Number(m.slice(5, 7));
+  return [
+    { id: `e${m}`, tipo: "entrata", date: `${m}-01`, importo: 2900, voce: "Stipendi", macro_categoria: "Entrate" },
+    { id: `c${m}`, tipo: "uscita", date: `${m}-03`, importo: 2100 + (i % 4) * 90, voce: "Casa e spesa", macro_categoria: "Casa" },
+    ...(n === 8 ? [{ id: `v${m}`, tipo: "uscita", date: `${m}-12`, importo: 1500, voce: "Vacanza", macro_categoria: "Viaggi" }] : []),
+    ...(n === 12 ? [{ id: `r${m}`, tipo: "uscita", date: `${m}-18`, importo: 700, voce: "Regali", macro_categoria: "Feste" }] : []),
+  ];
+});
+const VOCI_FINTE = [
+  { id: "casa", tipo: "bene", nome: "Appartamento", categoria: "casa", variazione_mensile: 0 },
+  { id: "auto", tipo: "bene", nome: "Auto", categoria: "veicolo", variazione_mensile: -120, dal: giorno(-150) },
+  { id: "mutuo", tipo: "debito", nome: "Mutuo casa", categoria: "mutuo", variazione_mensile: -380 },
+];
+const VALORI_FINTI = [
+  { id: "1", voce_id: "casa", data: giorno(-20), valore: 165000 }, { id: "2", voce_id: "auto", data: giorno(-150), valore: 11000 },
+  { id: "3", voce_id: "mutuo", data: giorno(-20), valore: 98500 },
+];
+
 export default function Anteprima() {
   const [tab, setTab] = useState("mese");
   const [sheet, setSheet] = useState(false);
@@ -32,7 +57,7 @@ export default function Anteprima() {
     { ora: "", titolo: "Bolletta luce", sotto: "Giulia · 84,00 €", colore: C.amber, Icon: Receipt },
   ];
   return (
-    <MemoryRouter initialEntries={["/app"]}>
+    <AuthProvider><ToastProvider><MemoryRouter initialEntries={["/app"]}>
       <div style={{ maxWidth: 420, margin: "0 auto", padding: "16px 16px 120px", color: C.text }}>
         <Header workspaceName="Casa Milazzo" unreadCount={3} onSearch={() => {}} onNotifications={() => {}} onWorkspaceClick={() => {}} />
         <div style={{ fontSize: 14, color: C.muted, fontWeight: 500 }}>Ciao Luca, oggi è</div>
@@ -51,12 +76,16 @@ export default function Anteprima() {
         </div>
         <div style={{ height: 20 }} />
         <Prossimi30 workspaceId="anteprima" tx={TX_FINTI} scadenze={SCADENZE_FINTE} fisse={FISSE_FINTE} oggi={OGGI} />
+        <MesiPesanti workspace={{ id: "anteprima" }} tx={ANNI_FINTI} oggi={OGGI} readOnly />
+        <div style={{ height: 20 }} />
+        <PatrimonioVista workspace={{ id: "anteprima" }} tx={ANNI_FINTI} voci={VOCI_FINTE} valori={VALORI_FINTI} oggi={OGGI} />
+        <div style={{ height: 20 }} />
         <SectionLabel color={C.green}>Uno sguardo d'insieme</SectionLabel>
         <PillTabs value={tab} onChange={setTab} options={[{ key: "mese", label: "Questo mese" }, { key: "sempre", label: "Da sempre" }]} />
         <Card eyebrow="Saldo del mese"><div className="display" style={{ fontSize: 24, fontWeight: 700, color: C.green }}>+ 1.284 €</div></Card>
       </div>
       <BottomNav moduli={{ finanza: true, figli: true }} onAdd={() => setSheet(true)} />
       {sheet && <Sheet title="Cosa vuoi aggiungere?" onClose={() => setSheet(false)}><div style={{ height: 160, color: C.muted }}>Contenuto del pannello</div></Sheet>}
-    </MemoryRouter>
+    </MemoryRouter></ToastProvider></AuthProvider>
   );
 }

@@ -20,6 +20,7 @@ const FuturoPage = lazy(() => import("./pages/FuturoPage"));
 const DetrazioniPage = lazy(() => import("./pages/DetrazioniPage"));
 const AbbonamentiPage = lazy(() => import("./pages/AbbonamentiPage"));
 const ContiPage = lazy(() => import("./pages/ContiPage"));
+const PatrimonioPage = lazy(() => import("./pages/PatrimonioPage"));
 const CapitoliPage = lazy(() => import("./pages/CapitoliPage"));
 const StoricoPage = lazy(() => import("./pages/StoricoPage"));
 const FinanzaCategorieTab = lazy(() => import("./pages/FinanzaCategorieTab"));
@@ -73,6 +74,7 @@ export default function App() {
                 <Route path="730" element={<DetrazioniPage />} />
                 <Route path="abbonamenti" element={<AbbonamentiPage />} />
                 <Route path="tra-voi" element={<ContiPage />} />
+                <Route path="patrimonio" element={<PatrimonioPage />} />
                 <Route path="mesi" element={<MesiPage />} />
                 <Route path="capitoli" element={<CapitoliPage />} />
                 <Route path="storico" element={<StoricoPage />} />

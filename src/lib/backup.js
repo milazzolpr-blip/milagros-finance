@@ -4,7 +4,8 @@ import { scaricaTutte } from "./fetchAllTransactions";
 
 // Tabelle della casa con workspace_id. Liste e obiettivi si portano dietro le loro righe.
 const TABELLE_CASA = ["scadenze", "eventi_generici", "turni_assegnati", "aziende", "turni_suggeriti", "entita_familiari", "entita_attivita",
-  "attivita_suggerite", "liste", "conti_deposito", "capitoli_spesa", "category_mappings", "recurring_categories"];
+  "attivita_suggerite", "liste", "conti_deposito", "capitoli_spesa", "category_mappings", "recurring_categories",
+  "divisione_spese", "pareggi", "patrimonio_voci"];
 
 /** Movimenti in CSV (separatore ";" e virgola decimale, come Excel in italiano). */
 export function csvMovimenti(movimenti, nomi = {}) {
@@ -29,12 +30,15 @@ export async function raccogliBackup(workspace) {
   TABELLE_CASA.forEach((t, i) => { dati[t] = altre[i].data || []; });
   const idListe = dati.liste.map((l) => l.id);
   const idConti = dati.conti_deposito.map((c) => c.id);
-  const [articoli, versamenti] = await Promise.all([
+  const idVoci = dati.patrimonio_voci.map((v) => v.id);
+  const [articoli, versamenti, valori] = await Promise.all([
     idListe.length ? supabase.from("liste_articoli").select("*").in("lista_id", idListe) : { data: [] },
     idConti.length ? supabase.from("deposito_movimenti").select("*").in("conto_id", idConti) : { data: [] },
+    idVoci.length ? supabase.from("patrimonio_valori").select("*").in("voce_id", idVoci) : { data: [] },
   ]);
   dati.liste_articoli = articoli.data || [];
   dati.deposito_movimenti = versamenti.data || [];
+  dati.patrimonio_valori = valori.data || [];
   return { app: "Quadra", versione: 1, creato: new Date().toISOString(), casa: { id: ws, nome: workspace.nome }, dati };
 }
 

@@ -10,13 +10,13 @@ const SUB_NAV = [
   { path: F, label: "Home", esatto: true },
   { path: `${F}/mesi`, label: "Mesi" },
   { path: `${F}/futuro`, label: "Futuro", anche: [`${F}/abbonamenti`] },
-  { path: `${F}/storico`, label: "Analisi", anche: [`${F}/capitoli`] },
+  { path: `${F}/storico`, label: "Analisi", anche: [`${F}/capitoli`, `${F}/patrimonio`] },
   { path: `${F}/categorie`, label: "Categorie" },
   { path: `${F}/tra-voi`, label: "Altro", anche: [`${F}/730`] },
 ];
 // Dentro questi gruppi si sceglie la pagina con una riga di pulsanti sotto il menu.
 const GRUPPI = [
-  [{ path: `${F}/storico`, label: "Storico" }, { path: `${F}/capitoli`, label: "Capitoli" }],
+  [{ path: `${F}/storico`, label: "Storico" }, { path: `${F}/capitoli`, label: "Capitoli" }, { path: `${F}/patrimonio`, label: "Patrimonio" }],
   [{ path: `${F}/tra-voi`, label: "Tra voi" }, { path: `${F}/730`, label: "730" }],
 ];
 const dentro = (pathname, path) => pathname === path || pathname.startsWith(path + "/");

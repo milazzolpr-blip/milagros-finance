@@ -5,8 +5,8 @@ import { supabase } from "./supabase";
 import { segnalaDatiCambiati } from "./deleteWithUndo";
 
 // Tabelle con workspace_id: filtrate per casa. Le altre (senza workspace_id) le filtra la RLS.
-const PER_CASA = ["transactions", "scadenze", "eventi_generici", "entita_attivita", "turni_assegnati", "liste", "conti_deposito", "capitoli_spesa", "pareggi", "divisione_spese"];
-const SENZA_CASA = ["liste_articoli", "deposito_movimenti"];
+const PER_CASA = ["transactions", "scadenze", "eventi_generici", "entita_attivita", "turni_assegnati", "liste", "conti_deposito", "capitoli_spesa", "pareggi", "divisione_spese", "patrimonio_voci"];
+const SENZA_CASA = ["liste_articoli", "deposito_movimenti", "patrimonio_valori"];
 
 /**
  * Ascolta le modifiche della casa e le notifiche nuove per l'utente.
