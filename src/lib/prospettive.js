@@ -1,5 +1,5 @@
 // Analisi prospettiche (funzioni pure, testabili): dove andrà il saldo di casa nei prossimi
-// 6, 12 e 24 mesi, con tre scenari, i rischi principali e alcune prove di stress.
+// 3, 6 e 12 mesi, con tre scenari, i rischi principali e alcune prove di stress.
 //
 // Metodo, in breve (spiegato anche nella pagina "Futuro"):
 // - si guardano gli ultimi mesi completi con movimenti (fino a 24, i più recenti 12 per le medie);

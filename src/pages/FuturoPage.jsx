@@ -23,7 +23,7 @@ const tondo = (n) => `${n < 0 ? "−" : ""}${Math.round(Math.abs(n)).toLocaleStr
 const meseBreve = (m) => meseLabelFull(m).split(" ")[0].toLowerCase() + " " + m.slice(0, 4);
 
 /**
- * Futuro: dove potrebbe essere il saldo di casa tra 6, 12 e 24 mesi (tre scenari),
+ * Futuro: dove potrebbe essere il saldo di casa tra 3, 6 e 12 mesi (tre scenari),
  * un simulatore "E se…", i rischi principali, prove di stress, obiettivi e pagamenti in arrivo.
  */
 export default function FuturoPage() {

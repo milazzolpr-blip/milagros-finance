@@ -36,9 +36,9 @@ Le chiavi Supabase stanno in `.env` (non va su git). Per ricrearlo copia `.env.e
 
 ## Moduli
 
-- **Home**: nastro del giorno, settimana, saldi, turno di oggi, scadenze.
-- **Finanza**: dashboard con "quanto puoi spendere al giorno", riepilogo mensile, Mesi, Capitoli, Storico,
-  categorie / budget / spese ricorrenti, import ed export Excel.
+- **Home**: nastro del giorno, settimana, conflitti dei prossimi 7 giorni, saldi, turno di oggi, scadenze.
+- **Finanza**: Home con "quanto puoi spendere al giorno"; Mesi; Futuro (30 giorni, 3 / 6 / 12 mesi, abbonamenti);
+  Analisi (Storico e Capitoli); Categorie con budget e spese ricorrenti; Altro (Tra voi e 730); import ed export Excel.
 - **Calendario**: scadenze, turni, appuntamenti, attività dei figli; import da Google Calendar.
 - **Attività**: figli e animali, liste (con "registra la spesa" a lista completata), luoghi, scadenze.
 - **Impostazioni**: profilo, workspace, membri e ruoli, moduli attivi, tema, notifiche.
